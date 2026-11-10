@@ -9,6 +9,7 @@ import {
   AchFieldElement,
   achFieldEvents,
 } from "./element";
+import { createButton } from "./utils";
 
 type FakeInternals = {
   checkValidity: ReturnType<typeof vi.fn>;
@@ -724,5 +725,18 @@ describe("AchFieldElement events", () => {
     const computedStyle = getComputedStyle(iframe as HTMLIFrameElement);
     expect(computedStyle.height).toBe(expectedHeight);
     expect(computedStyle.minHeight).toBe(expectedHeight);
+  });
+});
+
+describe("story submit button", () => {
+  it("takes its shape and text style from the button tokens", () => {
+    const button = createButton("Submit");
+    // The browser normalizes a bare "0" to "0px", so normalize the default the same way.
+    const probe = document.createElement("span");
+    probe.style.letterSpacing = defaultTheme.letterSpacing.button;
+
+    expect(button.style.borderRadius).toBe(defaultTheme.borderRadius.button);
+    expect(button.style.textTransform).toBe(defaultTheme.textTransform.button);
+    expect(button.style.letterSpacing).toBe(probe.style.letterSpacing);
   });
 });

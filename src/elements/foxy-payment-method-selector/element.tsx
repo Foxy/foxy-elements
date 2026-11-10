@@ -11,7 +11,6 @@ import "../foxy-ach-field/element";
 import "../foxy-payment-card-field/element";
 import { client as checkoutClient } from "@foxy.io/sdk/checkout";
 import { Alert } from "@foxy.io/design-system/alert";
-import { defaultTheme } from "@foxy.io/design-system/theme";
 import { StyleSheetManager, ThemeProvider } from "styled-components";
 
 import type { Root } from "react-dom/client";
@@ -46,6 +45,7 @@ import {
   type ThemeMixinMethods,
   type ThemePropertyValues,
 } from "@/lib/theme-mixin";
+import { buildThemeTokens } from "@/lib/theme-tokens";
 
 export { paymentMethodSelectorEvents } from "./events";
 
@@ -1176,94 +1176,7 @@ export class PaymentMethodSelectorElement extends ThemeableHTMLElement {
   }
 
   #buildThemeTokens() {
-    return {
-      letterSpacing: defaultTheme.letterSpacing,
-      textTransform: defaultTheme.textTransform,
-      font: {
-        ...defaultTheme.font,
-        body: this.getThemeProperty("themeFontBody") ?? defaultTheme.font.body,
-      },
-      color: {
-        ...defaultTheme.color,
-        body:
-          this.getThemeProperty("themeColorBody") ?? defaultTheme.color.body,
-        error:
-          this.getThemeProperty("themeColorError") ?? defaultTheme.color.error,
-        primary:
-          this.getThemeProperty("themeColorPrimary") ??
-          defaultTheme.color.primary,
-        secondary:
-          this.getThemeProperty("themeColorSecondary") ??
-          defaultTheme.color.secondary,
-        onPrimary:
-          this.getThemeProperty("themeColorOnPrimary") ??
-          defaultTheme.color.onPrimary,
-      },
-      outline: {
-        ...defaultTheme.outline,
-        primary:
-          this.getThemeProperty("themeOutlinePrimary") ??
-          defaultTheme.outline.primary,
-      },
-      background: {
-        ...defaultTheme.background,
-        surface:
-          this.getThemeProperty("themeBackgroundSurface") ??
-          defaultTheme.background.surface,
-        field:
-          this.getThemeProperty("themeBackgroundField") ??
-          defaultTheme.background.field,
-        disabledField:
-          this.getThemeProperty("themeBackgroundDisabledField") ??
-          defaultTheme.background.disabledField,
-        buttonPrimary:
-          this.getThemeProperty("themeBackgroundButtonPrimary") ??
-          defaultTheme.background.buttonPrimary,
-        error:
-          this.getThemeProperty("themeBackgroundError") ??
-          defaultTheme.background.error,
-        popup:
-          this.getThemeProperty("themeBackgroundPopup") ??
-          defaultTheme.background.popup,
-      },
-      border: {
-        ...defaultTheme.border,
-        field:
-          this.getThemeProperty("themeBorderField") ??
-          defaultTheme.border.field,
-      },
-      borderRadius: {
-        ...defaultTheme.borderRadius,
-        xs:
-          this.getThemeProperty("themeBorderRadiusXs") ??
-          defaultTheme.borderRadius.xs,
-        sm:
-          this.getThemeProperty("themeBorderRadiusSm") ??
-          defaultTheme.borderRadius.sm,
-        md:
-          this.getThemeProperty("themeBorderRadiusMd") ??
-          defaultTheme.borderRadius.md,
-        pill:
-          this.getThemeProperty("themeBorderRadiusPill") ??
-          defaultTheme.borderRadius.pill,
-      },
-      space: {
-        ...defaultTheme.space,
-        md: this.getThemeProperty("themeSpaceMd") ?? defaultTheme.space.md,
-      },
-      size: {
-        ...defaultTheme.size,
-        control:
-          this.getThemeProperty("themeSizeControl") ??
-          defaultTheme.size.control,
-        borderWidth:
-          this.getThemeProperty("themeSizeBorderWidth") ??
-          defaultTheme.size.borderWidth,
-      },
-      easing: defaultTheme.easing,
-      duration: defaultTheme.duration,
-      zIndex: defaultTheme.zIndex,
-    };
+    return buildThemeTokens((name) => this.getThemeProperty(name));
   }
 
   #resolveLocale(): string {

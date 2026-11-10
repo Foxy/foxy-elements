@@ -14,6 +14,7 @@ import {
   THEME_PROPERTY_TO_ATTRIBUTE,
 } from "@/lib/theme-mixin";
 import { PaymentMethodSelectorElement, toBcp47Locale } from "./element";
+import { createButton } from "./utils";
 
 // A saved stripe_v2 card has no mounted Payment Element, so its next action
 // goes through Stripe.js directly. Only that path reaches loadStripe here.
@@ -702,6 +703,134 @@ describe("PaymentMethodSelectorElement", () => {
     } finally {
       element.remove();
       restoreClient();
+    }
+  });
+
+  it("renders the option Card from the theme-shadow-surface token", async () => {
+    const restoreClient = overrideClientState(createPurchaseOrderApiState());
+    const element = document.createElement(
+      "foxy-payment-method-selector",
+    ) as PaymentMethodSelectorElement;
+
+    try {
+      element.setAttribute("theme-shadow-surface", "3px 4px 0 rgb(1, 2, 3)");
+      document.body.append(element);
+      await waitForText(
+        () => element.shadowRoot?.textContent,
+        "Purchase Order Number",
+      );
+
+      // `Card.Root` paints `theme.tokens.shadow.surface`. The purchase-order
+      // option renders inside one, so its closest card ancestor carries it.
+      const input = element.shadowRoot?.querySelector(
+        '[data-purchase-order-number="true"]',
+      ) as HTMLElement | null;
+      expect(input).not.toBeNull();
+
+      const shadows = [
+        ...(element.shadowRoot?.querySelectorAll("*") ?? []),
+      ].map((node) => getComputedStyle(node).boxShadow);
+      expect(shadows).toContain("rgb(1, 2, 3) 3px 4px 0px 0px");
+    } finally {
+      element.remove();
+      restoreClient();
+    }
+  });
+
+  it("renders field labels from the theme-font-label token", async () => {
+    const restoreClient = overrideClientState(createPurchaseOrderApiState());
+    const element = document.createElement(
+      "foxy-payment-method-selector",
+    ) as PaymentMethodSelectorElement;
+
+    try {
+      element.setAttribute(
+        "theme-font-label",
+        "700 1rem/1.5 Figtree, sans-serif",
+      );
+      document.body.append(element);
+      await waitForText(
+        () => element.shadowRoot?.textContent,
+        "Purchase Order Number",
+      );
+
+      const label = [
+        ...(element.shadowRoot?.querySelectorAll("label") ?? []),
+      ].find((node) => node.textContent?.includes("Purchase Order Number"));
+      expect(label).not.toBeUndefined();
+
+      const computed = getComputedStyle(label!);
+      expect(computed.fontFamily).toBe("Figtree, sans-serif");
+      expect(computed.fontWeight).toBe("700");
+    } finally {
+      element.remove();
+      restoreClient();
+    }
+  });
+
+  it("renders the field legend from the theme-font-h3 token", async () => {
+    const restoreClient = overrideClientState(createPurchaseOrderApiState());
+    const element = document.createElement(
+      "foxy-payment-method-selector",
+    ) as PaymentMethodSelectorElement;
+
+    try {
+      element.setAttribute(
+        "theme-font-h3",
+        "700 1.5rem/1.2 Figtree, sans-serif",
+      );
+      document.body.append(element);
+      await waitForText(
+        () => element.shadowRoot?.textContent,
+        "Purchase Order Number",
+      );
+
+      const legend = element.shadowRoot?.querySelector("legend");
+      expect(legend).not.toBeNull();
+
+      const computed = getComputedStyle(legend!);
+      expect(computed.fontFamily).toBe("Figtree, sans-serif");
+      expect(computed.fontWeight).toBe("700");
+    } finally {
+      element.remove();
+      restoreClient();
+    }
+  });
+
+  // The selector renders no Button, Popover, Select or Calendar, so these
+  // tokens have no rendered output here. They still have to be accepted and
+  // threaded into the theme handed to the design system.
+  it("accepts the button, popup and caption theme attributes", () => {
+    const element = document.createElement(
+      "foxy-payment-method-selector",
+    ) as PaymentMethodSelectorElement;
+    const values = {
+      "theme-border-radius-button": "0rem",
+      "theme-shadow-popup": "0 1px 2px rgb(0, 0, 0)",
+      "theme-text-transform-button": "uppercase",
+      "theme-letter-spacing-button": "0.05rem",
+      "theme-font-caption": "500 0.75rem/1.2 Figtree, sans-serif",
+      "theme-font-button-sm": "700 0.8125rem/1 Figtree, sans-serif",
+      "theme-font-button-md": "700 1rem/1 Figtree, sans-serif",
+      "theme-font-button-lg": "700 1.25rem/1 Figtree, sans-serif",
+    };
+
+    for (const [name, value] of Object.entries(values)) {
+      element.setAttribute(name, value);
+    }
+    document.body.append(element);
+
+    try {
+      expect(element.themeBorderRadiusButton).toBe("0rem");
+      expect(element.themeShadowPopup).toBe("0 1px 2px rgb(0, 0, 0)");
+      expect(element.themeTextTransformButton).toBe("uppercase");
+      expect(element.themeLetterSpacingButton).toBe("0.05rem");
+      expect(element.themeFontCaption).toBe(values["theme-font-caption"]);
+      expect(element.themeFontButtonSm).toBe(values["theme-font-button-sm"]);
+      expect(element.themeFontButtonMd).toBe(values["theme-font-button-md"]);
+      expect(element.themeFontButtonLg).toBe(values["theme-font-button-lg"]);
+    } finally {
+      element.remove();
     }
   });
 
@@ -3675,5 +3804,18 @@ describe("toBcp47Locale", () => {
 
   it("leaves an already-BCP-47 locale code unchanged", () => {
     expect(toBcp47Locale("en-US")).toBe("en-US");
+  });
+});
+
+describe("story submit button", () => {
+  it("takes its shape and text style from the button tokens", () => {
+    const button = createButton("Submit");
+    // The browser normalizes a bare "0" to "0px", so normalize the default the same way.
+    const probe = document.createElement("span");
+    probe.style.letterSpacing = defaultTheme.letterSpacing.button;
+
+    expect(button.style.borderRadius).toBe(defaultTheme.borderRadius.button);
+    expect(button.style.textTransform).toBe(defaultTheme.textTransform.button);
+    expect(button.style.letterSpacing).toBe(probe.style.letterSpacing);
   });
 });

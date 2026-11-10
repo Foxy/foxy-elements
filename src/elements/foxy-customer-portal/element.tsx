@@ -1,7 +1,6 @@
 import { createRoot, type Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
 import { StyleSheetManager, ThemeProvider } from "styled-components";
-import { defaultTheme } from "@foxy.io/design-system/theme";
 import { Skeleton } from "@foxy.io/design-system/skeleton";
 import { API } from "@foxy.io/sdk/customer";
 
@@ -12,6 +11,7 @@ import {
   resolveBaseUrl,
 } from "@/lib/customer-api";
 import { ThemeMixin } from "@/lib/theme-mixin";
+import { buildThemeTokens } from "@/lib/theme-tokens";
 
 import { PortalContainerContext } from "./portal-container";
 import {
@@ -253,108 +253,12 @@ export class CustomerPortalElement extends ThemeableHTMLElement {
    * Overrides `defaultTheme`'s leaves with whatever `theme-*` attribute or
    * `--`-prefixed CSS custom property the host page set (see
    * `ThemeMixin`/`getThemeProperty`), falling back to the default for
-   * anything unset. Same shape as `foxy-payment-method-selector`'s
-   * `#buildThemeTokens` — this element observes the same
-   * `themeAttributeNames` in `observedAttributes` above, so it needs to
-   * actually read them, not just re-render when they change.
+   * anything unset (see `buildThemeTokens`). This element observes every
+   * theme attribute in `observedAttributes` above, so it needs to actually
+   * read them, not just re-render when they change.
    */
   #buildThemeTokens() {
-    return {
-      letterSpacing: defaultTheme.letterSpacing,
-      textTransform: defaultTheme.textTransform,
-      font: {
-        ...defaultTheme.font,
-        body: this.getThemeProperty("themeFontBody") ?? defaultTheme.font.body,
-      },
-      color: {
-        ...defaultTheme.color,
-        body:
-          this.getThemeProperty("themeColorBody") ?? defaultTheme.color.body,
-        error:
-          this.getThemeProperty("themeColorError") ?? defaultTheme.color.error,
-        primary:
-          this.getThemeProperty("themeColorPrimary") ??
-          defaultTheme.color.primary,
-        secondary:
-          this.getThemeProperty("themeColorSecondary") ??
-          defaultTheme.color.secondary,
-        onPrimary:
-          this.getThemeProperty("themeColorOnPrimary") ??
-          defaultTheme.color.onPrimary,
-        faint:
-          this.getThemeProperty("themeColorFaint") ?? defaultTheme.color.faint,
-      },
-      outline: {
-        ...defaultTheme.outline,
-        primary:
-          this.getThemeProperty("themeOutlinePrimary") ??
-          defaultTheme.outline.primary,
-      },
-      background: {
-        ...defaultTheme.background,
-        surface:
-          this.getThemeProperty("themeBackgroundSurface") ??
-          defaultTheme.background.surface,
-        page:
-          this.getThemeProperty("themeBackgroundPage") ??
-          defaultTheme.background.page,
-        field:
-          this.getThemeProperty("themeBackgroundField") ??
-          defaultTheme.background.field,
-        disabledField:
-          this.getThemeProperty("themeBackgroundDisabledField") ??
-          defaultTheme.background.disabledField,
-        buttonPrimary:
-          this.getThemeProperty("themeBackgroundButtonPrimary") ??
-          defaultTheme.background.buttonPrimary,
-        error:
-          this.getThemeProperty("themeBackgroundError") ??
-          defaultTheme.background.error,
-        popup:
-          this.getThemeProperty("themeBackgroundPopup") ??
-          defaultTheme.background.popup,
-      },
-      border: {
-        ...defaultTheme.border,
-        field:
-          this.getThemeProperty("themeBorderField") ??
-          defaultTheme.border.field,
-        default:
-          this.getThemeProperty("themeBorderDefault") ??
-          defaultTheme.border.default,
-      },
-      borderRadius: {
-        ...defaultTheme.borderRadius,
-        xs:
-          this.getThemeProperty("themeBorderRadiusXs") ??
-          defaultTheme.borderRadius.xs,
-        sm:
-          this.getThemeProperty("themeBorderRadiusSm") ??
-          defaultTheme.borderRadius.sm,
-        md:
-          this.getThemeProperty("themeBorderRadiusMd") ??
-          defaultTheme.borderRadius.md,
-        pill:
-          this.getThemeProperty("themeBorderRadiusPill") ??
-          defaultTheme.borderRadius.pill,
-      },
-      space: {
-        ...defaultTheme.space,
-        md: this.getThemeProperty("themeSpaceMd") ?? defaultTheme.space.md,
-      },
-      size: {
-        ...defaultTheme.size,
-        control:
-          this.getThemeProperty("themeSizeControl") ??
-          defaultTheme.size.control,
-        borderWidth:
-          this.getThemeProperty("themeSizeBorderWidth") ??
-          defaultTheme.size.borderWidth,
-      },
-      easing: defaultTheme.easing,
-      duration: defaultTheme.duration,
-      zIndex: defaultTheme.zIndex,
-    };
+    return buildThemeTokens((name) => this.getThemeProperty(name));
   }
 
   #render() {

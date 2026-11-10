@@ -431,6 +431,202 @@ describe("foxy-customer-portal", () => {
     expect(getComputedStyle(popup!).backgroundColor).toBe("rgb(10, 20, 30)");
   });
 
+  describe("button, popup and label theme attributes", () => {
+    // Mounts the account screen with one seeded address, the same way the
+    // theme-background-popup test above does, and returns the element once the
+    // address list's Edit button is on screen.
+    async function mountAddresses(attributes: Record<string, string>) {
+      const storeBase = "https://demo.foxycart.com/s/customer/";
+      const addressesHref = `${storeBase}addresses`;
+      const countriesHref = `${storeBase}property_helpers/countries`;
+
+      localStorage.setItem(
+        `foxy:${storeBase}:session`,
+        JSON.stringify({
+          session_token: "t",
+          jwt: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJl",
+          expires_in: 3600,
+          date_created: new Date().toISOString(),
+        }),
+      );
+
+      const json = (body: unknown) =>
+        new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+
+      fetchMock.mockImplementation(async (input: unknown) => {
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : (input as { url: string }).url;
+
+        if (url.endsWith("customer_portal_settings")) return json({});
+        if (url === storeBase) {
+          return json({
+            first_name: "Ada",
+            last_name: "Lovelace",
+            email: "ada@example.com",
+            _links: {
+              self: { href: storeBase },
+              "fx:customer_addresses": { href: addressesHref },
+              "fx:countries": { href: countriesHref },
+            },
+          });
+        }
+        if (url.startsWith(countriesHref)) {
+          return json({
+            values: {
+              GB: { default: "United Kingdom", cc2: "GB", has_regions: false },
+            },
+          });
+        }
+        if (url.startsWith(addressesHref)) {
+          return json({
+            total_items: 1,
+            _embedded: {
+              "fx:customer_addresses": [
+                {
+                  address_name: "Home",
+                  first_name: "Ada",
+                  last_name: "Lovelace",
+                  company: "",
+                  phone: "",
+                  address1: "1 First Street",
+                  address2: "",
+                  city: "London",
+                  region: "",
+                  postal_code: "SW1A 1AA",
+                  country: "GB",
+                  is_default_billing: false,
+                  is_default_shipping: false,
+                  date_created: "2020-01-01T00:00:00-0800",
+                  date_modified: "2020-01-01T00:00:00-0800",
+                  _links: { self: { href: `${addressesHref}/1` } },
+                },
+              ],
+            },
+          });
+        }
+        return json({});
+      });
+
+      const element = await mount({ "store-domain": "demo", ...attributes });
+      const findButton = (pattern: RegExp) =>
+        [...(element.shadowRoot?.querySelectorAll("button") ?? [])].find(
+          (button) => pattern.test(button.textContent ?? ""),
+        );
+
+      const start = Date.now();
+      while (Date.now() - start < 2000 && !findButton(/^edit$/i)) {
+        await flush();
+      }
+
+      return { element, findButton };
+    }
+
+    it("threads the button shape and text attributes into a rendered Button", async () => {
+      const { findButton } = await mountAddresses({
+        "theme-border-radius-button": "7px",
+        "theme-text-transform-button": "uppercase",
+        "theme-letter-spacing-button": "3px",
+      });
+
+      const edit = findButton(/^edit$/i);
+      expect(edit).not.toBeUndefined();
+
+      const computed = getComputedStyle(edit!);
+      expect(computed.borderTopLeftRadius).toBe("7px");
+      expect(computed.textTransform).toBe("uppercase");
+      expect(computed.letterSpacing).toBe("3px");
+    });
+
+    it("threads theme-font-button-sm into a small Button", async () => {
+      const { findButton } = await mountAddresses({
+        "theme-font-button-sm": "700 0.8125rem/1 Figtree, sans-serif",
+      });
+
+      const computed = getComputedStyle(findButton(/^edit$/i)!);
+      expect(computed.fontFamily).toBe("Figtree, sans-serif");
+      expect(computed.fontWeight).toBe("700");
+    });
+
+    it("threads theme-font-button-md, theme-font-label and theme-shadow-popup into the address page", async () => {
+      const { element, findButton } = await mountAddresses({
+        "theme-font-button-md": "700 1rem/1 Figtree, sans-serif",
+        "theme-font-label": "700 1rem/1.5 Figtree, sans-serif",
+        "theme-shadow-popup": "3px 4px 0 rgb(1, 2, 3)",
+      });
+
+      await act(async () => {
+        findButton(/^edit$/i)!.click();
+      });
+
+      const submit = element.shadowRoot?.querySelector(
+        'button[type="submit"]',
+      ) as HTMLElement | null;
+      expect(submit).not.toBeNull();
+      expect(getComputedStyle(submit!).fontFamily).toBe("Figtree, sans-serif");
+      expect(getComputedStyle(submit!).fontWeight).toBe("700");
+
+      const countryLabel = [
+        ...(element.shadowRoot?.querySelectorAll("label") ?? []),
+      ].find((label) => label.textContent === "Country") as HTMLLabelElement;
+      expect(countryLabel).not.toBeUndefined();
+      expect(getComputedStyle(countryLabel).fontFamily).toBe(
+        "Figtree, sans-serif",
+      );
+
+      const forId = countryLabel.getAttribute("for");
+      const triggerStart = Date.now();
+      while (
+        Date.now() - triggerStart < 2000 &&
+        element.shadowRoot
+          ?.getElementById(forId ?? "")
+          ?.getAttribute("role") !== "combobox"
+      ) {
+        await flush();
+      }
+      await act(async () => {
+        element.shadowRoot?.getElementById(forId ?? "")?.click();
+      });
+
+      const list = element.shadowRoot?.querySelector(
+        '[role="listbox"]',
+      ) as HTMLElement | null;
+      expect(list).not.toBeNull();
+      expect(getComputedStyle(list!.parentElement!).boxShadow).toBe(
+        "rgb(1, 2, 3) 3px 4px 0px 0px",
+      );
+    });
+
+    // Not rendered by any screen this test file reaches: theme-shadow-surface
+    // (no Card), theme-font-h3 (no Field.Legend), theme-font-caption (the
+    // Calendar sits behind the subscription page) and theme-font-button-lg
+    // (no large Button). They are accepted and threaded into the theme.
+    it("accepts the attributes no reachable screen renders", async () => {
+      const element = await mount({
+        "store-domain": "demo",
+        "theme-shadow-surface": "0 1px 2px rgb(0, 0, 0)",
+        "theme-font-h3": "700 1.5rem/1.2 Figtree, sans-serif",
+        "theme-font-caption": "500 0.75rem/1.2 Figtree, sans-serif",
+        "theme-font-button-lg": "700 1.25rem/1 Figtree, sans-serif",
+      });
+
+      expect(element.themeShadowSurface).toBe("0 1px 2px rgb(0, 0, 0)");
+      expect(element.themeFontH3).toBe("700 1.5rem/1.2 Figtree, sans-serif");
+      expect(element.themeFontCaption).toBe(
+        "500 0.75rem/1.2 Figtree, sans-serif",
+      );
+      expect(element.themeFontButtonLg).toBe(
+        "700 1.25rem/1 Figtree, sans-serif",
+      );
+    });
+  });
+
   it("reflects the fully-settled state when many theme attributes change synchronously", async () => {
     // A caller that applies a whole theme preset -- exactly what Storybook's
     // demo switcher does, and what a real store applying a saved theme would

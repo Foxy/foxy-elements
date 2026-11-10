@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { defaultTheme } from "@foxy.io/design-system/theme";
+import {
+  THEME_PROPERTY_TO_ATTRIBUTE,
+  type ThemePropertyName,
+} from "./theme-mixin";
+import { THEME_PROPERTY_TOKEN_PATHS, buildThemeTokens } from "./theme-tokens";
+
+const PROPERTIES = Object.keys(
+  THEME_PROPERTY_TO_ATTRIBUTE,
+) as ThemePropertyName[];
+
+describe("buildThemeTokens", () => {
+  it("maps every theme property", () => {
+    expect(Object.keys(THEME_PROPERTY_TOKEN_PATHS).sort()).toEqual(
+      [...PROPERTIES].sort(),
+    );
+  });
+
+  it.each(PROPERTIES)("puts %s on its token", (property) => {
+    const [group, key] = THEME_PROPERTY_TOKEN_PATHS[property];
+    const tokens = buildThemeTokens((name) =>
+      name === property ? "override" : undefined,
+    ) as Record<string, Record<string, string>>;
+
+    expect(tokens[group][key]).toBe("override");
+    // The path has to exist in the design system, so a typo here fails.
+    expect(
+      (defaultTheme as Record<string, Record<string, string>>)[group][key],
+    ).toBeDefined();
+  });
+
+  it.each(PROPERTIES)(
+    "leaves every other token alone when only %s is set",
+    (property) => {
+      const [group, key] = THEME_PROPERTY_TOKEN_PATHS[property];
+      const tokens = buildThemeTokens((name) =>
+        name === property ? "override" : undefined,
+      ) as Record<string, Record<string, string>>;
+      const expected = structuredClone(defaultTheme) as Record<
+        string,
+        Record<string, string>
+      >;
+      expected[group][key] = "override";
+
+      expect(tokens).toEqual(expected);
+    },
+  );
+
+  it("falls back to defaultTheme when nothing is set", () => {
+    expect(buildThemeTokens(() => undefined)).toEqual(defaultTheme);
+  });
+
+  it("keeps a token group that no theme property maps to", () => {
+    const tokens = buildThemeTokens(() => undefined);
+
+    expect(tokens.easing).toEqual(defaultTheme.easing);
+    expect(tokens.zIndex).toEqual(defaultTheme.zIndex);
+  });
+});

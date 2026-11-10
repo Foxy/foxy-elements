@@ -102,7 +102,9 @@ export function createButton(label: string): HTMLButtonElement {
   button.style.height = "40px";
   button.style.width = "fit-content";
   button.style.border = defaultTheme.border.field;
-  button.style.borderRadius = defaultTheme.borderRadius.sm;
+  button.style.borderRadius = defaultTheme.borderRadius.button;
+  button.style.textTransform = defaultTheme.textTransform.button;
+  button.style.letterSpacing = defaultTheme.letterSpacing.button;
   button.style.background = defaultTheme.background.buttonPrimary;
   // The CTA text color is its own token (onButtonPrimary), paired with
   // background.buttonPrimary.

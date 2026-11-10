@@ -1,0 +1,71 @@
+import { defaultTheme } from "@foxy.io/design-system/theme";
+import type { ThemePropertyName } from "./theme-mixin";
+
+type TokenPath = readonly [group: keyof typeof defaultTheme, key: string];
+
+/**
+ * Where each theme property lands in the design system's token tree. Names
+ * mirror the token path: `themeBorderRadiusSm` is `borderRadius.sm`.
+ */
+export const THEME_PROPERTY_TOKEN_PATHS: Record<ThemePropertyName, TokenPath> =
+  {
+    themeBackgroundSurface: ["background", "surface"],
+    themeBackgroundField: ["background", "field"],
+    themeColorBody: ["color", "body"],
+    themeColorPrimary: ["color", "primary"],
+    themeBackgroundButtonPrimary: ["background", "buttonPrimary"],
+    themeColorOnPrimary: ["color", "onPrimary"],
+    themeBackgroundDisabledField: ["background", "disabledField"],
+    themeColorSecondary: ["color", "secondary"],
+    themeBorderDefault: ["border", "default"],
+    themeColorFaint: ["color", "faint"],
+    themeBackgroundPage: ["background", "page"],
+    themeColorError: ["color", "error"],
+    themeBackgroundError: ["background", "error"],
+    themeBackgroundPopup: ["background", "popup"],
+    themeBorderField: ["border", "field"],
+    themeOutlinePrimary: ["outline", "primary"],
+    themeFontBody: ["font", "body"],
+    themeBorderRadiusSm: ["borderRadius", "sm"],
+    themeBorderRadiusXs: ["borderRadius", "xs"],
+    themeBorderRadiusMd: ["borderRadius", "md"],
+    themeBorderRadiusPill: ["borderRadius", "pill"],
+    themeSpaceMd: ["space", "md"],
+    themeSizeControl: ["size", "control"],
+    themeSizeBorderWidth: ["size", "borderWidth"],
+    themeBorderRadiusButton: ["borderRadius", "button"],
+    themeShadowSurface: ["shadow", "surface"],
+    themeShadowPopup: ["shadow", "popup"],
+    themeTextTransformButton: ["textTransform", "button"],
+    themeLetterSpacingButton: ["letterSpacing", "button"],
+    themeFontLabel: ["font", "label"],
+    themeFontCaption: ["font", "caption"],
+    themeFontH3: ["font", "h3"],
+    themeFontButtonSm: ["font", "buttonSm"],
+    themeFontButtonMd: ["font", "buttonMd"],
+    themeFontButtonLg: ["font", "buttonLg"],
+  };
+
+/**
+ * The tokens handed to the design system's `ThemeProvider`: `defaultTheme`
+ * with every theme property the host set laid over its token. Starting from
+ * `defaultTheme` means a token group the design system adds later is never
+ * dropped.
+ */
+export function buildThemeTokens(
+  read: (property: ThemePropertyName) => string | undefined,
+): typeof defaultTheme {
+  const tokens: Record<string, Record<string, unknown>> = {};
+  for (const [group, value] of Object.entries(defaultTheme)) {
+    tokens[group] = { ...(value as object) };
+  }
+
+  for (const [property, [group, key]] of Object.entries(
+    THEME_PROPERTY_TOKEN_PATHS,
+  )) {
+    const value = read(property as ThemePropertyName);
+    if (value !== undefined) tokens[group][key] = value;
+  }
+
+  return tokens as unknown as typeof defaultTheme;
+}

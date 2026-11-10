@@ -125,6 +125,61 @@ const THEME_DEFINITIONS = [
     attribute: "theme-size-border-width",
     cssVariable: "--size-border-width",
   },
+  {
+    property: "themeBorderRadiusButton",
+    attribute: "theme-border-radius-button",
+    cssVariable: "--border-radius-button",
+  },
+  {
+    property: "themeShadowSurface",
+    attribute: "theme-shadow-surface",
+    cssVariable: "--shadow-surface",
+  },
+  {
+    property: "themeShadowPopup",
+    attribute: "theme-shadow-popup",
+    cssVariable: "--shadow-popup",
+  },
+  {
+    property: "themeTextTransformButton",
+    attribute: "theme-text-transform-button",
+    cssVariable: "--text-transform-button",
+  },
+  {
+    property: "themeLetterSpacingButton",
+    attribute: "theme-letter-spacing-button",
+    cssVariable: "--letter-spacing-button",
+  },
+  {
+    property: "themeFontLabel",
+    attribute: "theme-font-label",
+    cssVariable: "--font-label",
+  },
+  {
+    property: "themeFontCaption",
+    attribute: "theme-font-caption",
+    cssVariable: "--font-caption",
+  },
+  {
+    property: "themeFontH3",
+    attribute: "theme-font-h3",
+    cssVariable: "--font-h3",
+  },
+  {
+    property: "themeFontButtonSm",
+    attribute: "theme-font-button-sm",
+    cssVariable: "--font-button-sm",
+  },
+  {
+    property: "themeFontButtonMd",
+    attribute: "theme-font-button-md",
+    cssVariable: "--font-button-md",
+  },
+  {
+    property: "themeFontButtonLg",
+    attribute: "theme-font-button-lg",
+    cssVariable: "--font-button-lg",
+  },
 ] as const satisfies readonly ThemeDefinition[];
 
 export type CanonicalThemeDefinition = (typeof THEME_DEFINITIONS)[number];

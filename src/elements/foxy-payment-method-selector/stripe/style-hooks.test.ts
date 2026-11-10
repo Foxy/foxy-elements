@@ -6,6 +6,7 @@ import {
 
 import {
   buildStripeAppearanceFromTokens,
+  sanitizeCssValue,
   getStripeFontsForAppearance,
 } from "./style-hooks";
 import { remToPx } from "@/lib/theme-attribute-sync";
@@ -130,5 +131,17 @@ describe("getStripeFontsForAppearance", () => {
         configured,
       ),
     ).toBe(configured);
+  });
+});
+
+describe("sanitizeCssValue with shadow values", () => {
+  it("accepts a valid box-shadow", () => {
+    expect(sanitizeCssValue("0.25rem 0.25rem 0 rgba(0, 0, 0, 0.5)")).toBe(
+      "0.25rem 0.25rem 0 rgba(0, 0, 0, 0.5)",
+    );
+  });
+
+  it("rejects a value that breaks out of the declaration", () => {
+    expect(sanitizeCssValue("x; } body { display:none")).toBeUndefined();
   });
 });
