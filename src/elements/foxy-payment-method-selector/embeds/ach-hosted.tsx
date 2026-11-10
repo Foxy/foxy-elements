@@ -57,7 +57,7 @@ const AchOwnerConfirmationError = styled(ErrorText)`
 
 const StyledAchField = styled("foxy-ach-field")`
   border: ${(props) => props.theme.tokens.border.field};
-  border-radius: ${(props) => props.theme.tokens.borderRadius.sm};
+  border-radius: ${(props) => props.theme.tokens.borderRadius.control};
   display: block;
   width: 100%;
   /* Without this, min-height sizes the content box, so the 2px border adds on

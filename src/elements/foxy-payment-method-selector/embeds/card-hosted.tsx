@@ -19,7 +19,7 @@ const ErrorText = styled.p`
 
 const StyledPaymentCardField = styled("foxy-payment-card-field")`
   border: ${(props) => props.theme.tokens.border.field};
-  border-radius: ${(props) => props.theme.tokens.borderRadius.sm};
+  border-radius: ${(props) => props.theme.tokens.borderRadius.control};
   display: block;
   width: 100%;
   /* Without this the 2px border sits outside the 100% width, so the field

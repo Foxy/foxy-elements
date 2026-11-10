@@ -38,7 +38,7 @@ export function buildAdyenEmbeddedStyles(theme: DesignSystemTheme): string {
   // inflates every derived Adyen measurement 3x (the payment-method radio, for
   // one, lands at 48px against a 20px DS radio).
   const spacing = sanitizeCssValueOrDefault(theme.space.xs, defaultTheme.space.xs);
-  const radius = sanitizeCssValueOrDefault(theme.borderRadius.sm, defaultTheme.borderRadius.sm);
+  const radius = sanitizeCssValueOrDefault(theme.borderRadius.control, defaultTheme.borderRadius.control);
   const buttonBackground = sanitizeCssValueOrDefault(
     theme.background.buttonPrimary,
     defaultTheme.background.buttonPrimary,

@@ -388,7 +388,7 @@ function styleFieldHost(element: HTMLElement): void {
   element.style.width = "100%";
   element.style.minHeight = `${metrics.heightPx}px`;
   element.style.border = defaultTheme.border.field;
-  element.style.borderRadius = defaultTheme.borderRadius.sm;
+  element.style.borderRadius = defaultTheme.borderRadius.control;
   element.style.background = defaultTheme.background.field;
   element.style.overflow = "hidden";
   element.style.transition = "border-color 150ms ease, box-shadow 150ms ease";

@@ -126,6 +126,11 @@ const THEME_DEFINITIONS = [
     cssVariable: "--size-border-width",
   },
   {
+    property: "themeBorderRadiusControl",
+    attribute: "theme-border-radius-control",
+    cssVariable: "--border-radius-control",
+  },
+  {
     property: "themeBorderRadiusButton",
     attribute: "theme-border-radius-button",
     cssVariable: "--border-radius-button",

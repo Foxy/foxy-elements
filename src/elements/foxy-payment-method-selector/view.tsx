@@ -179,7 +179,7 @@ const OptionCard = styled(Card.Root)<{ $clickable?: boolean }>`
   padding-top: 0;
   padding-bottom: 0;
   transition: background-color 150ms ease;
-  border-radius: ${(props) => props.theme.tokens.borderRadius.sm};
+  border-radius: min(${(props) => props.theme.tokens.borderRadius.control}, 1rem);
   ${(props) => props.$clickable && "cursor: pointer;"}
   ${(props) =>
     props.$clickable &&

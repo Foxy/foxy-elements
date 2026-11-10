@@ -33,6 +33,7 @@ export const THEME_PROPERTY_TOKEN_PATHS: Record<ThemePropertyName, TokenPath> =
     themeSpaceMd: ["space", "md"],
     themeSizeControl: ["size", "control"],
     themeSizeBorderWidth: ["size", "borderWidth"],
+    themeBorderRadiusControl: ["borderRadius", "control"],
     themeBorderRadiusButton: ["borderRadius", "button"],
     themeShadowSurface: ["shadow", "surface"],
     themeShadowPopup: ["shadow", "popup"],

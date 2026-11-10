@@ -479,7 +479,7 @@ export default function SquareWebPaymentsOption({
     styleAttributes.inputTextSize,
     themeTokens.background.field,
     themeTokens.border.field,
-    themeTokens.borderRadius.sm,
+    themeTokens.borderRadius.control,
     themeTokens.color.error,
     themeTokens.color.primary,
     themeTokens.color.secondary,

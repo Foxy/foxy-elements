@@ -306,7 +306,16 @@ The card, Stripe and saved-card scenarios seed a single entry through <code>save
       <td>
         <code>theme-border-radius-sm</code>
       </td>
-      <td>Small border radius token used for controls and containers.</td>
+      <td>Small border radius of cards, popups and other containers.</td>
+      <td>
+        <code>0.5rem</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>theme-border-radius-control</code>
+      </td>
+      <td>Border radius of fields and other controls.</td>
       <td>
         <code>0.5rem</code>
       </td>
@@ -692,6 +701,18 @@ remain the inherited <code>HTMLElement</code> property.
       <td>
         Reflects <code>theme-border-radius-sm</code> for small border radius
         styling.
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>themeBorderRadiusControl</code>
+      </td>
+      <td>
+        <code>string | undefined</code>
+      </td>
+      <td>
+        Reflects <code>theme-border-radius-control</code>. Border radius of
+        fields and other controls.
       </td>
     </tr>
     <tr>

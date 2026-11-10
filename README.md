@@ -173,13 +173,14 @@ The last column is the design system token that the property sets.
 
 #### Radius
 
-| Property                  | Attribute                    | CSS variable             | Sets token            |
-| ------------------------- | ---------------------------- | ------------------------ | --------------------- |
-| `themeBorderRadiusSm`     | `theme-border-radius-sm`     | `--border-radius-sm`     | `borderRadius.sm`     |
-| `themeBorderRadiusXs`     | `theme-border-radius-xs`     | `--border-radius-xs`     | `borderRadius.xs`     |
-| `themeBorderRadiusMd`     | `theme-border-radius-md`     | `--border-radius-md`     | `borderRadius.md`     |
-| `themeBorderRadiusPill`   | `theme-border-radius-pill`   | `--border-radius-pill`   | `borderRadius.pill`   |
-| `themeBorderRadiusButton` | `theme-border-radius-button` | `--border-radius-button` | `borderRadius.button` |
+| Property                   | Attribute                     | CSS variable              | Sets token             |
+| -------------------------- | ----------------------------- | ------------------------- | ---------------------- |
+| `themeBorderRadiusSm`      | `theme-border-radius-sm`      | `--border-radius-sm`      | `borderRadius.sm`      |
+| `themeBorderRadiusXs`      | `theme-border-radius-xs`      | `--border-radius-xs`      | `borderRadius.xs`      |
+| `themeBorderRadiusMd`      | `theme-border-radius-md`      | `--border-radius-md`      | `borderRadius.md`      |
+| `themeBorderRadiusPill`    | `theme-border-radius-pill`    | `--border-radius-pill`    | `borderRadius.pill`    |
+| `themeBorderRadiusControl` | `theme-border-radius-control` | `--border-radius-control` | `borderRadius.control` |
+| `themeBorderRadiusButton`  | `theme-border-radius-button`  | `--border-radius-button`  | `borderRadius.button`  |
 
 #### Shadow
 

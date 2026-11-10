@@ -222,7 +222,7 @@ export function buildStripeAppearanceFromTokens(
   // The gap between fields in Stripe's grid is a layout gap, not a multiple of
   // the base unit, so it comes straight from the DS field-grid token.
   const gridSpacing = sanitizeCssValue(theme.space.md) ?? "0.75rem";
-  const borderRadius = sanitizeCssValue(theme.borderRadius.sm);
+  const borderRadius = sanitizeCssValue(theme.borderRadius.control);
   const borderWidth = sanitizeCssValue(theme.size.borderWidth) ?? "0.125rem";
   // Stripe's rule set has no `height`, so the field is sized by padding.
   // Vertical padding is whatever is left over after the border box and the
@@ -416,7 +416,7 @@ export function resolveDesignTokens(theme: DesignSystemTheme) {
     destructive: sanitizeCssValue(theme.color.error),
     mutedForeground: sanitizeCssValue(theme.color.secondary),
     border: sanitizeCssValue(extractColorFromShorthand(theme.border.field) ?? theme.color.secondary),
-    radius: sanitizeCssValue(theme.borderRadius.sm),
+    radius: sanitizeCssValue(theme.borderRadius.control),
   };
 }
 
