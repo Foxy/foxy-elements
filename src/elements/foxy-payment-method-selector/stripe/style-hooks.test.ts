@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { defaultTheme, type DesignSystemTheme } from "@foxy.io/design-system/theme";
+import {
+  defaultTheme,
+  type DesignSystemTheme,
+} from "@foxy.io/design-system/theme";
 
 import {
   buildStripeAppearanceFromTokens,
@@ -15,7 +18,10 @@ function rules(theme: DesignSystemTheme = defaultTheme) {
 }
 
 function variables(theme: DesignSystemTheme = defaultTheme) {
-  return buildStripeAppearanceFromTokens(theme).variables as Record<string, string>;
+  return buildStripeAppearanceFromTokens(theme).variables as Record<
+    string,
+    string
+  >;
 }
 
 describe("buildStripeAppearanceFromTokens", () => {
@@ -41,15 +47,25 @@ describe("buildStripeAppearanceFromTokens", () => {
       field: "#FFF8E1",
       surface: "#FFFFFF",
     };
-    const theme = { ...defaultTheme, background } as unknown as DesignSystemTheme;
+    const theme = {
+      ...defaultTheme,
+      background,
+    } as unknown as DesignSystemTheme;
 
     expect(rules(theme)[".Input"].backgroundColor).toBe("#FFF8E1");
     expect(rules(theme)[".Block"].backgroundColor).toBe("#FFFFFF");
   });
 
   it("draws borders at the DS border width", () => {
-    for (const selector of [".Input", ".Tab", ".Tab--selected", ".CheckboxInput"]) {
-      expect(rules()[selector].border).toContain(`${defaultTheme.size.borderWidth} solid`);
+    for (const selector of [
+      ".Input",
+      ".Tab",
+      ".Tab--selected",
+      ".CheckboxInput",
+    ]) {
+      expect(rules()[selector].border).toContain(
+        `${defaultTheme.size.borderWidth} solid`,
+      );
     }
   });
 
@@ -59,8 +75,11 @@ describe("buildStripeAppearanceFromTokens", () => {
   it("pads .Input so its box height matches size.control", () => {
     const { padding, fontSize, lineHeight } = rules()[".Input"];
     const paddingYPx = Number.parseFloat(padding.split(" ")[0]);
-    const borderPx = Number.parseFloat(remToPx(defaultTheme.size.borderWidth, 16));
-    const lineBoxPx = Number.parseFloat(fontSize) * Number.parseFloat(lineHeight);
+    const borderPx = Number.parseFloat(
+      remToPx(defaultTheme.size.borderWidth, 16),
+    );
+    const lineBoxPx =
+      Number.parseFloat(fontSize) * Number.parseFloat(lineHeight);
     const controlPx = Number.parseFloat(defaultTheme.size.control) * 16;
 
     expect(paddingYPx * 2 + borderPx * 2 + lineBoxPx).toBe(controlPx);
@@ -83,7 +102,10 @@ describe("getStripeFontsForAppearance", () => {
     const fonts = getStripeFontsForAppearance(
       buildStripeAppearanceFromTokens({
         ...defaultTheme,
-        font: { ...defaultTheme.font, body: "400 1rem/1.5 'Albert Sans', sans-serif" },
+        font: {
+          ...defaultTheme.font,
+          body: "400 1rem/1.5 'Albert Sans', sans-serif",
+        },
       }),
     );
 
@@ -93,7 +115,9 @@ describe("getStripeFontsForAppearance", () => {
 
   it("returns no stylesheet for a family outside the allowlist", () => {
     expect(
-      getStripeFontsForAppearance({ variables: { fontFamily: "Comic Sans MS" } }),
+      getStripeFontsForAppearance({
+        variables: { fontFamily: "Comic Sans MS" },
+      }),
     ).toBeUndefined();
   });
 

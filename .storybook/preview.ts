@@ -5,7 +5,10 @@ import { format } from "prettier/standalone";
 import babelPlugin from "prettier/plugins/babel";
 import estreePlugin from "prettier/plugins/estree";
 import htmlPlugin from "prettier/plugins/html";
-import { THEME_PROPERTY_TO_ATTRIBUTE, type ThemePropertyName } from "../src/lib/theme-mixin";
+import {
+  THEME_PROPERTY_TO_ATTRIBUTE,
+  type ThemePropertyName,
+} from "../src/lib/theme-mixin";
 import "../src/index.css";
 
 /**
@@ -308,7 +311,8 @@ const preview: Preview = {
     },
     docs: {
       source: {
-        transform: async (source: string): Promise<string> => formatStorySource(source),
+        transform: async (source: string): Promise<string> =>
+          formatStorySource(source),
       },
     },
   },
@@ -332,7 +336,8 @@ const preview: Preview = {
     // sets (those still apply, for anyone reading rendered markup, but a
     // themeable element that already mounted has no reason to notice them).
     (storyFn, context) => {
-      const themeName = (context.globals as { theme?: string }).theme ?? "Default";
+      const themeName =
+        (context.globals as { theme?: string }).theme ?? "Default";
 
       // Depends on both `themeName` *and* `context.id`: a bare `[themeName]`
       // would skip re-applying on navigation to a different story while a

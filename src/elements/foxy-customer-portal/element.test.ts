@@ -315,7 +315,12 @@ describe("foxy-customer-portal", () => {
         return json({
           values: {
             GB: { default: "United Kingdom", cc2: "GB", has_regions: false },
-            US: { default: "United States", cc2: "US", has_regions: true, regions_type: "state" },
+            US: {
+              default: "United States",
+              cc2: "US",
+              has_regions: true,
+              regions_type: "state",
+            },
           },
         });
       }

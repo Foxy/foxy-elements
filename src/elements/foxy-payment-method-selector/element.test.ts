@@ -18,7 +18,9 @@ import { PaymentMethodSelectorElement, toBcp47Locale } from "./element";
 // A saved stripe_v2 card has no mounted Payment Element, so its next action
 // goes through Stripe.js directly. Only that path reaches loadStripe here.
 const stripeHandleNextAction = vi.fn(
-  async (_options: { clientSecret: string }): Promise<{ error?: { message: string } }> => ({}),
+  async (_options: {
+    clientSecret: string;
+  }): Promise<{ error?: { message: string } }> => ({}),
 );
 const loadStripe = vi.fn(async (_key: string) => ({
   handleNextAction: stripeHandleNextAction,
@@ -450,7 +452,11 @@ function createAdyenEmbeddedApiState() {
 type AdyenComponentProps = Record<string, unknown> & {
   type?: string;
   onSubmit?: (state: unknown, component: unknown, actions: unknown) => void;
-  onAdditionalDetails?: (state: unknown, component: unknown, actions: unknown) => void;
+  onAdditionalDetails?: (
+    state: unknown,
+    component: unknown,
+    actions: unknown,
+  ) => void;
   onPaymentCompleted?: (result: unknown) => void;
   onPaymentFailed?: (result: unknown) => void;
   onError?: (error: unknown) => void;
@@ -499,7 +505,8 @@ function createAdyenComponentMock(params?: {
     const makeActions = (completionCallback: (response: unknown) => void) => ({
       resolve: (response: unknown) => {
         this.resolved.push(response);
-        const resolved = response ?? params?.result ?? { resultCode: "Authorised" };
+        const resolved = response ??
+          params?.result ?? { resultCode: "Authorised" };
         // Only fire onPaymentCompleted when there is no pending action (e.g. 3DS).
         // When an action is present the Drop-in parks and waits for onAdditionalDetails.
         const hasAction =
@@ -516,13 +523,19 @@ function createAdyenComponentMock(params?: {
     });
 
     this.submit = vi.fn(() => {
-      const state = { data: params?.submitData ?? { paymentMethod: { type: "scheme" } } };
-      const actions = makeActions((response) => componentProps.onPaymentCompleted?.(response));
+      const state = {
+        data: params?.submitData ?? { paymentMethod: { type: "scheme" } },
+      };
+      const actions = makeActions((response) =>
+        componentProps.onPaymentCompleted?.(response),
+      );
       componentProps.onSubmit?.(state, this, actions);
     });
     this.submitDetails = vi.fn((data: Record<string, unknown> = {}) => {
       const state = { data };
-      const actions = makeActions((response) => componentProps.onPaymentCompleted?.(response));
+      const actions = makeActions((response) =>
+        componentProps.onPaymentCompleted?.(response),
+      );
       componentProps.onAdditionalDetails?.(state, this, actions);
     });
     instances.push(this);
@@ -629,15 +642,11 @@ describe("PaymentMethodSelectorElement", () => {
     ) as PaymentMethodSelectorElement;
 
     element.setAttribute("theme-background-surface", "#fff");
-    expect(element.style.getPropertyValue("--background-surface")).toBe(
-      "#fff",
-    );
+    expect(element.style.getPropertyValue("--background-surface")).toBe("#fff");
 
     element.setAttribute("theme-unknown-token", "123");
     expect(element.style.getPropertyValue("--unknown-token")).toBe("");
-    expect(element.style.getPropertyValue("--background-surface")).toBe(
-      "#fff",
-    );
+    expect(element.style.getPropertyValue("--background-surface")).toBe("#fff");
   });
 
   it("uses CSS custom properties as default theme values", () => {
@@ -1197,11 +1206,16 @@ describe("PaymentMethodSelectorElement", () => {
 
     try {
       document.body.append(element);
-      await waitForText(() => element.shadowRoot?.textContent, "Purchase Order");
+      await waitForText(
+        () => element.shadowRoot?.textContent,
+        "Purchase Order",
+      );
 
       Object.defineProperty(checkoutClient, "state", {
         configurable: true,
-        value: { transaction: { transaction_date: "2026-10-01T14:50:14-0700" } },
+        value: {
+          transaction: { transaction_date: "2026-10-01T14:50:14-0700" },
+        },
       });
       checkoutClient.dispatchEvent(new Event("update"));
 
@@ -1400,7 +1414,9 @@ describe("PaymentMethodSelectorElement", () => {
 
       expect(element.optionIndex).toBeUndefined();
       expect(
-        element.querySelector('[data-foxy-stripe-host="stripe-payment-element"]'),
+        element.querySelector(
+          '[data-foxy-stripe-host="stripe-payment-element"]',
+        ),
       ).toBeTruthy();
 
       const secondOption = element.shadowRoot?.querySelector(
@@ -1422,7 +1438,9 @@ describe("PaymentMethodSelectorElement", () => {
 
       expect(element.optionIndex).toBe(0);
       expect(
-        element.querySelector('[data-foxy-stripe-host="stripe-payment-element"]'),
+        element.querySelector(
+          '[data-foxy-stripe-host="stripe-payment-element"]',
+        ),
       ).toBeTruthy();
     } finally {
       element.remove();
@@ -1900,9 +1918,9 @@ describe("PaymentMethodSelectorElement", () => {
       ).toBe("true");
 
       // And the option's card wrapper, which is what greys the row out.
-      expect(radio.closest("[data-disabled]")?.getAttribute("data-disabled")).toBe(
-        "true",
-      );
+      expect(
+        radio.closest("[data-disabled]")?.getAttribute("data-disabled"),
+      ).toBe("true");
 
       // Clearing it has to give the control back — a lock that cannot be
       // released would strand a checkout that re-enables the field.
@@ -2013,13 +2031,14 @@ describe("PaymentMethodSelectorElement", () => {
     // prototype method directly; the paypalPlatform metadata this test
     // checks never reads from the card field's resolved value anyway
     // (#createTokenizePayload only reads `orderId`, which cards don't have).
-    const cardFieldPrototype = customElements.get(
-      "foxy-payment-card-field",
-    )?.prototype as { tokenize?: () => Promise<unknown> } | undefined;
+    const cardFieldPrototype = customElements.get("foxy-payment-card-field")
+      ?.prototype as { tokenize?: () => Promise<unknown> } | undefined;
     const tokenizeSpy = cardFieldPrototype
       ? vi
           .spyOn(cardFieldPrototype, "tokenize")
-          .mockImplementation(() => Promise.resolve({ requestId: "card-req-1" }))
+          .mockImplementation(() =>
+            Promise.resolve({ requestId: "card-req-1" }),
+          )
       : undefined;
 
     try {
@@ -2112,7 +2131,10 @@ describe("PaymentMethodSelectorElement", () => {
       const content = element.shadowRoot?.textContent ?? "";
       expect(content).not.toContain("New Card");
       expect(content).not.toContain("iDEAL");
-      await waitForTruthy(() => Dropin.mock.calls.length === 1, "Adyen Drop-in");
+      await waitForTruthy(
+        () => Dropin.mock.calls.length === 1,
+        "Adyen Drop-in",
+      );
       expect(Dropin).toHaveBeenCalledTimes(1);
     } finally {
       element.remove();
@@ -2193,7 +2215,10 @@ describe("PaymentMethodSelectorElement", () => {
         () => element.querySelector("[data-foxy-adyen-host]"),
         "Adyen light DOM host",
       );
-      await waitForTruthy(() => Dropin.mock.calls.length === 1, "Adyen Drop-in");
+      await waitForTruthy(
+        () => Dropin.mock.calls.length === 1,
+        "Adyen Drop-in",
+      );
 
       const nextApiState = createAdyenEmbeddedApiState();
       nextApiState.billing_address.city = "Saint Paul";
@@ -2243,7 +2268,10 @@ describe("PaymentMethodSelectorElement", () => {
         () => element.querySelector("[data-foxy-adyen-host]"),
         "Adyen light DOM host",
       );
-      await waitForTruthy(() => Dropin.mock.calls.length === 1, "Adyen Drop-in");
+      await waitForTruthy(
+        () => Dropin.mock.calls.length === 1,
+        "Adyen Drop-in",
+      );
 
       const style = document.head.querySelector(
         'style[data-foxy-adyen-embedded-styles="true"]',
@@ -2296,7 +2324,10 @@ describe("PaymentMethodSelectorElement", () => {
         () => element.querySelector("[data-foxy-adyen-host]"),
         "Adyen light DOM host",
       );
-      await waitForTruthy(() => Dropin.mock.calls.length === 1, "Adyen Drop-in");
+      await waitForTruthy(
+        () => Dropin.mock.calls.length === 1,
+        "Adyen Drop-in",
+      );
 
       const style = document.head.querySelector(
         'style[data-foxy-adyen-embedded-styles="true"]',
@@ -2358,7 +2389,9 @@ describe("PaymentMethodSelectorElement", () => {
           { type: "authorize" },
           {
             type: "adyen_embedded",
-            payment_methods_response: { paymentMethods: [{ type: "scheme", name: "Cards" }] },
+            payment_methods_response: {
+              paymentMethods: [{ type: "scheme", name: "Cards" }],
+            },
             environment: "test",
             client_key: "adyen-client-key",
           },
@@ -2403,7 +2436,9 @@ describe("PaymentMethodSelectorElement", () => {
           { type: "authorize" },
           {
             type: "adyen_embedded",
-            payment_methods_response: { paymentMethods: [{ type: "scheme", name: "Cards" }] },
+            payment_methods_response: {
+              paymentMethods: [{ type: "scheme", name: "Cards" }],
+            },
             environment: "test",
             client_key: "adyen-client-key",
           },
@@ -2419,18 +2454,24 @@ describe("PaymentMethodSelectorElement", () => {
     try {
       document.body.append(element);
       const host = await waitForTruthy(
-        () => element.querySelector("[data-foxy-adyen-host]") as HTMLElement | null,
+        () =>
+          element.querySelector("[data-foxy-adyen-host]") as HTMLElement | null,
         "Adyen light DOM host",
       );
       await waitForText(() => host.textContent, "Adyen drop-in");
       await waitForTruthy(
-        () => element.shadowRoot?.querySelector('[role="radio"][aria-checked="true"]'),
+        () =>
+          element.shadowRoot?.querySelector(
+            '[role="radio"][aria-checked="true"]',
+          ),
         "checked native radio",
       );
 
       // Initially the native radio is checked
       expect(
-        element.shadowRoot?.querySelector('[role="radio"][aria-checked="true"]'),
+        element.shadowRoot?.querySelector(
+          '[role="radio"][aria-checked="true"]',
+        ),
       ).not.toBeNull();
 
       // Simulate user selecting a method inside the Drop-in
@@ -2439,7 +2480,9 @@ describe("PaymentMethodSelectorElement", () => {
 
       // No native radio should remain checked
       expect(
-        element.shadowRoot?.querySelector('[role="radio"][aria-checked="true"]'),
+        element.shadowRoot?.querySelector(
+          '[role="radio"][aria-checked="true"]',
+        ),
       ).toBeNull();
     } finally {
       element.remove();
@@ -2500,13 +2543,17 @@ describe("PaymentMethodSelectorElement", () => {
         payment_gateways: [
           {
             type: "adyen_embedded",
-            payment_methods_response: { paymentMethods: [{ type: "scheme", name: "Cards" }] },
+            payment_methods_response: {
+              paymentMethods: [{ type: "scheme", name: "Cards" }],
+            },
             environment: "test",
             client_key: "adyen-client-key-1",
           },
           {
             type: "adyen_embedded",
-            payment_methods_response: { paymentMethods: [{ type: "scheme", name: "Cards" }] },
+            payment_methods_response: {
+              paymentMethods: [{ type: "scheme", name: "Cards" }],
+            },
             environment: "test",
             client_key: "adyen-client-key-2",
           },
@@ -2581,8 +2628,14 @@ describe("PaymentMethodSelectorElement", () => {
     const element = document.createElement(
       "foxy-payment-method-selector",
     ) as PaymentMethodSelectorElement;
-    const action = { type: "threeDS2", subtype: "challenge", token: "eyJ0aHJlZURTTWV0aG9kVXJsIjoiIn0=" };
-    const details = { details: { threeDSResult: "eyJ0cmFuc1N0YXR1cyI6IlkifQ==" } };
+    const action = {
+      type: "threeDS2",
+      subtype: "challenge",
+      token: "eyJ0aHJlZURTTWV0aG9kVXJsIjoiIn0=",
+    };
+    const details = {
+      details: { threeDSResult: "eyJ0cmFuc1N0YXR1cyI6IlkifQ==" },
+    };
 
     try {
       document.body.append(element);
@@ -2599,9 +2652,13 @@ describe("PaymentMethodSelectorElement", () => {
       });
       await waitForRender();
 
-      expect(instances[0]?.resolved).toEqual([{ resultCode: "ChallengeShopper", action }]);
+      expect(instances[0]?.resolved).toEqual([
+        { resultCode: "ChallengeShopper", action },
+      ]);
 
-      (instances[0]?.submitDetails as (data: Record<string, unknown>) => void)(details);
+      (instances[0]?.submitDetails as (data: Record<string, unknown>) => void)(
+        details,
+      );
 
       await expect(sdkResult).resolves.toEqual(details);
     } finally {
@@ -2802,8 +2859,7 @@ describe("PaymentMethodSelectorElement", () => {
 
       const payload = await element.tokenize();
       const authorizeData = authorize.mock.calls[0]?.[1] as
-        | Record<string, unknown>
-        | undefined;
+        Record<string, unknown> | undefined;
 
       expect(load).toHaveBeenCalledTimes(2);
       expect(load.mock.calls[1]?.[0]).toMatchObject({
@@ -3062,10 +3118,7 @@ describe("PaymentMethodSelectorElement", () => {
         expect(element.shadowRoot?.textContent).toContain("4242");
 
         element.hiddenMethods = ["saved-card"];
-        await waitForMissingText(
-          () => element.shadowRoot?.textContent,
-          "4242",
-        );
+        await waitForMissingText(() => element.shadowRoot?.textContent, "4242");
 
         const text = element.shadowRoot?.textContent ?? "";
         expect(text).not.toContain("1111");
@@ -3480,7 +3533,9 @@ describe("PaymentMethodSelectorElement", () => {
       loadStripe.mockClear();
       stripeHandleNextAction.mockClear();
       const restoreClient = overrideClientState({
-        payment_gateways: [{ type: "stripe_v2", publishable_key: "pk_test_saved" }],
+        payment_gateways: [
+          { type: "stripe_v2", publishable_key: "pk_test_saved" },
+        ],
         saved_payment_methods: [
           {
             gateway: "stripe_v2",

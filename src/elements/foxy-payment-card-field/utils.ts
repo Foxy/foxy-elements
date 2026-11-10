@@ -172,10 +172,7 @@ export function createLabeledField(options: {
     }
 
     if (options.theme?.background) {
-      target.setAttribute(
-        "theme-background-field",
-        options.theme.background,
-      );
+      target.setAttribute("theme-background-field", options.theme.background);
     }
 
     if (options.theme?.controlSize) {

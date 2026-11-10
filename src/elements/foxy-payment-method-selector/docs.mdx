@@ -23,7 +23,10 @@ If checkout state is initialized but exposes no recognized payment methods, the 
 
 ## Hiding payment options
 
-<code>hiddenGateways</code> and <code>hiddenMethods</code> hide options from the list. An option is hidden when its gateway is in <code>hiddenGateways</code> <strong>or</strong> its type is in <code>hiddenMethods</code>. Values match exactly, with no case folding.
+<code>hiddenGateways</code> and <code>hiddenMethods</code> hide options from the
+list. An option is hidden when its gateway is in <code>hiddenGateways</code>
+<strong>or</strong> its type is in <code>hiddenMethods</code>. Values match
+exactly, with no case folding.
 
 - Gateways are the gateway <code>type</code> values in checkout state, such as <code>authorize</code>, <code>stripe_v2</code>, <code>paypal_platform</code>, <code>purchase_order</code>, <code>klarna</code>, <code>square_up</code>, <code>adyen_embedded</code> or <code>sezzle</code>.
 - Methods are option types, such as <code>new-card</code>, <code>saved-card</code>, <code>ach</code>, <code>apple-pay</code>, <code>google-pay</code>, <code>paypal</code>, <code>venmo</code>, <code>klarna</code>, <code>stripe-payment-element</code>, <code>adyen-embedded</code> or <code>purchase-order</code>.
@@ -44,7 +47,11 @@ In HTML, use the space-separated attributes instead:
 
 A property set before the element's script loads still applies when the element upgrades.
 
-<code>optionIndex</code> counts visible options only. When the selected option becomes hidden, the selection moves to the first visible option and <code>optionindexchange</code> fires. When every option is hidden, the element shows "No payment methods are available." and <code>tokenize()</code> rejects. Hiding is display only: it does not stop a gateway from being used server side.
+<code>optionIndex</code> counts visible options only. When the selected option
+becomes hidden, the selection moves to the first visible option and
+<code>optionindexchange</code> fires. When every option is hidden, the element
+shows "No payment methods are available." and <code>tokenize()</code> rejects.
+Hiding is display only: it does not stop a gateway from being used server side.
 
 ## Scenarios
 
@@ -52,23 +59,41 @@ Every scenario is a story in this sidebar entry. Each one hydrates its own check
 
 Gateway coverage:
 
-- <strong>Standard Card</strong> — a card gateway with a saved card, showing the saved method alongside the option to enter a new one.
-- <strong>Standard Ach</strong> — an ACH gateway for a guest customer, with the fields the gateway advertises.
-- <strong>Purchase Order</strong> — collects a PO number instead of payment credentials.
-- <strong>Standard Redirect</strong> — a redirect gateway that hands the buyer off to the provider.
-- <strong>Stripe V 2</strong> — the Stripe Payment Element, with a saved payment token.
-- <strong>Klarna</strong> — one option per method category the session advertises. Parameterised by buyer market through the <code>Country</code> control.
-- <strong>Adyen Embedded</strong> — mounts the Drop-in rather than rendering a radio option.
-- <strong>Pay Pal Platform</strong> — the base PayPal entry plus one option per eligible funding source.
-- <strong>Sezzle</strong> — a single buy-now-pay-later option, needing no gateway configuration beyond its type.
-- <strong>Square Up</strong> — market-dependent method list, also parameterised by <code>Country</code>. Square is the one gateway whose options are derived from <code>format.locale_code</code> rather than from an SDK, so the control changes the list directly.
+- <strong>Standard Card</strong> — a card gateway with a saved card, showing the
+  saved method alongside the option to enter a new one.
+- <strong>Standard Ach</strong> — an ACH gateway for a guest customer, with the
+  fields the gateway advertises.
+- <strong>Purchase Order</strong> — collects a PO number instead of payment
+  credentials.
+- <strong>Standard Redirect</strong> — a redirect gateway that hands the buyer
+  off to the provider.
+- <strong>Stripe V 2</strong> — the Stripe Payment Element, with a saved payment
+  token.
+- <strong>Klarna</strong> — one option per method category the session
+  advertises. Parameterised by buyer market through the <code>Country</code>
+  control.
+- <strong>Adyen Embedded</strong> — mounts the Drop-in rather than rendering a
+  radio option.
+- <strong>Pay Pal Platform</strong> — the base PayPal entry plus one option per
+  eligible funding source.
+- <strong>Sezzle</strong> — a single buy-now-pay-later option, needing no
+  gateway configuration beyond its type.
+- <strong>Square Up</strong> — market-dependent method list, also parameterised
+  by <code>Country</code>. Square is the one gateway whose options are derived
+  from <code>format.locale_code</code> rather than from an SDK, so the control
+  changes the list directly.
 
 Behavioural scenarios:
 
-- <strong>Uninitialized</strong> — the empty client state, where <code>tokenize()</code> rejects.
-- <strong>Option Selection</strong> — verifies <code>optionIndex</code> reflection and the <code>optionindexchange</code> event.
-- <strong>Tokenize From Button</strong> — drives <code>tokenize()</code> from a button the way an integration would.
-- <strong>Hidden Options</strong> — <code>hiddenGateways</code> and <code>hiddenMethods</code> as controls, on a card gateway with wallets, a saved card and a purchase order.
+- <strong>Uninitialized</strong> — the empty client state, where
+  <code>tokenize()</code> rejects.
+- <strong>Option Selection</strong> — verifies <code>optionIndex</code>
+  reflection and the <code>optionindexchange</code> event.
+- <strong>Tokenize From Button</strong> — drives <code>tokenize()</code> from a
+  button the way an integration would.
+- <strong>Hidden Options</strong> — <code>hiddenGateways</code> and
+  <code>hiddenMethods</code> as controls, on a card gateway with wallets, a
+  saved card and a purchase order.
 
 The Stripe stories read <code>VITE_STRIPE_PUBLISHABLE_KEY</code> first and fall back to <code>VITE_STRIPE_DEMO_PUBLISHABLE_KEY</code>, then to a fixture key, so setting either variable points them at your own Stripe account. The remaining gateways stub the SDK handle the element reads off <code>@foxy.io/sdk/checkout</code>, which is what lets Klarna, Adyen, PayPal and Square render offline. Their fixtures are deliberately fixed: in production these lists vary by market and by account, so treat the stories as a view of the element's rendering, not as a source of truth for what a given merchant is eligible for.
 
@@ -184,7 +209,9 @@ The card, Stripe and saved-card scenarios seed a single entry through <code>save
       <td>
         <code>theme-color-primary</code>
       </td>
-      <td>Primary accent color token for selected controls and active states.</td>
+      <td>
+        Primary accent color token for selected controls and active states.
+      </td>
       <td>
         <code>#7A2E86</code>
       </td>
@@ -202,7 +229,9 @@ The card, Stripe and saved-card scenarios seed a single entry through <code>save
       <td>
         <code>theme-color-on-primary</code>
       </td>
-      <td>Text and icon color token for content on primary-colored surfaces.</td>
+      <td>
+        Text and icon color token for content on primary-colored surfaces.
+      </td>
       <td>
         <code>#FFFFFF</code>
       </td>
@@ -456,8 +485,8 @@ remain the inherited <code>HTMLElement</code> property.
         <code>string | undefined</code>
       </td>
       <td>
-        Reflects <code>theme-background-button-primary</code> for primary
-        button backgrounds.
+        Reflects <code>theme-background-button-primary</code> for primary button
+        backgrounds.
       </td>
     </tr>
     <tr>
@@ -480,8 +509,8 @@ remain the inherited <code>HTMLElement</code> property.
         <code>string | undefined</code>
       </td>
       <td>
-        Reflects <code>theme-background-disabled-field</code> for disabled
-        input field backgrounds.
+        Reflects <code>theme-background-disabled-field</code> for disabled input
+        field backgrounds.
       </td>
     </tr>
     <tr>
@@ -514,8 +543,8 @@ remain the inherited <code>HTMLElement</code> property.
         <code>string | undefined</code>
       </td>
       <td>
-        Reflects <code>theme-background-error</code> for error-state surface
-        and alert backgrounds.
+        Reflects <code>theme-background-error</code> for error-state surface and
+        alert backgrounds.
       </td>
     </tr>
     <tr>

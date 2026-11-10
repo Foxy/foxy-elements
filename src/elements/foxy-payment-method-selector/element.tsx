@@ -439,7 +439,10 @@ export class PaymentMethodSelectorElement extends ThemeableHTMLElement {
       throw new Error("Checkout client is not initialized.");
     }
 
-    if (nextAction.type !== "confirm_intent" && nextAction.type !== "three_ds_challenge") {
+    if (
+      nextAction.type !== "confirm_intent" &&
+      nextAction.type !== "three_ds_challenge"
+    ) {
       throw new Error(
         `Unsupported checkout next action: ${nextAction.type || "(none)"}.`,
       );
@@ -2201,8 +2204,6 @@ export class PaymentMethodSelectorElement extends ThemeableHTMLElement {
     });
   }
 
-
-
   /**
    * The order total in the currency's smallest unit, which has to come out as
    * the same integer the backend puts on the PaymentIntent — Stripe compares
@@ -2549,7 +2550,10 @@ export class PaymentMethodSelectorElement extends ThemeableHTMLElement {
     // offered as an option that cannot reach a charge. The server says which
     // one applies: csc_required depends on the card's source and the store.
     const chargeById = paymentMethod.csc_required !== true;
-    if (!chargeById && (!gateway || SAVED_CARD_UNCHARGEABLE_GATEWAYS.has(gateway))) {
+    if (
+      !chargeById &&
+      (!gateway || SAVED_CARD_UNCHARGEABLE_GATEWAYS.has(gateway))
+    ) {
       return [];
     }
 
