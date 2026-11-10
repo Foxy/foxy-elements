@@ -1,20 +1,24 @@
 # Foxy Elements
 
-Embeddable Foxy checkout web components for collecting ACH and card payment details, plus a payment method selector UI.
+Embeddable Foxy checkout web components for collecting ACH and card payment details, plus a payment method selector UI, a customer portal and a side cart trigger.
 
 ## What's Exported
 
 Package exports:
 
 - `@foxy.io/elements/foxy-ach-field`
+- `@foxy.io/elements/foxy-customer-portal`
 - `@foxy.io/elements/foxy-payment-card-field`
 - `@foxy.io/elements/foxy-payment-method-selector`
+- `@foxy.io/elements/foxy-side-cart-trigger`
 
 Custom elements registered by these modules:
 
 - `foxy-ach-field`
+- `foxy-customer-portal`
 - `foxy-payment-card-field`
 - `foxy-payment-method-selector`
+- `foxy-side-cart-trigger`
 
 The package also exports related TypeScript types and event constants from each entrypoint.
 
@@ -81,46 +85,140 @@ Example:
 ```ts
 const cardField = document.querySelector("foxy-payment-card-field");
 cardField.translationCardNumberLabel = "Card number";
-cardField.themeInputHeight = "56px";
+cardField.themeSizeControl = "3.5rem";
 
 const selector = document.querySelector("foxy-payment-method-selector");
 selector.optionIndex = 1;
-selector.themePrimary = "#111827";
+selector.themeColorPrimary = "#111827";
 ```
 
-The themed elements in this package share one canonical theme API. The current
-shared theme properties and matching dashed attributes are:
+## Theming
 
-- `themeBackground` / `theme-background`
-- `themeForeground` / `theme-foreground`
-- `themeCard` / `theme-card`
-- `themeCardForeground` / `theme-card-foreground`
-- `themePrimary` / `theme-primary`
-- `themePrimaryForeground` / `theme-primary-foreground`
-- `themeMuted` / `theme-muted`
-- `themeMutedForeground` / `theme-muted-foreground`
-- `themeDestructive` / `theme-destructive`
-- `themeBorder` / `theme-border`
-- `themeInput` / `theme-input`
-- `themeRing` / `theme-ring`
-- `themeFontSans` / `theme-font-sans`
-- `themeRadius` / `theme-radius`
-- `themeSpacing` / `theme-spacing`
-- `themeInputPlaceholderColor` / `theme-input-placeholder-color`
-- `themeInputHeight` / `theme-input-height`
-- `themeInputPadding` / `theme-input-padding`
-- `themeInputPaddingX` / `theme-input-padding-x`
-- `themeInputPaddingY` / `theme-input-padding-y`
-- `themeInputTextColor` / `theme-input-text-color`
-- `themeInputErrorTextColor` / `theme-input-error-text-color`
-- `themeInputFontSize` / `theme-input-font-size`
+Themed elements read the same set of theme properties. Each property can be set in three ways:
 
-Elements accept the full shared theme surface even when a particular token does
-not currently affect that element's rendering. Existing element-specific theme
-behavior is unchanged.
+- A JavaScript property: `el.themeBorderRadiusButton = "999rem"`.
+- An HTML attribute: `theme-border-radius-button="999rem"`.
+- A CSS variable on the element or on `:root`: `--border-radius-button: 999rem`.
 
-See the Storybook docs for each element for the full attribute/property API
-surface.
+Setting the property sets the attribute, so the first two are the same thing.
+
+A value is resolved in this order. The first one that is set wins:
+
+1. The attribute or property.
+2. The CSS variable on the element.
+3. The CSS variable on `:root`.
+4. The default of the Foxy design system.
+
+```html
+<style>
+  :root {
+    --color-primary: #7c3aed;
+  }
+</style>
+
+<foxy-payment-method-selector
+  theme-border-radius-button="999rem"
+></foxy-payment-method-selector>
+```
+
+### Value formats
+
+- Lengths are CSS lengths. Prefer `rem`, so the element follows the user's font size.
+- `themeFont*` values are full CSS `font` shorthands, for example `500 1rem/1 Inter, sans-serif`.
+- `themeShadow*` values are CSS `box-shadow` values, for example `0 0.25rem 0.5rem rgb(0 0 0 / 0.15)`.
+- Colors and backgrounds are any CSS color or background value.
+
+### Which elements take which properties
+
+- `foxy-payment-method-selector` and `foxy-customer-portal` take every property in the tables below.
+- `foxy-payment-card-field` and `foxy-ach-field` take a subset. Their input is rendered in a hosted iframe, so only the properties that reach the iframe change it. Other properties are accepted but have no effect.
+  - `foxy-payment-card-field`: `themeBackgroundField`, `themeColorSecondary`, `themeFontBody`, `themeColorBody`, `themeColorError`, `themeSizeControl`, `themeSizeBorderWidth`.
+  - `foxy-ach-field`: the same, without `themeBackgroundField`.
+- `foxy-side-cart-trigger` does not take theme properties.
+
+### Theme properties
+
+The last column is the design system token that the property sets.
+
+#### Colors
+
+| Property              | Attribute                | CSS variable         | Sets token        |
+| --------------------- | ------------------------ | -------------------- | ----------------- |
+| `themeColorBody`      | `theme-color-body`       | `--color-body`       | `color.body`      |
+| `themeColorPrimary`   | `theme-color-primary`    | `--color-primary`    | `color.primary`   |
+| `themeColorOnPrimary` | `theme-color-on-primary` | `--color-on-primary` | `color.onPrimary` |
+| `themeColorSecondary` | `theme-color-secondary`  | `--color-secondary`  | `color.secondary` |
+| `themeColorFaint`     | `theme-color-faint`      | `--color-faint`      | `color.faint`     |
+| `themeColorError`     | `theme-color-error`      | `--color-error`      | `color.error`     |
+
+#### Backgrounds
+
+| Property                       | Attribute                         | CSS variable                  | Sets token                 |
+| ------------------------------ | --------------------------------- | ----------------------------- | -------------------------- |
+| `themeBackgroundSurface`       | `theme-background-surface`        | `--background-surface`        | `background.surface`       |
+| `themeBackgroundField`         | `theme-background-field`          | `--background-field`          | `background.field`         |
+| `themeBackgroundButtonPrimary` | `theme-background-button-primary` | `--background-button-primary` | `background.buttonPrimary` |
+| `themeBackgroundDisabledField` | `theme-background-disabled-field` | `--background-disabled-field` | `background.disabledField` |
+| `themeBackgroundPage`          | `theme-background-page`           | `--background-page`           | `background.page`          |
+| `themeBackgroundError`         | `theme-background-error`          | `--background-error`          | `background.error`         |
+| `themeBackgroundPopup`         | `theme-background-popup`          | `--background-popup`          | `background.popup`         |
+
+#### Borders and outlines
+
+| Property              | Attribute               | CSS variable        | Sets token        |
+| --------------------- | ----------------------- | ------------------- | ----------------- |
+| `themeBorderDefault`  | `theme-border-default`  | `--border-default`  | `border.default`  |
+| `themeBorderField`    | `theme-border-field`    | `--border-field`    | `border.field`    |
+| `themeOutlinePrimary` | `theme-outline-primary` | `--outline-primary` | `outline.primary` |
+
+#### Radius
+
+| Property                  | Attribute                    | CSS variable             | Sets token            |
+| ------------------------- | ---------------------------- | ------------------------ | --------------------- |
+| `themeBorderRadiusSm`     | `theme-border-radius-sm`     | `--border-radius-sm`     | `borderRadius.sm`     |
+| `themeBorderRadiusXs`     | `theme-border-radius-xs`     | `--border-radius-xs`     | `borderRadius.xs`     |
+| `themeBorderRadiusMd`     | `theme-border-radius-md`     | `--border-radius-md`     | `borderRadius.md`     |
+| `themeBorderRadiusPill`   | `theme-border-radius-pill`   | `--border-radius-pill`   | `borderRadius.pill`   |
+| `themeBorderRadiusButton` | `theme-border-radius-button` | `--border-radius-button` | `borderRadius.button` |
+
+#### Shadow
+
+| Property             | Attribute              | CSS variable       | Sets token       |
+| -------------------- | ---------------------- | ------------------ | ---------------- |
+| `themeShadowSurface` | `theme-shadow-surface` | `--shadow-surface` | `shadow.surface` |
+| `themeShadowPopup`   | `theme-shadow-popup`   | `--shadow-popup`   | `shadow.popup`   |
+
+#### Typography
+
+| Property                   | Attribute                     | CSS variable              | Sets token             |
+| -------------------------- | ----------------------------- | ------------------------- | ---------------------- |
+| `themeFontBody`            | `theme-font-body`             | `--font-body`             | `font.body`            |
+| `themeTextTransformButton` | `theme-text-transform-button` | `--text-transform-button` | `textTransform.button` |
+| `themeLetterSpacingButton` | `theme-letter-spacing-button` | `--letter-spacing-button` | `letterSpacing.button` |
+| `themeFontLabel`           | `theme-font-label`            | `--font-label`            | `font.label`           |
+| `themeFontCaption`         | `theme-font-caption`          | `--font-caption`          | `font.caption`         |
+| `themeFontH3`              | `theme-font-h3`               | `--font-h3`               | `font.h3`              |
+| `themeFontButtonSm`        | `theme-font-button-sm`        | `--font-button-sm`        | `font.buttonSm`        |
+| `themeFontButtonMd`        | `theme-font-button-md`        | `--font-button-md`        | `font.buttonMd`        |
+| `themeFontButtonLg`        | `theme-font-button-lg`        | `--font-button-lg`        | `font.buttonLg`        |
+
+#### Spacing and size
+
+| Property               | Attribute                 | CSS variable          | Sets token         |
+| ---------------------- | ------------------------- | --------------------- | ------------------ |
+| `themeSpaceMd`         | `theme-space-md`          | `--space-md`          | `space.md`         |
+| `themeSizeControl`     | `theme-size-control`      | `--size-control`      | `size.control`     |
+| `themeSizeBorderWidth` | `theme-size-border-width` | `--size-border-width` | `size.borderWidth` |
+
+### Per-element docs
+
+Each element lists its own theme properties and the CSS parts it exposes:
+
+- [`foxy-payment-method-selector`](src/elements/foxy-payment-method-selector/docs.mdx)
+- [`foxy-customer-portal`](src/elements/foxy-customer-portal/docs.mdx)
+- [`foxy-payment-card-field`](src/elements/foxy-payment-card-field/docs.mdx)
+- [`foxy-ach-field`](src/elements/foxy-ach-field/docs.mdx)
+- [`foxy-side-cart-trigger`](src/elements/foxy-side-cart-trigger/docs.mdx)
 
 ## SDK and Duplicate Modules
 
@@ -186,11 +284,11 @@ Use Node 22 for local development.
 
 4. Start local examples:
 
-  ```bash
-  npm run localdev:examples
-  ```
+```bash
+npm run localdev:examples
+```
 
-  Open `http://localhost:5173/examples/[path/to/example]`.
+Open `http://localhost:5173/examples/[path/to/example]`.
 
 5. Build outputs:
 
