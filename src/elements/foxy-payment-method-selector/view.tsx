@@ -21,6 +21,7 @@ import { Input } from "@foxy.io/design-system/input";
 import { Check } from "lucide-react";
 import { Radio } from "@foxy.io/design-system/radio";
 import { Skeleton } from "@foxy.io/design-system/skeleton";
+import { SurfaceScope } from "@foxy.io/design-system/theme";
 import { styled } from "styled-components";
 import {
   type HostedFieldStyleAttributes,
@@ -1116,19 +1117,23 @@ export function Payment({
       {nativeOptions.map((option) => {
         const slot = bodySlots[option.id];
         if (!slot || !mountedOptionIds.has(option.id)) return null;
+        // The portal is outside OptionCard in the React tree, so it does not
+        // get the card's surface theme on its own.
         return createPortal(
-          <PaymentOptionBody
-            option={option}
-            lang={lang}
-            disabled={Boolean(disabled || option.disabled)}
-            styleAttributes={styleAttributes}
-            onControllerReady={(controller) =>
-              onControllerReady?.(option.id, controller)
-            }
-            onKlarnaAvailabilityChange={onKlarnaAvailabilityChange}
-            renderStripeContent={renderStripeContent}
-            renderAdyenContent={renderAdyenContent}
-          />,
+          <SurfaceScope>
+            <PaymentOptionBody
+              option={option}
+              lang={lang}
+              disabled={Boolean(disabled || option.disabled)}
+              styleAttributes={styleAttributes}
+              onControllerReady={(controller) =>
+                onControllerReady?.(option.id, controller)
+              }
+              onKlarnaAvailabilityChange={onKlarnaAvailabilityChange}
+              renderStripeContent={renderStripeContent}
+              renderAdyenContent={renderAdyenContent}
+            />
+          </SurfaceScope>,
           slot,
           option.id,
         );

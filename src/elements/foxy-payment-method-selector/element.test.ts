@@ -768,6 +768,113 @@ describe("PaymentMethodSelectorElement", () => {
     }
   });
 
+  describe("text inside the option card", () => {
+    const PAGE = "rgb(141, 141, 141)";
+    const SURFACE = "rgb(26, 26, 26)";
+
+    async function mount(
+      state: Parameters<typeof overrideClientState>[0],
+      attributes: Record<string, string>,
+      text: string,
+    ) {
+      const restoreClient = overrideClientState(state);
+      const element = document.createElement(
+        "foxy-payment-method-selector",
+      ) as PaymentMethodSelectorElement;
+      for (const [name, value] of Object.entries(attributes)) {
+        element.setAttribute(name, value);
+      }
+      document.body.append(element);
+      await waitForText(() => element.shadowRoot?.textContent, text);
+      return {
+        element,
+        cleanup: () => {
+          element.remove();
+          restoreClient();
+        },
+      };
+    }
+
+    function labelColor(element: Element, text: string) {
+      const node = [
+        ...(element.shadowRoot?.querySelectorAll("label") ?? []),
+      ].find((candidate) => candidate.textContent?.trim() === text);
+      expect(node).not.toBeUndefined();
+      return getComputedStyle(node!).color;
+    }
+
+    it("uses the surface text colors for an option body's field labels", async () => {
+      const { element, cleanup } = await mount(
+        createPurchaseOrderApiState(),
+        { "theme-color-body": PAGE, "theme-surface-color-body": SURFACE },
+        "Purchase Order Number",
+      );
+      try {
+        expect(labelColor(element, "Purchase Order Number")).toBe(SURFACE);
+      } finally {
+        cleanup();
+      }
+    });
+
+    it("uses the page text colors when no surface text color is set", async () => {
+      const { element, cleanup } = await mount(
+        createPurchaseOrderApiState(),
+        { "theme-color-body": PAGE },
+        "Purchase Order Number",
+      );
+      try {
+        expect(labelColor(element, "Purchase Order Number")).toBe(PAGE);
+      } finally {
+        cleanup();
+      }
+    });
+
+    it("uses the surface text colors for the ACH owner confirmation label", async () => {
+      const { element, cleanup } = await mount(
+        createAchApiState(),
+        { "theme-color-body": PAGE, "theme-surface-color-body": SURFACE },
+        "I'm the owner of this account",
+      );
+      try {
+        expect(labelColor(element, "I'm the owner of this account")).toBe(
+          SURFACE,
+        );
+      } finally {
+        cleanup();
+      }
+    });
+
+    it("uses the surface text colors for the Stripe content slotted into the card", async () => {
+      // An empty key makes the light-DOM Stripe root render its error text
+      // instead of loading Stripe.
+      vi.stubEnv("VITE_STRIPE_PUBLISHABLE_KEY", "");
+      vi.stubEnv("VITE_STRIPE_DEMO_PUBLISHABLE_KEY", "");
+      const { element, cleanup } = await mount(
+        {
+          payment_gateways: [
+            { type: "stripe_v2", publishable_key: "" },
+            { type: "purchase_order" },
+          ],
+        },
+        { "theme-color-error": PAGE, "theme-surface-color-error": SURFACE },
+        "Purchase Order",
+      );
+      try {
+        const host = element.querySelector("[data-foxy-stripe-host]");
+        await waitForText(
+          () => host?.textContent,
+          "Stripe Payment Element configuration is missing for this payment option.",
+        );
+        const message = host!.querySelector("p");
+        expect(message).not.toBeNull();
+        expect(getComputedStyle(message!).color).toBe(SURFACE);
+      } finally {
+        cleanup();
+        vi.unstubAllEnvs();
+      }
+    });
+  });
+
   it("renders the field legend from the theme-font-h3 token", async () => {
     const restoreClient = overrideClientState(createPurchaseOrderApiState());
     const element = document.createElement(

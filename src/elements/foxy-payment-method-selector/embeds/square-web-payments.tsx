@@ -100,7 +100,8 @@ export function buildSquareWebPaymentsStyles(themeTokens: DesignSystemTheme): st
 `;
 }
 
-// Messages sit below the field, on the page, so they use the page tokens.
+// Messages sit below the field, inside the option card, so the caller passes
+// the surface tokens.
 export function buildSquareMessageStyle(
   themeTokens: DesignSystemTheme,
 ): Record<string, Record<string, string>> {

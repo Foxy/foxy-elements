@@ -11,6 +11,7 @@ import "../foxy-ach-field/element";
 import "../foxy-payment-card-field/element";
 import { client as checkoutClient } from "@foxy.io/sdk/checkout";
 import { Alert } from "@foxy.io/design-system/alert";
+import { SurfaceScope } from "@foxy.io/design-system/theme";
 import { StyleSheetManager, ThemeProvider } from "styled-components";
 
 import type { Root } from "react-dom/client";
@@ -2905,27 +2906,31 @@ export class PaymentMethodSelectorElement extends ThemeableHTMLElement {
       option.stripePaymentElement
     ) {
       root.render(
+        // The host is slotted into the option's card, so its text sits on
+        // the surface.
         <ThemeProvider theme={this.#buildTheme()}>
-          <StripePaymentElementOption
-            option={option}
-            onControllerReady={(controller) => {
-              if (controller) {
-                this.#controllers.set(option.id, controller);
-                return;
-              }
+          <SurfaceScope>
+            <StripePaymentElementOption
+              option={option}
+              onControllerReady={(controller) => {
+                if (controller) {
+                  this.#controllers.set(option.id, controller);
+                  return;
+                }
 
-              this.#controllers.delete(option.id);
-            }}
-            onPaymentMethodTypeChange={(type) => {
-              this.dispatchEvent(
-                new CustomEvent("stripepaymentmethodtypechange", {
-                  bubbles: true,
-                  composed: true,
-                  detail: { type },
-                }),
-              );
-            }}
-          />
+                this.#controllers.delete(option.id);
+              }}
+              onPaymentMethodTypeChange={(type) => {
+                this.dispatchEvent(
+                  new CustomEvent("stripepaymentmethodtypechange", {
+                    bubbles: true,
+                    composed: true,
+                    detail: { type },
+                  }),
+                );
+              }}
+            />
+          </SurfaceScope>
         </ThemeProvider>,
       );
     }
