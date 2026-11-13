@@ -142,20 +142,20 @@ The last column is the design system token that the property sets.
 
 #### Colors
 
-| Property                     | Attribute                       | CSS variable                | Sets token                |
-| ---------------------------- | ------------------------------- | --------------------------- | ------------------------- |
-| `themeColorBody`             | `theme-color-body`              | `--color-body`              | `color.body`              |
-| `themeColorPrimary`          | `theme-color-primary`           | `--color-primary`           | `color.primary`           |
-| `themeColorPrimaryText`      | `theme-color-primary-text`      | `--color-primary-text`      | `color.primaryText`       |
-| `themeColorOnPrimary`        | `theme-color-on-primary`        | `--color-on-primary`        | `color.onPrimary`         |
-| `themeColorSecondary`        | `theme-color-secondary`         | `--color-secondary`         | `color.secondary`         |
-| `themeColorFaint`            | `theme-color-faint`             | `--color-faint`             | `color.faint`             |
-| `themeColorError`            | `theme-color-error`             | `--color-error`             | `color.error`             |
-| `themeSurfaceColorBody`      | `theme-surface-color-body`      | `--surface-color-body`      | surface `color.body`      |
-| `themeSurfaceColorSecondary` | `theme-surface-color-secondary` | `--surface-color-secondary` | surface `color.secondary` |
-| `themeSurfaceColorFaint`     | `theme-surface-color-faint`     | `--surface-color-faint`     | surface `color.faint`     |
+| Property                       | Attribute                          | CSS variable                   | Sets token                  |
+| ------------------------------ | ---------------------------------- | ------------------------------ | --------------------------- |
+| `themeColorBody`               | `theme-color-body`                 | `--color-body`                 | `color.body`                |
+| `themeColorPrimary`            | `theme-color-primary`              | `--color-primary`              | `color.primary`             |
+| `themeColorPrimaryText`        | `theme-color-primary-text`         | `--color-primary-text`         | `color.primaryText`         |
+| `themeColorOnPrimary`          | `theme-color-on-primary`           | `--color-on-primary`           | `color.onPrimary`           |
+| `themeColorSecondary`          | `theme-color-secondary`            | `--color-secondary`            | `color.secondary`           |
+| `themeColorFaint`              | `theme-color-faint`                | `--color-faint`                | `color.faint`               |
+| `themeColorError`              | `theme-color-error`                | `--color-error`                | `color.error`               |
+| `themeSurfaceColorBody`        | `theme-surface-color-body`         | `--surface-color-body`         | surface `color.body`        |
+| `themeSurfaceColorSecondary`   | `theme-surface-color-secondary`    | `--surface-color-secondary`    | surface `color.secondary`   |
+| `themeSurfaceColorFaint`       | `theme-surface-color-faint`        | `--surface-color-faint`        | surface `color.faint`       |
 | `themeSurfaceColorPrimaryText` | `theme-surface-color-primary-text` | `--surface-color-primary-text` | surface `color.primaryText` |
-| `themeSurfaceColorError`     | `theme-surface-color-error`     | `--surface-color-error`     | surface `color.error`     |
+| `themeSurfaceColorError`       | `theme-surface-color-error`        | `--surface-color-error`        | surface `color.error`       |
 
 The `themeSurfaceColor*` properties set the same text colors for text on surface, popup and field backgrounds. Unset, they equal the matching `themeColor*` value.
 

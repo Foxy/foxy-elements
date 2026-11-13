@@ -1,6 +1,8 @@
 // src/elements/foxy-customer-portal/sections/orders/row.test.tsx
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
+import { ThemeProvider } from "styled-components";
+import { defaultTheme } from "@foxy.io/design-system/theme";
 import { page } from "vitest/browser";
 import { mountScreen, type MountedScreen } from "../../test-utils";
 import { OrderHeaderRow, OrderRow, SUBSCRIPTION_ORDER_COLUMNS } from "./row";
@@ -52,6 +54,15 @@ function render(props: Partial<Parameters<typeof OrderRow>[0]> = {}) {
   return screen;
 }
 
+const accentTokens = {
+  ...defaultTheme,
+  color: {
+    ...defaultTheme.color,
+    primary: "rgb(9, 9, 9)",
+    primaryText: "rgb(1, 2, 3)",
+  },
+};
+
 describe("OrderRow", () => {
   it("shows the order id, item summary, status and amount", () => {
     render();
@@ -101,7 +112,9 @@ describe("OrderRow", () => {
       /receipt/i.test(a.textContent ?? ""),
     );
     expect(receipt).toBeDefined();
-    expect(receipt?.getAttribute("href")).toBe("https://example.test/receipt/1");
+    expect(receipt?.getAttribute("href")).toBe(
+      "https://example.test/receipt/1",
+    );
   });
 
   it("names each value's column for screen readers", async () => {
@@ -229,9 +242,9 @@ describe("OrderRow", () => {
     render();
     const row = document.querySelector("button")!.parentElement!;
     // Six tracks: Order, Date, Summary, Amount, Status, Receipt.
-    expect(
-      getComputedStyle(row).gridTemplateColumns.split(" "),
-    ).toHaveLength(6);
+    expect(getComputedStyle(row).gridTemplateColumns.split(" ")).toHaveLength(
+      6,
+    );
 
     // Receipt has to land in the final track in both configurations (see the
     // sibling test below for the five-column case).
@@ -254,9 +267,9 @@ describe("OrderRow", () => {
     );
 
     const row = document.querySelector("button")!.parentElement!;
-    expect(
-      getComputedStyle(row).gridTemplateColumns.split(" "),
-    ).toHaveLength(5);
+    expect(getComputedStyle(row).gridTemplateColumns.split(" ")).toHaveLength(
+      5,
+    );
     // The summary text is what the dropped cell carried.
     expect(document.body.textContent).not.toMatch(/Coffee/);
     // Everything else still renders.
@@ -384,5 +397,29 @@ describe("OrderRow", () => {
       clickableStyle.gridTemplateColumns,
     );
     expect(getComputedStyle(group).cursor).not.toBe("pointer");
+  });
+
+  it("draws the Receipt link text in color.primaryText", () => {
+    screen = mountScreen(
+      <ThemeProvider theme={{ tokens: accentTokens }}>
+        <OrderRow
+          order={
+            order({
+              _links: {
+                self: { href: "/s/1" },
+                "fx:receipt": { href: "https://example.test/receipt/1" },
+              },
+            }) as never
+          }
+          onOpen={() => {}}
+        />
+      </ThemeProvider>,
+      {},
+    );
+
+    const receipt = [...document.querySelectorAll("a")].find((a) =>
+      /receipt/i.test(a.textContent ?? ""),
+    )!;
+    expect(getComputedStyle(receipt).color).toBe("rgb(1, 2, 3)");
   });
 });

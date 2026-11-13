@@ -45,10 +45,7 @@ import { groupItemsByShipment } from "../../line-items";
 import { frequencyLabel } from "../subscriptions/frequency-label";
 import { visibleItemDetails } from "../subscriptions/item-details";
 import { Pagination } from "../pagination";
-import {
-  OrderBillingShipping,
-  useOrderShipments,
-} from "./billing-shipping";
+import { OrderBillingShipping, useOrderShipments } from "./billing-shipping";
 import { useOrderById } from "./use-order-by-id";
 import type { OrderResource } from "./row";
 
@@ -61,7 +58,7 @@ const ReceiptLink = styled.a`
   gap: ${(props) => props.theme.tokens.space["2xs"]};
   font: ${(props) => props.theme.tokens.font.body};
   font-weight: 500;
-  color: ${(props) => props.theme.tokens.color.primary};
+  color: ${(props) => props.theme.tokens.color.primaryText};
   text-decoration: underline;
 `;
 

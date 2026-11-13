@@ -47,9 +47,7 @@ function page(names: string[], totalItems = names.length) {
 // supply the response page itself -- whichever the caller's mock
 // implementation returns is used verbatim when truthy, falling back to the
 // fixed Coffee/Old Tea pages otherwise.
-function customer(
-  spy: (query?: Record<string, unknown>) => unknown = vi.fn(),
-) {
+function customer(spy: (query?: Record<string, unknown>) => unknown = vi.fn()) {
   return {
     _links: {
       "fx:subscriptions": {
@@ -76,7 +74,10 @@ function customer(
 describe("SubscriptionsSection", () => {
   it("lists active subscriptions by default", async () => {
     screen = mountScreen(
-      <SubscriptionsSection customer={customer() as never} onNavigate={vi.fn()} />,
+      <SubscriptionsSection
+        customer={customer() as never}
+        onNavigate={vi.fn()}
+      />,
       {},
     );
     await flush();
@@ -87,7 +88,10 @@ describe("SubscriptionsSection", () => {
   it("asks the API for active subscriptions, not the whole set", async () => {
     const spy = vi.fn();
     screen = mountScreen(
-      <SubscriptionsSection customer={customer(spy) as never} onNavigate={vi.fn()} />,
+      <SubscriptionsSection
+        customer={customer(spy) as never}
+        onNavigate={vi.fn()}
+      />,
       {},
     );
     await flush();
@@ -111,7 +115,10 @@ describe("SubscriptionsSection", () => {
     // assertion, not a `toMatch` a two-level zoom would also satisfy.
     const spy = vi.fn();
     screen = mountScreen(
-      <SubscriptionsSection customer={customer(spy) as never} onNavigate={vi.fn()} />,
+      <SubscriptionsSection
+        customer={customer(spy) as never}
+        onNavigate={vi.fn()}
+      />,
       {},
     );
     await flush();
@@ -125,7 +132,10 @@ describe("SubscriptionsSection", () => {
 
   it("switches to inactive subscriptions on demand", async () => {
     screen = mountScreen(
-      <SubscriptionsSection customer={customer() as never} onNavigate={vi.fn()} />,
+      <SubscriptionsSection
+        customer={customer() as never}
+        onNavigate={vi.fn()}
+      />,
       {},
     );
     await flush();
@@ -162,9 +172,7 @@ describe("SubscriptionsSection", () => {
 
     expect(screen!.host.querySelector("h2")).not.toBeNull();
     const buttons = [...screen!.host.querySelectorAll("button")];
-    expect(buttons.some((b) => /active/i.test(b.textContent ?? ""))).toBe(
-      true,
-    );
+    expect(buttons.some((b) => /active/i.test(b.textContent ?? ""))).toBe(true);
     expect(buttons.some((b) => /inactive/i.test(b.textContent ?? ""))).toBe(
       true,
     );
@@ -173,7 +181,9 @@ describe("SubscriptionsSection", () => {
     // beside a non-empty Inactive one.
     expect(screen!.host.textContent).toMatch(/No active subscriptions\./);
 
-    act(() => buttons.find((b) => /inactive/i.test(b.textContent ?? ""))!.click());
+    act(() =>
+      buttons.find((b) => /inactive/i.test(b.textContent ?? ""))!.click(),
+    );
     await flush();
 
     expect(screen!.host.textContent).toMatch(/No inactive subscriptions\./);
@@ -203,7 +213,10 @@ describe("SubscriptionsSection", () => {
     });
 
     screen = mountScreen(
-      <SubscriptionsSection customer={customer(spy) as never} onNavigate={vi.fn()} />,
+      <SubscriptionsSection
+        customer={customer(spy) as never}
+        onNavigate={vi.fn()}
+      />,
       {},
     );
     await flush();
@@ -215,7 +228,10 @@ describe("SubscriptionsSection", () => {
   it("navigates to the subscription page with its resource when Manage is clicked", async () => {
     const onNavigate = vi.fn();
     screen = mountScreen(
-      <SubscriptionsSection customer={customer() as never} onNavigate={onNavigate} />,
+      <SubscriptionsSection
+        customer={customer() as never}
+        onNavigate={onNavigate}
+      />,
       {},
     );
     await flush();
@@ -325,7 +341,10 @@ describe("SubscriptionsSection", () => {
     };
     screen = mountScreen(
       <ThemeProvider theme={{ tokens }}>
-        <SubscriptionsSection customer={customer() as never} onNavigate={vi.fn()} />
+        <SubscriptionsSection
+          customer={customer() as never}
+          onNavigate={vi.fn()}
+        />
       </ThemeProvider>,
       {},
     );

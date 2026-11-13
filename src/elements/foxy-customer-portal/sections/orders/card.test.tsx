@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
+import { ThemeProvider } from "styled-components";
+import { defaultTheme } from "@foxy.io/design-system/theme";
 import { mountScreen, type MountedScreen } from "../../test-utils";
 import { OrderCard } from "./card";
 import type { OrderResource } from "./row";
@@ -44,6 +46,15 @@ function render(resource: OrderResource, props = {}) {
   return screen;
 }
 
+const accentTokens = {
+  ...defaultTheme,
+  color: {
+    ...defaultTheme.color,
+    primary: "rgb(9, 9, 9)",
+    primaryText: "rgb(1, 2, 3)",
+  },
+};
+
 describe("OrderCard", () => {
   it("summarises flat items with their quantities as the title", () => {
     render(order());
@@ -58,7 +69,12 @@ describe("OrderCard", () => {
         _embedded: {
           "fx:items": [
             { name: "Coffee Sampler", quantity: 1, price: 30, code: "SAMPLER" },
-            { name: "Extra Filters", quantity: 2, price: 5, parent_code: "SAMPLER" },
+            {
+              name: "Extra Filters",
+              quantity: 2,
+              price: 5,
+              parent_code: "SAMPLER",
+            },
           ],
         },
       } as never),
@@ -166,5 +182,26 @@ describe("OrderCard", () => {
       expect(box.width).toBeGreaterThan(0);
       expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(1);
     }
+  });
+
+  it("draws the receipt link text in color.primaryText", () => {
+    screen = mountScreen(
+      <ThemeProvider theme={{ tokens: accentTokens }}>
+        <OrderCard
+          order={order({
+            _links: {
+              self: { href: "/s/98213" },
+              "fx:receipt": { href: "https://demo.foxycart.com/receipt?id=1" },
+            },
+          } as never)}
+          onOpen={vi.fn()}
+        />
+      </ThemeProvider>,
+      {},
+    );
+
+    expect(getComputedStyle(screen.host.querySelector("a")!).color).toBe(
+      "rgb(1, 2, 3)",
+    );
   });
 });

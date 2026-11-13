@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
+import { ThemeProvider } from "styled-components";
+import { defaultTheme } from "@foxy.io/design-system/theme";
 import { mountScreen, type MountedScreen } from "../../test-utils";
 import { OrderPage, OrderPageContainer } from "./order-page";
 
@@ -90,6 +92,15 @@ function render(resource: unknown, props: Record<string, unknown> = {}) {
   return screen;
 }
 
+const accentTokens = {
+  ...defaultTheme,
+  color: {
+    ...defaultTheme.color,
+    primary: "rgb(9, 9, 9)",
+    primaryText: "rgb(1, 2, 3)",
+  },
+};
+
 describe("OrderPage", () => {
   it("renders the order id and a Back button", () => {
     screen = mountScreen(
@@ -99,9 +110,7 @@ describe("OrderPage", () => {
 
     expect(screen.host.textContent).toMatch(/Order #98213/);
     const buttons = [...screen.host.querySelectorAll("button")];
-    expect(buttons.some((b) => /^back$/i.test(b.textContent ?? ""))).toBe(
-      true,
-    );
+    expect(buttons.some((b) => /^back$/i.test(b.textContent ?? ""))).toBe(true);
   });
 
   it("shows the payment status", () => {
@@ -377,7 +386,12 @@ describe("OrderPage", () => {
           _embedded: {
             "fx:items": [
               { name: "Dark Roast", quantity: 1, price: 18, shipto: "Home" },
-              { name: "Office Blend", quantity: 1, price: 22, shipto: "Office" },
+              {
+                name: "Office Blend",
+                quantity: 1,
+                price: 22,
+                shipto: "Office",
+              },
               { name: "Gift Card PDF", quantity: 1, price: 25 },
             ],
           },
@@ -518,7 +532,11 @@ describe("OrderPageContainer", () => {
     };
 
     screen = mountScreen(
-      <OrderPageContainer id="98213" ordersLink={link as never} onBack={vi.fn()} />,
+      <OrderPageContainer
+        id="98213"
+        ordersLink={link as never}
+        onBack={vi.fn()}
+      />,
       {},
     );
     await flush();
@@ -539,7 +557,11 @@ describe("OrderPageContainer", () => {
     const onBack = vi.fn();
 
     screen = mountScreen(
-      <OrderPageContainer id="missing" ordersLink={link as never} onBack={onBack} />,
+      <OrderPageContainer
+        id="missing"
+        ordersLink={link as never}
+        onBack={onBack}
+      />,
       {},
     );
     await flush();
@@ -551,5 +573,32 @@ describe("OrderPageContainer", () => {
       buttons.find((b) => /^back$/i.test(b.textContent ?? ""))!.click();
     });
     expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws the receipt link text in color.primaryText", () => {
+    screen = mountScreen(
+      <ThemeProvider theme={{ tokens: accentTokens }}>
+        <OrderPage
+          order={
+            order({
+              _links: {
+                self: { href: "/o/98213" },
+                "fx:receipt": {
+                  href: "https://demo.foxycart.com/receipt?id=1",
+                },
+              },
+            }) as never
+          }
+          onBack={vi.fn()}
+        />
+      </ThemeProvider>,
+      {},
+    );
+
+    const link = [...screen.host.querySelectorAll("a")].find(
+      (a) =>
+        a.getAttribute("href") === "https://demo.foxycart.com/receipt?id=1",
+    )!;
+    expect(getComputedStyle(link).color).toBe("rgb(1, 2, 3)");
   });
 });

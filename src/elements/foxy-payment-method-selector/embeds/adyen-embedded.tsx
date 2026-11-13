@@ -1,11 +1,20 @@
 import { client as checkoutClient } from "@foxy.io/sdk/checkout";
 import type { PaymentController, PaymentMethodSelectorOption } from "../types";
-import { defaultTheme, type DesignSystemTheme } from "@foxy.io/design-system/theme";
+import {
+  defaultTheme,
+  type DesignSystemTheme,
+} from "@foxy.io/design-system/theme";
 
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "styled-components";
-import { deriveInputMetrics, parseFontShorthand } from "@/lib/theme-attribute-sync";
-import { extractColorFromShorthand, sanitizeCssValueOrDefault } from "../stripe/style-hooks";
+import {
+  deriveInputMetrics,
+  parseFontShorthand,
+} from "@/lib/theme-attribute-sync";
+import {
+  extractColorFromShorthand,
+  sanitizeCssValueOrDefault,
+} from "../stripe/style-hooks";
 
 // Theme tokens are customer-controllable (public `theme-*` HTML attributes,
 // see `theme-mixin.ts`) and get interpolated directly into this file's CSS
@@ -13,7 +22,9 @@ import { extractColorFromShorthand, sanitizeCssValueOrDefault } from "../stripe/
 // value must be sanitized before interpolation. A value that fails
 // sanitization (e.g. contains `;`, `}`, `url(`, or `@import`) falls back to
 // the corresponding default-theme value rather than breaking the stylesheet.
-const DEFAULT_FONT_FAMILY = parseFontShorthand(defaultTheme.font.body).fontFamily;
+const DEFAULT_FONT_FAMILY = parseFontShorthand(
+  defaultTheme.font.body,
+).fontFamily;
 
 const ADYEN_WEB_VERSION = "6.36.0";
 
@@ -29,12 +40,23 @@ export function buildAdyenEmbeddedStyles(
     fontBody: theme.font.body,
   });
   const { fontFamily: rawFontFamily } = parseFontShorthand(theme.font.body);
-  const fontFamily = sanitizeCssValueOrDefault(rawFontFamily, DEFAULT_FONT_FAMILY);
+  const fontFamily = sanitizeCssValueOrDefault(
+    rawFontFamily,
+    DEFAULT_FONT_FAMILY,
+  );
 
-  const rawInputColor = extractColorFromShorthand(theme.border.field) ?? theme.color.secondary;
-  const rawRingColor = extractColorFromShorthand(theme.outline.primary) ?? theme.color.primary;
-  const inputColor = sanitizeCssValueOrDefault(rawInputColor, defaultTheme.color.secondary);
-  const ringColor = sanitizeCssValueOrDefault(rawRingColor, defaultTheme.color.primary);
+  const rawInputColor =
+    extractColorFromShorthand(theme.border.field) ?? theme.color.secondary;
+  const rawRingColor =
+    extractColorFromShorthand(theme.outline.primary) ?? theme.color.primary;
+  const inputColor = sanitizeCssValueOrDefault(
+    rawInputColor,
+    defaultTheme.color.secondary,
+  );
+  const ringColor = sanitizeCssValueOrDefault(
+    rawRingColor,
+    defaultTheme.color.primary,
+  );
 
   // Adyen's `--adyen-sdk-spacer-*` scale is a set of multiples of a single 4px
   // base unit, and the multipliers below (0.5 … 16) are written against that
@@ -42,8 +64,14 @@ export function buildAdyenEmbeddedStyles(
   // it — `space.md` (12px) is a mid-scale *semantic* gap, and passing it here
   // inflates every derived Adyen measurement 3x (the payment-method radio, for
   // one, lands at 48px against a 20px DS radio).
-  const spacing = sanitizeCssValueOrDefault(theme.space.xs, defaultTheme.space.xs);
-  const radius = sanitizeCssValueOrDefault(theme.borderRadius.control, defaultTheme.borderRadius.control);
+  const spacing = sanitizeCssValueOrDefault(
+    theme.space.xs,
+    defaultTheme.space.xs,
+  );
+  const radius = sanitizeCssValueOrDefault(
+    theme.borderRadius.control,
+    defaultTheme.borderRadius.control,
+  );
   const buttonBackground = sanitizeCssValueOrDefault(
     theme.background.buttonPrimary,
     defaultTheme.background.buttonPrimary,
@@ -54,19 +82,34 @@ export function buildAdyenEmbeddedStyles(
     theme.color.onButtonPrimary,
     defaultTheme.color.onButtonPrimary,
   );
-  const colorBody = sanitizeCssValueOrDefault(theme.color.body, defaultTheme.color.body);
+  const colorBody = sanitizeCssValueOrDefault(
+    theme.color.body,
+    defaultTheme.color.body,
+  );
   const colorSecondary = sanitizeCssValueOrDefault(
     theme.color.secondary,
     defaultTheme.color.secondary,
   );
-  const colorError = sanitizeCssValueOrDefault(theme.color.error, defaultTheme.color.error);
-  const colorPrimary = sanitizeCssValueOrDefault(theme.color.primary, defaultTheme.color.primary);
-  const surfaceBody = sanitizeCssValueOrDefault(surface.color.body, defaultTheme.color.body);
+  const colorError = sanitizeCssValueOrDefault(
+    theme.color.error,
+    defaultTheme.color.error,
+  );
+  const colorPrimary = sanitizeCssValueOrDefault(
+    theme.color.primary,
+    defaultTheme.color.primary,
+  );
+  const surfaceBody = sanitizeCssValueOrDefault(
+    surface.color.body,
+    defaultTheme.color.body,
+  );
   const surfaceSecondary = sanitizeCssValueOrDefault(
     surface.color.secondary,
     defaultTheme.color.secondary,
   );
-  const surfaceError = sanitizeCssValueOrDefault(surface.color.error, defaultTheme.color.error);
+  const surfaceError = sanitizeCssValueOrDefault(
+    surface.color.error,
+    defaultTheme.color.error,
+  );
   const surfacePrimary = sanitizeCssValueOrDefault(
     surface.color.primaryText,
     defaultTheme.color.primaryText,
@@ -94,7 +137,10 @@ export function buildAdyenEmbeddedStyles(
     theme.borderRadius.md,
     defaultTheme.borderRadius.md,
   );
-  const radioSize = sanitizeCssValueOrDefault(theme.size.radio, defaultTheme.size.radio);
+  const radioSize = sanitizeCssValueOrDefault(
+    theme.size.radio,
+    defaultTheme.size.radio,
+  );
   const radioIndicatorSize = sanitizeCssValueOrDefault(
     theme.size.radioIndicator,
     defaultTheme.size.radioIndicator,
@@ -292,7 +338,10 @@ export function buildAdyenSecuredFieldStyles(
   const { fontFamily: rawFontFamily } = parseFontShorthand(theme.font.body);
 
   const base = {
-    color: sanitizeCssValueOrDefault(surface.color.body, defaultTheme.color.body),
+    color: sanitizeCssValueOrDefault(
+      surface.color.body,
+      defaultTheme.color.body,
+    ),
     fontFamily: sanitizeCssValueOrDefault(rawFontFamily, DEFAULT_FONT_FAMILY),
     fontSize: metrics.fontSize,
     fontSmoothing: "antialiased",
@@ -301,7 +350,10 @@ export function buildAdyenSecuredFieldStyles(
     surface.color.secondary,
     defaultTheme.color.secondary,
   );
-  const error = sanitizeCssValueOrDefault(surface.color.error, defaultTheme.color.error);
+  const error = sanitizeCssValueOrDefault(
+    surface.color.error,
+    defaultTheme.color.error,
+  );
 
   return {
     base,
@@ -557,8 +609,7 @@ export default function AdyenEmbeddedOption({
   // rest of the session. As a dependency it re-runs the mount when the SDK
   // arrives instead. The SDK caches the instance per configuration, so this does
   // not reintroduce the identity churn `adyenConfigKey` exists to avoid.
-  const checkout =
-    (checkoutClient as CheckoutClientLike).adyenEmbedded ?? null;
+  const checkout = (checkoutClient as CheckoutClientLike).adyenEmbedded ?? null;
 
   useEffect(() => {
     const adyenOption = option.adyenEmbedded;
@@ -626,7 +677,11 @@ export default function AdyenEmbeddedOption({
       },
       // The Drop-in finished a 3DS step: its data goes to the store through
       // `continueCheckOut`'s `sdkResult`, never straight to Adyen from here.
-      onAdditionalDetails: (state: unknown, _component: unknown, actions: unknown) => {
+      onAdditionalDetails: (
+        state: unknown,
+        _component: unknown,
+        actions: unknown,
+      ) => {
         heldActionsRef.current = asRecord(actions) as AdyenActions | null;
         const request = actionRequestRef.current;
         actionRequestRef.current = null;
@@ -717,7 +772,9 @@ export default function AdyenEmbeddedOption({
           heldActionsRef.current = null;
           actionRequestRef.current = { resolve, reject };
           const resultCode =
-            typeof params.resultCode === "string" ? params.resultCode : "Pending";
+            typeof params.resultCode === "string"
+              ? params.resultCode
+              : "Pending";
           actions.resolve({ resultCode, action });
         }),
       deselect: () => {
@@ -766,7 +823,10 @@ export default function AdyenEmbeddedOption({
     return () => {
       cancelled = true;
       readyPromiseRef.current = null;
-      settleRequest(tokenizationRequestRef.current, new Error(submitErrorMessage));
+      settleRequest(
+        tokenizationRequestRef.current,
+        new Error(submitErrorMessage),
+      );
       settleRequest(actionRequestRef.current, new Error(submitErrorMessage));
       tokenizationRequestRef.current = null;
       actionRequestRef.current = null;

@@ -109,21 +109,34 @@ describe("buildSurfaceTokens", () => {
 
     expect(surface.color.primaryText).toBe("#EEEEEE");
     expect(surface.color.primary).toBe(tokens.color.primary);
-    expect("themeSurfaceColorPrimary" in THEME_PROPERTY_TO_ATTRIBUTE).toBe(false);
+    expect("themeSurfaceColorPrimary" in THEME_PROPERTY_TO_ATTRIBUTE).toBe(
+      false,
+    );
   });
 });
 
 describe("accent text and error fill properties", () => {
   it.each([
-    ["themeColorPrimaryText", "color", "primaryText", "theme-color-primary-text"],
-    ["themeBackgroundErrorSolid", "background", "errorSolid", "theme-background-error-solid"],
+    [
+      "themeColorPrimaryText",
+      "color",
+      "primaryText",
+      "theme-color-primary-text",
+    ],
+    [
+      "themeBackgroundErrorSolid",
+      "background",
+      "errorSolid",
+      "theme-background-error-solid",
+    ],
   ])("maps %s to %s.%s", (property, group, key, attribute) => {
-    const tokens = buildThemeTokens((name) => (name === property ? "#123456" : undefined)) as Record<
-      string,
-      Record<string, string>
-    >;
+    const tokens = buildThemeTokens((name) =>
+      name === property ? "#123456" : undefined,
+    ) as Record<string, Record<string, string>>;
 
     expect(tokens[group][key]).toBe("#123456");
-    expect(THEME_PROPERTY_TO_ATTRIBUTE[property as ThemePropertyName]).toBe(attribute);
+    expect(THEME_PROPERTY_TO_ATTRIBUTE[property as ThemePropertyName]).toBe(
+      attribute,
+    );
   });
 });

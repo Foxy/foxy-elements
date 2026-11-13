@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
+import { ThemeProvider } from "styled-components";
+import { defaultTheme } from "@foxy.io/design-system/theme";
 import { mountScreen, type MountedScreen } from "../../test-utils";
 import { SubscriptionCard, type SubscriptionResource } from "./card";
 
@@ -66,6 +68,15 @@ function render(sub: SubscriptionResource, props = {}) {
   return screen;
 }
 
+const accentTokens = {
+  ...defaultTheme,
+  color: {
+    ...defaultTheme.color,
+    primary: "rgb(9, 9, 9)",
+    primaryText: "rgb(1, 2, 3)",
+  },
+};
+
 describe("SubscriptionCard", () => {
   it("summarises flat items with their quantities as the title", () => {
     render(subscription());
@@ -105,7 +116,9 @@ describe("SubscriptionCard", () => {
       }),
     );
 
-    expect(screen!.host.textContent).toMatch(/Coffee Subscription — Dark Roast/);
+    expect(screen!.host.textContent).toMatch(
+      /Coffee Subscription — Dark Roast/,
+    );
     expect(screen!.host.textContent).toMatch(/Extra Filters/);
     expect(screen!.host.textContent).toMatch(/×2/);
   });
@@ -351,8 +364,8 @@ describe("SubscriptionCard", () => {
 
   it("uses the default Manage button for an active subscription and outline for an inactive one", () => {
     render(subscription({ is_active: true }));
-    const activeManage = [...screen!.host.querySelectorAll("button")].find((b) =>
-      /manage/i.test(b.textContent ?? ""),
+    const activeManage = [...screen!.host.querySelectorAll("button")].find(
+      (b) => /manage/i.test(b.textContent ?? ""),
     )!;
 
     screen!.unmount();
@@ -418,5 +431,50 @@ describe("SubscriptionCard", () => {
   it("hides the Last payment cell when the subscription has no fx:last_transaction link", () => {
     render(subscription());
     expect(screen!.host.textContent).not.toMatch(/last payment/i);
+  });
+
+  it("draws the View link text in color.primaryText", async () => {
+    const sub = subscription({
+      _links: {
+        self: { href: "/s/1" },
+        "fx:last_transaction": {
+          href: "/t/900",
+          get: async () => ({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              id: 900,
+              display_id: 900,
+              transaction_date: storeDate(-10),
+              total_order: 42,
+              total_item_price: "42.00",
+              total_tax: "0.00",
+              total_shipping: "0.00",
+              currency_code: "USD",
+              status: "captured",
+              _links: { self: { href: "/t/900" } },
+            }),
+          }),
+        },
+      } as never,
+    });
+    screen = mountScreen(
+      <ThemeProvider theme={{ tokens: accentTokens }}>
+        <SubscriptionCard
+          subscription={sub}
+          onManage={vi.fn()}
+          onNavigate={vi.fn()}
+        />
+      </ThemeProvider>,
+      {},
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    const view = [...screen.host.querySelectorAll("button, a")].find((el) =>
+      /view/i.test(el.textContent ?? ""),
+    )!;
+    expect(getComputedStyle(view).color).toBe("rgb(1, 2, 3)");
   });
 });

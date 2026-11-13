@@ -83,7 +83,7 @@ type Props = {
 const ViewLink = styled.button`
   all: unset;
   cursor: pointer;
-  color: ${(props) => props.theme.tokens.color.primary};
+  color: ${(props) => props.theme.tokens.color.primaryText};
   text-decoration: underline;
 
   &:focus-visible {
@@ -128,7 +128,9 @@ export function SubscriptionCard({
   // again in the future, so an inactive subscription with a future
   // `end_date` should still read "Ended", not "Cancels".
   const endIsFuture =
-    endDate !== null && endDate.getTime() > Date.now() && subscription.is_active;
+    endDate !== null &&
+    endDate.getTime() > Date.now() &&
+    subscription.is_active;
 
   // The SDK enriches `fx:last_transaction` with a working `.get()` the same
   // way it enriches every other link on a resource it returns -- including on
@@ -139,8 +141,7 @@ export function SubscriptionCard({
   // does not matter. The order page's Billing & shipping panel relies on the
   // same guarantee for `fx:shipments`/`fx:payments`.
   const lastTransactionLink = subscription._links["fx:last_transaction"] as
-    | (FollowableLink<OrderResource> & { href: string })
-    | undefined;
+    (FollowableLink<OrderResource> & { href: string }) | undefined;
   const { data: lastTransaction } = useResource<OrderResource>(
     lastTransactionLink ?? null,
   );
@@ -268,9 +269,14 @@ export function SubscriptionCard({
           ) : null}
 
           <div>
-            <CardCellLabel>{intl.formatMessage(messages.subscriptionId)}</CardCellLabel>
+            <CardCellLabel>
+              {intl.formatMessage(messages.subscriptionId)}
+            </CardCellLabel>
             <CardCellValue>
-              {subscription._links.self.href.replace(/\/+$/, "").split("/").pop()}
+              {subscription._links.self.href
+                .replace(/\/+$/, "")
+                .split("/")
+                .pop()}
             </CardCellValue>
           </div>
 
@@ -278,7 +284,8 @@ export function SubscriptionCard({
             {/* Outline on every card: a filled button per subscription
                 competed with everything else on the page. */}
             <Button type="button" $variant="outline" onClick={onManage}>
-              {intl.formatMessage(messages.subscriptionManage)} <ArrowRight size={16} />
+              {intl.formatMessage(messages.subscriptionManage)}{" "}
+              <ArrowRight size={16} />
             </Button>
           </CardActionSlot>
         </CardInfoGrid>

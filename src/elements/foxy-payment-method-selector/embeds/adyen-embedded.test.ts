@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { defaultTheme, type DesignSystemTheme } from "@foxy.io/design-system/theme";
+import {
+  defaultTheme,
+  type DesignSystemTheme,
+} from "@foxy.io/design-system/theme";
 
 import {
   buildAdyenEmbeddedStyles,
@@ -120,6 +123,8 @@ describe("buildAdyenEmbeddedStyles accent text", () => {
 
     expect(css).toContain("--adyen-sdk-color-label-highlight: #030303;");
     expect(css).toContain("background: #010101;");
-    expect(buildAdyenEmbeddedStyles(page)).toContain("--adyen-sdk-color-label-highlight: #020202;");
+    expect(buildAdyenEmbeddedStyles(page)).toContain(
+      "--adyen-sdk-color-label-highlight: #020202;",
+    );
   });
 });
