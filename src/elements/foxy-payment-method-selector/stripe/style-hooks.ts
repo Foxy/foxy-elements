@@ -141,8 +141,10 @@ export function extractColorFromShorthand(shorthand: string): string | undefined
   return match ? match[0] : undefined;
 }
 
+// `surface` holds the text colors for text drawn inside field boxes.
 export function buildHostedFieldStyleAttributes(
   theme: DesignSystemTheme,
+  surface: DesignSystemTheme = theme,
 ): HostedFieldStyleAttributes {
   const metrics = deriveInputMetrics({
     controlSize: theme.size.control,
@@ -157,10 +159,10 @@ export function buildHostedFieldStyleAttributes(
     inputPaddingY: sanitizeCssValue(metrics.paddingY),
     inputLineHeight: "1.25",
     inputBackground: sanitizeCssValue(theme.background.field),
-    inputPlaceholderColor: sanitizeCssValue(theme.color.secondary),
+    inputPlaceholderColor: sanitizeCssValue(surface.color.secondary),
     inputFont: sanitizeCssValue(metrics.fontFamily),
-    inputTextColor: sanitizeCssValue(theme.color.body),
-    inputTextColorError: sanitizeCssValue(theme.color.error),
+    inputTextColor: sanitizeCssValue(surface.color.body),
+    inputTextColorError: sanitizeCssValue(surface.color.error),
     inputTextSize: sanitizeCssValue(metrics.fontSize),
   };
 }
@@ -195,6 +197,7 @@ function parseLabelFontWeight(shorthand: string | undefined): string {
 
 export function buildStripeAppearanceFromTokens(
   theme: DesignSystemTheme,
+  surface: DesignSystemTheme = theme,
 ): StripeAppearance {
   const metrics = deriveInputMetrics({
     controlSize: theme.size.control,
@@ -213,6 +216,11 @@ export function buildStripeAppearanceFromTokens(
   const colorText = sanitizeCssValue(theme.color.body);
   const colorDanger = sanitizeCssValue(theme.color.error);
   const colorTextSecondary = sanitizeCssValue(theme.color.secondary);
+  // Text typed into `.Input` sits on the field background, so it reads the
+  // surface set. Only emitted when it differs, so the default appearance is
+  // unchanged.
+  const inputTextColor = sanitizeCssValue(surface.color.body);
+  const inputPlaceholderColor = sanitizeCssValue(surface.color.secondary);
   const borderColor = sanitizeCssValue(
     extractColorFromShorthand(theme.border.field) ?? theme.color.secondary,
   );
@@ -371,6 +379,12 @@ export function buildStripeAppearanceFromTokens(
           ".TabIcon--selected": { color: colorPrimaryForeground, fill: colorPrimaryForeground },
         }
       : undefined,
+    inputTextColor && inputTextColor !== colorText
+      ? { ".Input": { color: inputTextColor } }
+      : undefined,
+    inputPlaceholderColor && inputPlaceholderColor !== colorTextSecondary
+      ? { ".Input::placeholder": { color: inputPlaceholderColor } }
+      : undefined,
     focusColor
       ? {
           ".Input:focus": { boxShadow: `0 0 0 2px ${focusColor}` },
@@ -445,24 +459,32 @@ export function resolveDesignTokens(theme: DesignSystemTheme) {
   };
 }
 
+type ThemeWithSurface = {
+  tokens: DesignSystemTheme;
+  surfaceTokens?: DesignSystemTheme;
+};
+
 export function useHostedFieldStyleAttributes(): HostedFieldStyleAttributes {
-  const { tokens } = useTheme() as { tokens: DesignSystemTheme };
-  return buildHostedFieldStyleAttributes(tokens);
+  const { tokens, surfaceTokens } = useTheme() as ThemeWithSurface;
+  return buildHostedFieldStyleAttributes(tokens, surfaceTokens);
 }
 
 export function useResolvedHostedFieldStyleAttributes(): {
   ready: boolean;
   styleAttributes: HostedFieldStyleAttributes;
 } {
-  const { tokens } = useTheme() as { tokens: DesignSystemTheme };
-  return { ready: true, styleAttributes: buildHostedFieldStyleAttributes(tokens) };
+  const { tokens, surfaceTokens } = useTheme() as ThemeWithSurface;
+  return {
+    ready: true,
+    styleAttributes: buildHostedFieldStyleAttributes(tokens, surfaceTokens),
+  };
 }
 
 export function useStripeTokenAppearance(enabled: boolean) {
-  const { tokens } = useTheme() as { tokens: DesignSystemTheme };
+  const { tokens, surfaceTokens } = useTheme() as ThemeWithSurface;
 
   const appearance = enabled
-    ? buildStripeAppearanceFromTokens(tokens)
+    ? buildStripeAppearanceFromTokens(tokens, surfaceTokens)
     : DEFAULT_STRIPE_APPEARANCE;
   const appearanceSignature = JSON.stringify(appearance);
 

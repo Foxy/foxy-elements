@@ -43,9 +43,10 @@ import {
   ThemeMixin,
   type ThemeAttributeName,
   type ThemeMixinMethods,
+  type ThemePropertyName,
   type ThemePropertyValues,
 } from "@/lib/theme-mixin";
-import { buildThemeTokens } from "@/lib/theme-tokens";
+import { buildSurfaceTokens, buildThemeTokens } from "@/lib/theme-tokens";
 
 export { paymentMethodSelectorEvents } from "./events";
 
@@ -1001,7 +1002,7 @@ export class PaymentMethodSelectorElement extends ThemeableHTMLElement {
 
     this.#root.render(
       <StyleSheetManager target={this.#shadowRootRef}>
-        <ThemeProvider theme={{ tokens: this.#buildThemeTokens() }}>
+        <ThemeProvider theme={this.#buildTheme()}>
           <IntlProvider
             locale={locale}
             defaultLocale={DEFAULT_LOCALE}
@@ -1138,7 +1139,7 @@ export class PaymentMethodSelectorElement extends ThemeableHTMLElement {
 
     this.#root.render(
       <StyleSheetManager target={this.#shadowRootRef}>
-        <ThemeProvider theme={{ tokens: this.#buildThemeTokens() }}>
+        <ThemeProvider theme={this.#buildTheme()}>
           <Alert.Root aria-live="polite">
             <Alert.Description>{loadingText}</Alert.Description>
           </Alert.Root>
@@ -1152,7 +1153,7 @@ export class PaymentMethodSelectorElement extends ThemeableHTMLElement {
 
     this.#root.render(
       <StyleSheetManager target={this.#shadowRootRef}>
-        <ThemeProvider theme={{ tokens: this.#buildThemeTokens() }}>
+        <ThemeProvider theme={this.#buildTheme()}>
           <Alert.Root $variant="destructive" aria-live="polite">
             <Alert.Description>
               Error: Checkout API client is not initialized. Include the
@@ -1175,8 +1176,10 @@ export class PaymentMethodSelectorElement extends ThemeableHTMLElement {
     this.syncThemeCssVarsToStyle();
   }
 
-  #buildThemeTokens() {
-    return buildThemeTokens((name) => this.getThemeProperty(name));
+  #buildTheme() {
+    const read = (name: ThemePropertyName) => this.getThemeProperty(name);
+    const tokens = buildThemeTokens(read);
+    return { tokens, surfaceTokens: buildSurfaceTokens(tokens, read) };
   }
 
   #resolveLocale(): string {
@@ -2902,7 +2905,7 @@ export class PaymentMethodSelectorElement extends ThemeableHTMLElement {
       option.stripePaymentElement
     ) {
       root.render(
-        <ThemeProvider theme={{ tokens: this.#buildThemeTokens() }}>
+        <ThemeProvider theme={this.#buildTheme()}>
           <StripePaymentElementOption
             option={option}
             onControllerReady={(controller) => {
@@ -3035,7 +3038,7 @@ export class PaymentMethodSelectorElement extends ThemeableHTMLElement {
     }
 
     root.render(
-      <ThemeProvider theme={{ tokens: this.#buildThemeTokens() }}>
+      <ThemeProvider theme={this.#buildTheme()}>
         <AdyenEmbeddedOption
           option={option}
           onSelect={callbacks.onSelect}

@@ -5,6 +5,7 @@ import {
 } from "@foxy.io/design-system/theme";
 
 import {
+  buildHostedFieldStyleAttributes,
   buildStripeAppearanceFromTokens,
   sanitizeCssValue,
   getStripeFontsForAppearance,
@@ -173,5 +174,53 @@ describe("sanitizeCssValue with shadow values", () => {
 
   it("rejects a value that breaks out of the declaration", () => {
     expect(sanitizeCssValue("x; } body { display:none")).toBeUndefined();
+  });
+});
+
+const PAGE_THEME = {
+  ...defaultTheme,
+  color: { ...defaultTheme.color, body: "#111111", secondary: "#222222" },
+} as unknown as DesignSystemTheme;
+const SURFACE_THEME = {
+  ...PAGE_THEME,
+  color: { ...PAGE_THEME.color, body: "#EEEEEE", secondary: "#DDDDDD" },
+} as unknown as DesignSystemTheme;
+
+describe("surface text colors", () => {
+  it("sets Stripe input text and placeholder from the surface set", () => {
+    const appearance = buildStripeAppearanceFromTokens(
+      PAGE_THEME,
+      SURFACE_THEME,
+    );
+    const rules = appearance.rules as Record<string, Record<string, string>>;
+
+    expect(rules[".Input"].color).toBe("#EEEEEE");
+    expect(rules[".Input::placeholder"].color).toBe("#DDDDDD");
+    expect((appearance.variables as Record<string, string>).colorText).toBe(
+      "#111111",
+    );
+    expect(rules[".Label"].color).toBeUndefined();
+  });
+
+  it("leaves the Stripe appearance unchanged when the surface set equals tokens", () => {
+    expect(buildStripeAppearanceFromTokens(PAGE_THEME, PAGE_THEME)).toEqual(
+      buildStripeAppearanceFromTokens(PAGE_THEME),
+    );
+    expect(
+      (buildStripeAppearanceFromTokens(PAGE_THEME).rules as Record<string, Record<string, string>>)[".Input"].color,
+    ).toBeUndefined();
+  });
+
+  it("gives hosted fields the surface text colors", () => {
+    const attributes = buildHostedFieldStyleAttributes(
+      PAGE_THEME,
+      SURFACE_THEME,
+    );
+
+    expect(attributes.inputTextColor).toBe("#EEEEEE");
+    expect(attributes.inputPlaceholderColor).toBe("#DDDDDD");
+    expect(buildHostedFieldStyleAttributes(PAGE_THEME).inputTextColor).toBe(
+      "#111111",
+    );
   });
 });

@@ -267,6 +267,7 @@ export function buildAdyenEmbeddedStyles(theme: DesignSystemTheme): string {
 // Adyen's default face and colour regardless of the theme.
 export function buildAdyenSecuredFieldStyles(
   theme: DesignSystemTheme,
+  surface: DesignSystemTheme = theme,
 ): Record<string, Record<string, string>> {
   const metrics = deriveInputMetrics({
     controlSize: theme.size.control,
@@ -276,16 +277,16 @@ export function buildAdyenSecuredFieldStyles(
   const { fontFamily: rawFontFamily } = parseFontShorthand(theme.font.body);
 
   const base = {
-    color: sanitizeCssValueOrDefault(theme.color.body, defaultTheme.color.body),
+    color: sanitizeCssValueOrDefault(surface.color.body, defaultTheme.color.body),
     fontFamily: sanitizeCssValueOrDefault(rawFontFamily, DEFAULT_FONT_FAMILY),
     fontSize: metrics.fontSize,
     fontSmoothing: "antialiased",
   };
   const secondary = sanitizeCssValueOrDefault(
-    theme.color.secondary,
+    surface.color.secondary,
     defaultTheme.color.secondary,
   );
-  const error = sanitizeCssValueOrDefault(theme.color.error, defaultTheme.color.error);
+  const error = sanitizeCssValueOrDefault(surface.color.error, defaultTheme.color.error);
 
   return {
     base,
@@ -475,7 +476,10 @@ export default function AdyenEmbeddedOption({
   submitErrorMessage = "Unable to submit this payment method. Try again.",
   onSelect,
 }: AdyenEmbeddedOptionProps) {
-  const { tokens } = useTheme() as { tokens: DesignSystemTheme };
+  const { tokens, surfaceTokens } = useTheme() as {
+    tokens: DesignSystemTheme;
+    surfaceTokens?: DesignSystemTheme;
+  };
   const [status, setStatus] = useState<AdyenStatus>("loading");
   const [error, setError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -581,7 +585,7 @@ export default function AdyenEmbeddedOption({
         // config than to enumerate Adyen's component names here.
         get: () => ({
           showPayButton: false,
-          styles: buildAdyenSecuredFieldStyles(tokens),
+          styles: buildAdyenSecuredFieldStyles(tokens, surfaceTokens),
         }),
       }),
       disableFinalAnimation: true,

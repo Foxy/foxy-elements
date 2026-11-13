@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { defaultTheme, type DesignSystemTheme } from "@foxy.io/design-system/theme";
 
-import { buildAdyenEmbeddedStyles } from "./adyen-embedded";
+import {
+  buildAdyenEmbeddedStyles,
+  buildAdyenSecuredFieldStyles,
+} from "./adyen-embedded";
 
 function themeWith(
   overrides: Partial<Record<keyof DesignSystemTheme["color"], string>>,
@@ -74,5 +77,23 @@ describe("buildAdyenEmbeddedStyles", () => {
     expect(css).not.toContain(
       `--adyen-sdk-color-label-primary: ${defaultTheme.color.body};`,
     );
+  });
+});
+
+describe("buildAdyenSecuredFieldStyles", () => {
+  it("takes field text colors from the surface set", () => {
+    const page = {
+      ...defaultTheme,
+      color: { ...defaultTheme.color, body: "#111111" },
+    } as unknown as DesignSystemTheme;
+    const surface = {
+      ...page,
+      color: { ...page.color, body: "#EEEEEE" },
+    } as unknown as DesignSystemTheme;
+
+    expect(buildAdyenSecuredFieldStyles(page, surface).base.color).toBe(
+      "#EEEEEE",
+    );
+    expect(buildAdyenSecuredFieldStyles(page).base.color).toBe("#111111");
   });
 });

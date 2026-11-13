@@ -195,6 +195,31 @@ const THEME_DEFINITIONS = [
     attribute: "theme-font-button-lg",
     cssVariable: "--font-button-lg",
   },
+  {
+    property: "themeSurfaceColorBody",
+    attribute: "theme-surface-color-body",
+    cssVariable: "--surface-color-body",
+  },
+  {
+    property: "themeSurfaceColorSecondary",
+    attribute: "theme-surface-color-secondary",
+    cssVariable: "--surface-color-secondary",
+  },
+  {
+    property: "themeSurfaceColorFaint",
+    attribute: "theme-surface-color-faint",
+    cssVariable: "--surface-color-faint",
+  },
+  {
+    property: "themeSurfaceColorPrimary",
+    attribute: "theme-surface-color-primary",
+    cssVariable: "--surface-color-primary",
+  },
+  {
+    property: "themeSurfaceColorError",
+    attribute: "theme-surface-color-error",
+    cssVariable: "--surface-color-error",
+  },
 ] as const satisfies readonly ThemeDefinition[];
 
 export type CanonicalThemeDefinition = (typeof THEME_DEFINITIONS)[number];

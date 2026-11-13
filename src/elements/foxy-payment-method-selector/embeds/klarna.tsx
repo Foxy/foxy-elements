@@ -4,6 +4,7 @@ import type { PaymentMethodSelectorOption } from "../types";
 
 import { useEffect, useRef, useState } from "react";
 import { styled } from "styled-components";
+import { SurfaceScope } from "@foxy.io/design-system/theme";
 
 type KlarnaOptionEmbedProps = {
   option: PaymentMethodSelectorOption;
@@ -156,12 +157,14 @@ export default function KlarnaOptionEmbed({
 
   return (
     <KlarnaWidgetRoot>
-      <KlarnaWidgetContainer
-        ref={containerRef}
-        data-klarna-widget="true"
-        data-klarna-widget-status={status}
-        aria-disabled={disabled ? "true" : undefined}
-      />
+      <SurfaceScope>
+        <KlarnaWidgetContainer
+          ref={containerRef}
+          data-klarna-widget="true"
+          data-klarna-widget-status={status}
+          aria-disabled={disabled ? "true" : undefined}
+        />
+      </SurfaceScope>
       {status === "loading" ? <LoadingText>{loadingMessage}</LoadingText> : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
     </KlarnaWidgetRoot>

@@ -4,11 +4,19 @@ import {
   THEME_PROPERTY_TO_ATTRIBUTE,
   type ThemePropertyName,
 } from "./theme-mixin";
-import { THEME_PROPERTY_TOKEN_PATHS, buildThemeTokens } from "./theme-tokens";
+import {
+  THEME_PROPERTY_TOKEN_PATHS,
+  buildSurfaceTokens,
+  buildThemeTokens,
+  type SurfaceThemePropertyName,
+} from "./theme-tokens";
 
-const PROPERTIES = Object.keys(
-  THEME_PROPERTY_TO_ATTRIBUTE,
-) as ThemePropertyName[];
+const PROPERTIES = (
+  Object.keys(THEME_PROPERTY_TO_ATTRIBUTE) as ThemePropertyName[]
+).filter((name) => !name.startsWith("themeSurface")) as Exclude<
+  ThemePropertyName,
+  SurfaceThemePropertyName
+>[];
 
 describe("buildThemeTokens", () => {
   it("maps every theme property", () => {
@@ -55,10 +63,9 @@ describe("buildThemeTokens", () => {
       name === property ? "override" : undefined,
     ) as Record<string, Record<string, string>>;
 
-    expect(THEME_PROPERTY_TOKEN_PATHS[property as ThemePropertyName]).toEqual([
-      group,
-      key,
-    ]);
+    expect(
+      THEME_PROPERTY_TOKEN_PATHS[property as (typeof PROPERTIES)[number]],
+    ).toEqual([group, key]);
     expect(tokens[group][key]).toBe("override");
   });
 
@@ -71,5 +78,26 @@ describe("buildThemeTokens", () => {
 
     expect(tokens.easing).toEqual(defaultTheme.easing);
     expect(tokens.zIndex).toEqual(defaultTheme.zIndex);
+  });
+});
+
+describe("buildSurfaceTokens", () => {
+  it("returns tokens when no surface property is set", () => {
+    const tokens = buildThemeTokens(() => undefined);
+    expect(buildSurfaceTokens(tokens, () => undefined)).toEqual(tokens);
+  });
+
+  it("lays themeSurfaceColorBody over color.body", () => {
+    const tokens = buildThemeTokens((name) =>
+      name === "themeColorBody" ? "#111111" : undefined,
+    );
+    const surface = buildSurfaceTokens(tokens, (name) =>
+      name === "themeSurfaceColorBody" ? "#EEEEEE" : undefined,
+    );
+
+    expect(surface.color.body).toBe("#EEEEEE");
+    expect(tokens.color.body).toBe("#111111");
+    expect({ ...surface.color, body: tokens.color.body }).toEqual(tokens.color);
+    expect({ ...surface, color: tokens.color }).toEqual(tokens);
   });
 });
