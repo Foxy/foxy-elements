@@ -59,6 +59,8 @@ describe("buildThemeTokens", () => {
         expected.color.primaryText = "override";
       if (property === "themeColorError")
         expected.background.errorSolid = "override";
+      if (property === "themeColorBody")
+        expected.color.onButtonOutline = "override";
 
       expect(tokens).toEqual(expected);
     },
@@ -106,7 +108,11 @@ describe("buildSurfaceTokens", () => {
 
     expect(surface.color.body).toBe("#EEEEEE");
     expect(tokens.color.body).toBe("#111111");
-    expect({ ...surface.color, body: tokens.color.body }).toEqual(tokens.color);
+    expect({
+      ...surface.color,
+      body: tokens.color.body,
+      onButtonOutline: tokens.color.onButtonOutline,
+    }).toEqual(tokens.color);
     expect({ ...surface, color: tokens.color }).toEqual(tokens);
   });
 
@@ -231,5 +237,60 @@ describe("accent and error fallbacks", () => {
     expect(tokens.background.errorSolid).toBe(
       defaultTheme.background.errorSolid,
     );
+  });
+});
+
+describe("outline button tokens", () => {
+  it.each([
+    ["themeBackgroundButtonOutline", "background", "buttonOutline"],
+    ["themeBackgroundButtonOutlineHover", "background", "buttonOutlineHover"],
+    ["themeBackgroundButtonOutlineActive", "background", "buttonOutlineActive"],
+    ["themeColorOnButtonOutline", "color", "onButtonOutline"],
+  ])("maps %s to %s.%s", (property, group, key) => {
+    expect(
+      THEME_PROPERTY_TOKEN_PATHS[property as (typeof PROPERTIES)[number]],
+    ).toEqual([group, key]);
+  });
+
+  it("follows each set's own color.body when themeColorOnButtonOutline is unset", () => {
+    const set: Record<string, string> = {
+      themeColorBody: "#111111",
+      themeSurfaceColorBody: "#222222",
+      themeFieldColorBody: "#333333",
+    };
+    const read = (name: ThemePropertyName) => set[name];
+    const tokens = buildThemeTokens(read);
+    const surface = buildSurfaceTokens(tokens, read);
+    const field = buildFieldTokens(surface, read);
+
+    expect(tokens.color.onButtonOutline).toBe("#111111");
+    expect(surface.color.onButtonOutline).toBe("#222222");
+    expect(field.color.onButtonOutline).toBe("#333333");
+  });
+
+  it("keeps the same objects when nothing in a set changes", () => {
+    const read = (name: ThemePropertyName) =>
+      name === "themeColorBody" ? "#111111" : undefined;
+    const tokens = buildThemeTokens(read);
+
+    expect(buildSurfaceTokens(tokens, read)).toBe(tokens);
+    expect(buildFieldTokens(tokens, read)).toBe(tokens);
+  });
+
+  it("uses themeColorOnButtonOutline in every set when it is set", () => {
+    const set: Record<string, string> = {
+      themeColorBody: "#111111",
+      themeSurfaceColorBody: "#222222",
+      themeFieldColorBody: "#333333",
+      themeColorOnButtonOutline: "#FF0000",
+    };
+    const read = (name: ThemePropertyName) => set[name];
+    const tokens = buildThemeTokens(read);
+    const surface = buildSurfaceTokens(tokens, read);
+    const field = buildFieldTokens(surface, read);
+
+    expect(tokens.color.onButtonOutline).toBe("#FF0000");
+    expect(surface.color.onButtonOutline).toBe("#FF0000");
+    expect(field.color.onButtonOutline).toBe("#FF0000");
   });
 });

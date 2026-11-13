@@ -148,6 +148,7 @@ The last column is the design system token that the property sets.
 | `themeColorPrimary`            | `theme-color-primary`              | `--color-primary`              | `color.primary`             |
 | `themeColorPrimaryText`        | `theme-color-primary-text`         | `--color-primary-text`         | `color.primaryText`         |
 | `themeColorOnPrimary`          | `theme-color-on-primary`           | `--color-on-primary`           | `color.onPrimary`           |
+| `themeColorOnButtonOutline`    | `theme-color-on-button-outline`    | `--color-on-button-outline`    | `color.onButtonOutline`     |
 | `themeColorSecondary`          | `theme-color-secondary`            | `--color-secondary`            | `color.secondary`           |
 | `themeColorFaint`              | `theme-color-faint`                | `--color-faint`                | `color.faint`               |
 | `themeColorError`              | `theme-color-error`                | `--color-error`                | `color.error`               |
@@ -166,20 +167,23 @@ The `themeSurfaceColor*` properties set the same text colors for text on surface
 
 The `themeFieldColor*` properties set the text colors inside field boxes: the typed value, the placeholder and the in-box error. Unset, they equal the matching `themeSurfaceColor*` value.
 
-Two more fallbacks: unset `themeColorPrimaryText` equals `themeColorPrimary`, and unset `themeBackgroundErrorSolid` equals `themeColorError`.
+Two more fallbacks: unset `themeColorPrimaryText` equals `themeColorPrimary`, and unset `themeBackgroundErrorSolid` equals `themeColorError`. Unset `themeColorOnButtonOutline` equals the `color.body` of the set the button sits in (page, surface or field).
 
 #### Backgrounds
 
-| Property                       | Attribute                         | CSS variable                  | Sets token                 |
-| ------------------------------ | --------------------------------- | ----------------------------- | -------------------------- |
-| `themeBackgroundSurface`       | `theme-background-surface`        | `--background-surface`        | `background.surface`       |
-| `themeBackgroundField`         | `theme-background-field`          | `--background-field`          | `background.field`         |
-| `themeBackgroundButtonPrimary` | `theme-background-button-primary` | `--background-button-primary` | `background.buttonPrimary` |
-| `themeBackgroundDisabledField` | `theme-background-disabled-field` | `--background-disabled-field` | `background.disabledField` |
-| `themeBackgroundPage`          | `theme-background-page`           | `--background-page`           | `background.page`          |
-| `themeBackgroundError`         | `theme-background-error`          | `--background-error`          | `background.error`         |
-| `themeBackgroundErrorSolid`    | `theme-background-error-solid`    | `--background-error-solid`    | `background.errorSolid`    |
-| `themeBackgroundPopup`         | `theme-background-popup`          | `--background-popup`          | `background.popup`         |
+| Property                             | Attribute                                | CSS variable                         | Sets token                       |
+| ------------------------------------ | ---------------------------------------- | ------------------------------------ | -------------------------------- |
+| `themeBackgroundSurface`             | `theme-background-surface`               | `--background-surface`               | `background.surface`             |
+| `themeBackgroundField`               | `theme-background-field`                 | `--background-field`                 | `background.field`               |
+| `themeBackgroundButtonPrimary`       | `theme-background-button-primary`        | `--background-button-primary`        | `background.buttonPrimary`       |
+| `themeBackgroundButtonOutline`       | `theme-background-button-outline`        | `--background-button-outline`        | `background.buttonOutline`       |
+| `themeBackgroundButtonOutlineHover`  | `theme-background-button-outline-hover`  | `--background-button-outline-hover`  | `background.buttonOutlineHover`  |
+| `themeBackgroundButtonOutlineActive` | `theme-background-button-outline-active` | `--background-button-outline-active` | `background.buttonOutlineActive` |
+| `themeBackgroundDisabledField`       | `theme-background-disabled-field`        | `--background-disabled-field`        | `background.disabledField`       |
+| `themeBackgroundPage`                | `theme-background-page`                  | `--background-page`                  | `background.page`                |
+| `themeBackgroundError`               | `theme-background-error`                 | `--background-error`                 | `background.error`               |
+| `themeBackgroundErrorSolid`          | `theme-background-error-solid`           | `--background-error-solid`           | `background.errorSolid`          |
+| `themeBackgroundPopup`               | `theme-background-popup`                 | `--background-popup`                 | `background.popup`               |
 
 #### Borders and outlines
 

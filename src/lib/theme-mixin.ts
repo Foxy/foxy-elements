@@ -41,6 +41,26 @@ const THEME_DEFINITIONS = [
     cssVariable: "--color-on-primary",
   },
   {
+    property: "themeBackgroundButtonOutline",
+    attribute: "theme-background-button-outline",
+    cssVariable: "--background-button-outline",
+  },
+  {
+    property: "themeBackgroundButtonOutlineHover",
+    attribute: "theme-background-button-outline-hover",
+    cssVariable: "--background-button-outline-hover",
+  },
+  {
+    property: "themeBackgroundButtonOutlineActive",
+    attribute: "theme-background-button-outline-active",
+    cssVariable: "--background-button-outline-active",
+  },
+  {
+    property: "themeColorOnButtonOutline",
+    attribute: "theme-color-on-button-outline",
+    cssVariable: "--color-on-button-outline",
+  },
+  {
     property: "themeBackgroundDisabledField",
     attribute: "theme-background-disabled-field",
     cssVariable: "--background-disabled-field",

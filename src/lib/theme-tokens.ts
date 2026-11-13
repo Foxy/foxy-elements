@@ -28,6 +28,10 @@ export const THEME_PROPERTY_TOKEN_PATHS: Record<
   themeColorPrimaryText: ["color", "primaryText"],
   themeBackgroundButtonPrimary: ["background", "buttonPrimary"],
   themeColorOnPrimary: ["color", "onPrimary"],
+  themeBackgroundButtonOutline: ["background", "buttonOutline"],
+  themeBackgroundButtonOutlineHover: ["background", "buttonOutlineHover"],
+  themeBackgroundButtonOutlineActive: ["background", "buttonOutlineActive"],
+  themeColorOnButtonOutline: ["color", "onButtonOutline"],
   themeBackgroundDisabledField: ["background", "disabledField"],
   themeColorSecondary: ["color", "secondary"],
   themeBorderDefault: ["border", "default"],
@@ -95,7 +99,23 @@ export function buildThemeTokens(
     tokens.background.errorSolid = error;
   }
 
+  // Outline button text sits on the page, so it reads like the body text.
+  if (read("themeColorOnButtonOutline") === undefined) {
+    tokens.color.onButtonOutline = tokens.color.body;
+  }
+
   return tokens as unknown as typeof defaultTheme;
+}
+
+/** Outline button text follows the set's own body color unless the host set it. */
+function followBody(
+  color: Record<string, unknown>,
+  read: (property: ThemePropertyName) => string | undefined,
+) {
+  if (read("themeColorOnButtonOutline") === undefined) {
+    color.onButtonOutline = color.body;
+  }
+  return color;
 }
 
 /** The `color.*` key each surface text property lays over. */
@@ -123,7 +143,9 @@ export function buildSurfaceTokens(
     const value = read(property as ThemePropertyName);
     if (value !== undefined) (color ??= { ...tokens.color })[key] = value;
   }
-  return color ? ({ ...tokens, color } as typeof defaultTheme) : tokens;
+  return color
+    ? ({ ...tokens, color: followBody(color, read) } as typeof defaultTheme)
+    : tokens;
 }
 
 /** The `color.*` key each field text property lays over. */
@@ -154,6 +176,9 @@ export function buildFieldTokens(
       (color ??= { ...surfaceTokens.color })[key] = value;
   }
   return color
-    ? ({ ...surfaceTokens, color } as typeof defaultTheme)
+    ? ({
+        ...surfaceTokens,
+        color: followBody(color, read),
+      } as typeof defaultTheme)
     : surfaceTokens;
 }
