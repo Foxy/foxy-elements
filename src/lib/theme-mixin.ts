@@ -156,6 +156,16 @@ const THEME_DEFINITIONS = [
     cssVariable: "--letter-spacing-button",
   },
   {
+    property: "themeTextTransformFieldLabel",
+    attribute: "theme-text-transform-field-label",
+    cssVariable: "--text-transform-field-label",
+  },
+  {
+    property: "themeLetterSpacingFieldLabel",
+    attribute: "theme-letter-spacing-field-label",
+    cssVariable: "--letter-spacing-field-label",
+  },
+  {
     property: "themeFontLabel",
     attribute: "theme-font-label",
     cssVariable: "--font-label",

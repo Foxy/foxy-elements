@@ -183,6 +183,16 @@ function deriveStripeInputPaddingY(
   return `${Math.max(Math.round(paddingPx), 0)}px`;
 }
 
+// `font.label` is a CSS font shorthand; the weight is its first token. Anything
+// unreadable falls back to the weight Stripe labels used before it was themed.
+function parseLabelFontWeight(shorthand: string | undefined): string {
+  const match = shorthand?.trim().match(/^(?:\S+\s+)*?(\d{3}|normal|bold)\s+[\d.]+(?:px|rem|em)/i);
+  const weight = match?.[1].toLowerCase();
+  if (weight === "normal") return "400";
+  if (weight === "bold") return "700";
+  return weight ?? "500";
+}
+
 export function buildStripeAppearanceFromTokens(
   theme: DesignSystemTheme,
 ): StripeAppearance {
@@ -229,6 +239,21 @@ export function buildStripeAppearanceFromTokens(
   // text's own line box are subtracted from the DS control height, which lands
   // `.Input` on the same height as a native DS input.
   const inputPadding = `${deriveStripeInputPaddingY(theme, metrics)} ${metrics.paddingX}`;
+
+  // Stripe draws labels inside its iframe, so Field.Label's styles do not reach
+  // them. Text transform and letter spacing come from the same tokens Field.Label
+  // reads; the weight comes from font.label.
+  const labelWeight = parseLabelFontWeight(theme.font.label);
+  const labelTextTransform = sanitizeCssValue(theme.textTransform.fieldLabel);
+  const labelLetterSpacing = sanitizeCssValue(theme.letterSpacing.fieldLabel);
+  const labelRule = (extra: Record<string, string> = {}) => ({
+    ...(fontFamily ? { fontFamily } : {}),
+    fontSize: labelFontSize,
+    fontWeight: labelWeight,
+    ...(labelTextTransform ? { textTransform: labelTextTransform } : {}),
+    ...(labelLetterSpacing ? { letterSpacing: labelLetterSpacing } : {}),
+    ...extra,
+  });
 
   const variables: NonNullable<StripeAppearance["variables"]> = {
     ...(colorPrimary ? { colorPrimary } : {}),
@@ -279,12 +304,12 @@ export function buildStripeAppearanceFromTokens(
         ...(borderRadius ? { borderRadius } : {}),
       },
       ".Block": { boxShadow: "none" },
-      ".Label": { ...(fontFamily ? { fontFamily } : {}), fontSize: labelFontSize, fontWeight: "500", marginBottom: "0.5rem" },
-      ".Label--focused": { ...(fontFamily ? { fontFamily } : {}), fontSize: labelFontSize, fontWeight: "500" },
-      ".Label--empty": { ...(fontFamily ? { fontFamily } : {}), fontSize: labelFontSize, fontWeight: "500" },
-      ".Label--invalid": { ...(fontFamily ? { fontFamily } : {}), fontSize: labelFontSize, fontWeight: "500" },
-      ".Label--floating": { ...(fontFamily ? { fontFamily } : {}), fontSize: labelFontSize, fontWeight: "500" },
-      ".Label--resting": { ...(fontFamily ? { fontFamily } : {}), fontSize: labelFontSize, fontWeight: "500" },
+      ".Label": labelRule({ marginBottom: "0.5rem" }),
+      ".Label--focused": labelRule(),
+      ".Label--empty": labelRule(),
+      ".Label--invalid": labelRule(),
+      ".Label--floating": labelRule(),
+      ".Label--resting": labelRule(),
       ".TabLabel": { fontSize: labelFontSize },
       ".TabLabel--selected": { fontSize: labelFontSize },
       ".TabLabel--selected:hover": { fontSize: labelFontSize },

@@ -47,6 +47,21 @@ describe("buildThemeTokens", () => {
     },
   );
 
+  it.each([
+    ["themeTextTransformFieldLabel", "textTransform", "fieldLabel"],
+    ["themeLetterSpacingFieldLabel", "letterSpacing", "fieldLabel"],
+  ])("sets %s on %s.%s", (property, group, key) => {
+    const tokens = buildThemeTokens((name) =>
+      name === property ? "override" : undefined,
+    ) as Record<string, Record<string, string>>;
+
+    expect(THEME_PROPERTY_TOKEN_PATHS[property as ThemePropertyName]).toEqual([
+      group,
+      key,
+    ]);
+    expect(tokens[group][key]).toBe("override");
+  });
+
   it("falls back to defaultTheme when nothing is set", () => {
     expect(buildThemeTokens(() => undefined)).toEqual(defaultTheme);
   });

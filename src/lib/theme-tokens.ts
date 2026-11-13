@@ -39,6 +39,8 @@ export const THEME_PROPERTY_TOKEN_PATHS: Record<ThemePropertyName, TokenPath> =
     themeShadowPopup: ["shadow", "popup"],
     themeTextTransformButton: ["textTransform", "button"],
     themeLetterSpacingButton: ["letterSpacing", "button"],
+    themeTextTransformFieldLabel: ["textTransform", "fieldLabel"],
+    themeLetterSpacingFieldLabel: ["letterSpacing", "fieldLabel"],
     themeFontLabel: ["font", "label"],
     themeFontCaption: ["font", "caption"],
     themeFontH3: ["font", "h3"],

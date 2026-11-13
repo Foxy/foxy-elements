@@ -57,6 +57,36 @@ describe("buildStripeAppearanceFromTokens", () => {
     expect(rules(theme)[".Block"].backgroundColor).toBe("#FFFFFF");
   });
 
+  // Stripe's labels are drawn inside its iframe, so they cannot inherit
+  // Field.Label's styles and have to be given the same tokens.
+  it("styles every .Label rule from the field label tokens and font.label weight", () => {
+    const theme = {
+      ...defaultTheme,
+      font: { ...defaultTheme.font, label: "700 1rem/1.5 Figtree, sans-serif" },
+      textTransform: { ...defaultTheme.textTransform, fieldLabel: "uppercase" },
+      letterSpacing: { ...defaultTheme.letterSpacing, fieldLabel: "0.05rem" },
+    } as unknown as DesignSystemTheme;
+    const labelRules = Object.entries(rules(theme)).filter(([selector]) =>
+      selector.startsWith(".Label"),
+    );
+
+    expect(labelRules.length).toBeGreaterThan(0);
+    for (const [, declarations] of labelRules) {
+      expect(declarations.fontWeight).toBe("700");
+      expect(declarations.textTransform).toBe("uppercase");
+      expect(declarations.letterSpacing).toBe("0.05rem");
+    }
+  });
+
+  it("keeps the default label weight when font.label has no readable weight", () => {
+    const theme = {
+      ...defaultTheme,
+      font: { ...defaultTheme.font, label: "1rem Figtree" },
+    } as unknown as DesignSystemTheme;
+
+    expect(rules(theme)[".Label"].fontWeight).toBe("500");
+  });
+
   it("draws borders at the DS border width", () => {
     for (const selector of [
       ".Input",

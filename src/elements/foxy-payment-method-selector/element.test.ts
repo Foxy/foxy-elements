@@ -809,6 +809,8 @@ describe("PaymentMethodSelectorElement", () => {
       "theme-shadow-popup": "0 1px 2px rgb(0, 0, 0)",
       "theme-text-transform-button": "uppercase",
       "theme-letter-spacing-button": "0.05rem",
+      "theme-text-transform-field-label": "uppercase",
+      "theme-letter-spacing-field-label": "0.05rem",
       "theme-font-caption": "500 0.75rem/1.2 Figtree, sans-serif",
       "theme-font-button-sm": "700 0.8125rem/1 Figtree, sans-serif",
       "theme-font-button-md": "700 1rem/1 Figtree, sans-serif",
@@ -825,6 +827,8 @@ describe("PaymentMethodSelectorElement", () => {
       expect(element.themeShadowPopup).toBe("0 1px 2px rgb(0, 0, 0)");
       expect(element.themeTextTransformButton).toBe("uppercase");
       expect(element.themeLetterSpacingButton).toBe("0.05rem");
+      expect(element.themeTextTransformFieldLabel).toBe("uppercase");
+      expect(element.themeLetterSpacingFieldLabel).toBe("0.05rem");
       expect(element.themeFontCaption).toBe(values["theme-font-caption"]);
       expect(element.themeFontButtonSm).toBe(values["theme-font-button-sm"]);
       expect(element.themeFontButtonMd).toBe(values["theme-font-button-md"]);

@@ -191,17 +191,19 @@ The last column is the design system token that the property sets.
 
 #### Typography
 
-| Property                   | Attribute                     | CSS variable              | Sets token             |
-| -------------------------- | ----------------------------- | ------------------------- | ---------------------- |
-| `themeFontBody`            | `theme-font-body`             | `--font-body`             | `font.body`            |
-| `themeTextTransformButton` | `theme-text-transform-button` | `--text-transform-button` | `textTransform.button` |
-| `themeLetterSpacingButton` | `theme-letter-spacing-button` | `--letter-spacing-button` | `letterSpacing.button` |
-| `themeFontLabel`           | `theme-font-label`            | `--font-label`            | `font.label`           |
-| `themeFontCaption`         | `theme-font-caption`          | `--font-caption`          | `font.caption`         |
-| `themeFontH3`              | `theme-font-h3`               | `--font-h3`               | `font.h3`              |
-| `themeFontButtonSm`        | `theme-font-button-sm`        | `--font-button-sm`        | `font.buttonSm`        |
-| `themeFontButtonMd`        | `theme-font-button-md`        | `--font-button-md`        | `font.buttonMd`        |
-| `themeFontButtonLg`        | `theme-font-button-lg`        | `--font-button-lg`        | `font.buttonLg`        |
+| Property                       | Attribute                          | CSS variable                   | Sets token                 |
+| ------------------------------ | ---------------------------------- | ------------------------------ | -------------------------- |
+| `themeFontBody`                | `theme-font-body`                  | `--font-body`                  | `font.body`                |
+| `themeTextTransformButton`     | `theme-text-transform-button`      | `--text-transform-button`      | `textTransform.button`     |
+| `themeLetterSpacingButton`     | `theme-letter-spacing-button`      | `--letter-spacing-button`      | `letterSpacing.button`     |
+| `themeTextTransformFieldLabel` | `theme-text-transform-field-label` | `--text-transform-field-label` | `textTransform.fieldLabel` |
+| `themeLetterSpacingFieldLabel` | `theme-letter-spacing-field-label` | `--letter-spacing-field-label` | `letterSpacing.fieldLabel` |
+| `themeFontLabel`               | `theme-font-label`                 | `--font-label`                 | `font.label`               |
+| `themeFontCaption`             | `theme-font-caption`               | `--font-caption`               | `font.caption`             |
+| `themeFontH3`                  | `theme-font-h3`                    | `--font-h3`                    | `font.h3`                  |
+| `themeFontButtonSm`            | `theme-font-button-sm`             | `--font-button-sm`             | `font.buttonSm`            |
+| `themeFontButtonMd`            | `theme-font-button-md`             | `--font-button-md`             | `font.buttonMd`            |
+| `themeFontButtonLg`            | `theme-font-button-lg`             | `--font-button-lg`             | `font.buttonLg`            |
 
 #### Spacing and size
 
