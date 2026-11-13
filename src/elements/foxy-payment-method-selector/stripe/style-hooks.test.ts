@@ -203,9 +203,9 @@ describe("surface text colors", () => {
   });
 
   it("leaves the Stripe appearance unchanged when the surface set equals tokens", () => {
-    expect(buildStripeAppearanceFromTokens(PAGE_THEME, PAGE_THEME)).toEqual(
-      buildStripeAppearanceFromTokens(PAGE_THEME),
-    );
+    expect(
+      buildStripeAppearanceFromTokens(PAGE_THEME, structuredClone(PAGE_THEME)),
+    ).toEqual(buildStripeAppearanceFromTokens(PAGE_THEME));
     expect(
       (buildStripeAppearanceFromTokens(PAGE_THEME).rules as Record<string, Record<string, string>>)[".Input"].color,
     ).toBeUndefined();
@@ -222,5 +222,27 @@ describe("surface text colors", () => {
     expect(buildHostedFieldStyleAttributes(PAGE_THEME).inputTextColor).toBe(
       "#111111",
     );
+  });
+
+  it("sets Stripe tab text and icons from the surface set, not the selected tab", () => {
+    const rules = buildStripeAppearanceFromTokens(PAGE_THEME, SURFACE_THEME)
+      .rules as Record<string, Record<string, string>>;
+
+    expect(rules[".Tab"].color).toBe("#EEEEEE");
+    expect(rules[".TabLabel"].color).toBe("#EEEEEE");
+    expect(rules[".TabIcon"].color).toBe("#EEEEEE");
+    expect(rules[".TabIcon"].fill).toBe("#EEEEEE");
+    expect(rules[".Tab--selected"].color).toBe(PAGE_THEME.color.onPrimary);
+  });
+
+  it("sets invalid Stripe input text from the surface error color", () => {
+    const surface = {
+      ...PAGE_THEME,
+      color: { ...PAGE_THEME.color, error: "#FF8888" },
+    } as unknown as DesignSystemTheme;
+    const rules = buildStripeAppearanceFromTokens(PAGE_THEME, surface)
+      .rules as Record<string, Record<string, string>>;
+
+    expect(rules[".Input--invalid"].color).toBe("#FF8888");
   });
 });

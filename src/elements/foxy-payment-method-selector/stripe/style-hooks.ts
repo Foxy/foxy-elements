@@ -221,6 +221,7 @@ export function buildStripeAppearanceFromTokens(
   // unchanged.
   const inputTextColor = sanitizeCssValue(surface.color.body);
   const inputPlaceholderColor = sanitizeCssValue(surface.color.secondary);
+  const inputErrorColor = sanitizeCssValue(surface.color.error);
   const borderColor = sanitizeCssValue(
     extractColorFromShorthand(theme.border.field) ?? theme.color.secondary,
   );
@@ -384,6 +385,19 @@ export function buildStripeAppearanceFromTokens(
       : undefined,
     inputPlaceholderColor && inputPlaceholderColor !== colorTextSecondary
       ? { ".Input::placeholder": { color: inputPlaceholderColor } }
+      : undefined,
+    inputErrorColor && inputErrorColor !== colorDanger
+      ? { ".Input--invalid": { color: inputErrorColor } }
+      : undefined,
+    // Tabs are painted with `background.surface`, so their text and icons read
+    // the surface set. The selected tab sits on the primary fill and keeps its
+    // own foreground below.
+    inputTextColor && inputTextColor !== colorText
+      ? {
+          ".Tab": { color: inputTextColor },
+          ".TabLabel": { color: inputTextColor },
+          ".TabIcon": { color: inputTextColor, fill: inputTextColor },
+        }
       : undefined,
     focusColor
       ? {

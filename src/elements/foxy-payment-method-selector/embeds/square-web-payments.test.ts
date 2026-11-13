@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { defaultTheme, type DesignSystemTheme } from "@foxy.io/design-system/theme";
 
 import {
+  buildSquareMessageStyle,
   buildSquareWebPaymentsStyles,
   normalizeLengthForSquare,
 } from "./square-web-payments";
@@ -127,5 +128,17 @@ describe("normalizeLengthForSquare", () => {
 
   it("drops values it cannot resolve to a number", () => {
     expect(normalizeLengthForSquare("auto")).toBeUndefined();
+  });
+});
+
+describe("buildSquareMessageStyle", () => {
+  it("colors messages from the page tokens, not the surface set", () => {
+    const style = buildSquareMessageStyle(
+      themeWith({ color: { secondary: "#222222", error: "#AA0000" } }),
+    );
+
+    expect(style[".message-text"].color).toBe("#222222");
+    expect(style[".message-icon"].color).toBe("#222222");
+    expect(style[".message-text.is-error"].color).toBe("#AA0000");
   });
 });

@@ -84,7 +84,7 @@ describe("buildThemeTokens", () => {
 describe("buildSurfaceTokens", () => {
   it("returns tokens when no surface property is set", () => {
     const tokens = buildThemeTokens(() => undefined);
-    expect(buildSurfaceTokens(tokens, () => undefined)).toEqual(tokens);
+    expect(buildSurfaceTokens(tokens, () => undefined)).toBe(tokens);
   });
 
   it("lays themeSurfaceColorBody over color.body", () => {

@@ -97,3 +97,17 @@ describe("buildAdyenSecuredFieldStyles", () => {
     expect(buildAdyenSecuredFieldStyles(page).base.color).toBe("#111111");
   });
 });
+
+describe("buildAdyenEmbeddedStyles surface scope", () => {
+  it("takes the panel's label colors from the surface set and leaves page text on tokens", () => {
+    const page = themeWith({ body: "#111111" });
+    const surface = themeWith({ body: "#EEEEEE" });
+    const css = buildAdyenEmbeddedStyles(page, surface);
+
+    expect(css).toContain("--adyen-sdk-color-label-primary: #EEEEEE;");
+    expect(css).toContain("color: #111111;\n  display: grid;");
+    expect(buildAdyenEmbeddedStyles(page)).toContain(
+      "--adyen-sdk-color-label-primary: #111111;",
+    );
+  });
+});

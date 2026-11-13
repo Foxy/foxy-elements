@@ -81,9 +81,9 @@ export function buildThemeTokens(
 }
 
 /** The `color.*` key each surface text property lays over. */
-export const SURFACE_PROPERTY_COLOR_KEYS: Record<
+const SURFACE_PROPERTY_COLOR_KEYS: Record<
   SurfaceThemePropertyName,
-  string
+  keyof typeof defaultTheme.color
 > = {
   themeSurfaceColorBody: "body",
   themeSurfaceColorSecondary: "secondary",
@@ -100,10 +100,10 @@ export function buildSurfaceTokens(
   tokens: typeof defaultTheme,
   read: (property: ThemePropertyName) => string | undefined,
 ): typeof defaultTheme {
-  const color: Record<string, unknown> = { ...tokens.color };
+  let color: Record<string, unknown> | undefined;
   for (const [property, key] of Object.entries(SURFACE_PROPERTY_COLOR_KEYS)) {
     const value = read(property as ThemePropertyName);
-    if (value !== undefined) color[key] = value;
+    if (value !== undefined) (color ??= { ...tokens.color })[key] = value;
   }
-  return { ...tokens, color } as typeof defaultTheme;
+  return color ? ({ ...tokens, color } as typeof defaultTheme) : tokens;
 }

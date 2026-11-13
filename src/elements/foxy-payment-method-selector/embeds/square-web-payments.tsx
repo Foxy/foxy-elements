@@ -100,6 +100,25 @@ export function buildSquareWebPaymentsStyles(themeTokens: DesignSystemTheme): st
 `;
 }
 
+// Messages sit below the field, on the page, so they use the page tokens.
+export function buildSquareMessageStyle(
+  themeTokens: DesignSystemTheme,
+): Record<string, Record<string, string>> {
+  const tokens = resolveDesignTokens(themeTokens);
+  const style: Record<string, Record<string, string>> = {};
+
+  if (tokens.mutedForeground) {
+    style[".message-text"] = { color: tokens.mutedForeground };
+    style[".message-icon"] = { color: tokens.mutedForeground };
+  }
+  if (tokens.destructive) {
+    style[".message-text.is-error"] = { color: tokens.destructive };
+    style[".message-icon.is-error"] = { color: tokens.destructive };
+  }
+
+  return style;
+}
+
 type SquareStatus = "loading" | "ready" | "error";
 
 type TokenizationRequest = {
@@ -308,18 +327,7 @@ export default function SquareWebPaymentsOption({
     const errorTextColor = styleAttributes.inputTextColorError ?? tokens.destructive;
     if (errorTextColor) squareStyle["input.is-error"] = { color: errorTextColor };
 
-    // .message-text / .message-icon — informational messages use muted foreground
-    const messageColor = styleAttributes.inputPlaceholderColor;
-    if (messageColor) {
-      squareStyle[".message-text"] = { color: messageColor };
-      squareStyle[".message-icon"] = { color: messageColor };
-    }
-
-    // .message-text.is-error / .message-icon.is-error
-    if (tokens.destructive) {
-      squareStyle[".message-text.is-error"] = { color: tokens.destructive };
-      squareStyle[".message-icon.is-error"] = { color: tokens.destructive };
-    }
+    Object.assign(squareStyle, buildSquareMessageStyle(themeTokens));
 
     // Resolve the effective billing postal code. Square's card form requires a postal
     // code and will reject tokenization if the field is empty. Passing postalCode to

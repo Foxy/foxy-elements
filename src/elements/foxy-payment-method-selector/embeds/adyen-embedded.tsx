@@ -17,7 +17,12 @@ const DEFAULT_FONT_FAMILY = parseFontShorthand(defaultTheme.font.body).fontFamil
 
 const ADYEN_WEB_VERSION = "6.36.0";
 
-export function buildAdyenEmbeddedStyles(theme: DesignSystemTheme): string {
+// `surface` holds the text colors for the payment-method panel, which is painted
+// with `background.surface`. Text outside the panel stays on `theme`.
+export function buildAdyenEmbeddedStyles(
+  theme: DesignSystemTheme,
+  surface: DesignSystemTheme = theme,
+): string {
   const metrics = deriveInputMetrics({
     controlSize: theme.size.control,
     borderWidth: theme.size.borderWidth,
@@ -56,6 +61,16 @@ export function buildAdyenEmbeddedStyles(theme: DesignSystemTheme): string {
   );
   const colorError = sanitizeCssValueOrDefault(theme.color.error, defaultTheme.color.error);
   const colorPrimary = sanitizeCssValueOrDefault(theme.color.primary, defaultTheme.color.primary);
+  const surfaceBody = sanitizeCssValueOrDefault(surface.color.body, defaultTheme.color.body);
+  const surfaceSecondary = sanitizeCssValueOrDefault(
+    surface.color.secondary,
+    defaultTheme.color.secondary,
+  );
+  const surfaceError = sanitizeCssValueOrDefault(surface.color.error, defaultTheme.color.error);
+  const surfacePrimary = sanitizeCssValueOrDefault(
+    surface.color.primary,
+    defaultTheme.color.primary,
+  );
   const backgroundSurface = sanitizeCssValueOrDefault(
     theme.background.surface,
     defaultTheme.background.surface,
@@ -97,12 +112,12 @@ export function buildAdyenEmbeddedStyles(theme: DesignSystemTheme): string {
   --foxy-adyen-button-background: ${buttonBackground};
   --foxy-adyen-button-background-hover: color-mix(in srgb, var(--foxy-adyen-button-background) 90%, transparent);
   --foxy-adyen-button-foreground: ${buttonForeground};
-  --adyen-sdk-color-label-primary: ${colorBody};
-  --adyen-sdk-color-label-secondary: ${colorSecondary};
-  --adyen-sdk-color-label-tertiary: ${colorSecondary};
-  --adyen-sdk-color-label-disabled: ${colorSecondary};
-  --adyen-sdk-color-label-critical: ${colorError};
-  --adyen-sdk-color-label-highlight: ${colorPrimary};
+  --adyen-sdk-color-label-primary: ${surfaceBody};
+  --adyen-sdk-color-label-secondary: ${surfaceSecondary};
+  --adyen-sdk-color-label-tertiary: ${surfaceSecondary};
+  --adyen-sdk-color-label-disabled: ${surfaceSecondary};
+  --adyen-sdk-color-label-critical: ${surfaceError};
+  --adyen-sdk-color-label-highlight: ${surfacePrimary};
   --adyen-sdk-color-label-on-color: var(--foxy-adyen-button-foreground);
   --adyen-sdk-color-background-primary: ${backgroundSurface};
   --adyen-sdk-color-background-primary-hover: ${backgroundItemHighlighted};
@@ -378,10 +393,13 @@ function ensureAdyenCss(environment: string): void {
   document.head.append(link);
 }
 
-function ensureAdyenEmbeddedStyles(theme: DesignSystemTheme): void {
+function ensureAdyenEmbeddedStyles(
+  theme: DesignSystemTheme,
+  surface?: DesignSystemTheme,
+): void {
   if (typeof document === "undefined") return;
 
-  const css = buildAdyenEmbeddedStyles(theme);
+  const css = buildAdyenEmbeddedStyles(theme, surface);
   let style = document.head.querySelector(
     'style[data-foxy-adyen-embedded-styles="true"]',
   ) as HTMLStyleElement | null;
@@ -515,8 +533,8 @@ export default function AdyenEmbeddedOption({
   // effect only re-injects CSS text (idempotent, guarded by ensureAdyenEmbeddedStyles's
   // own textContent comparison) and never touches the mounted component.
   useEffect(() => {
-    ensureAdyenEmbeddedStyles(tokens);
-  }, [tokens]);
+    ensureAdyenEmbeddedStyles(tokens, surfaceTokens);
+  }, [tokens, surfaceTokens]);
 
   // Same reasoning as `tokens` above, one level down: `option.adyenEmbedded` is
   // rebuilt from the API state on every options refresh (see element.tsx's
@@ -566,7 +584,7 @@ export default function AdyenEmbeddedOption({
     }
 
     ensureAdyenCss(adyenOption.environment);
-    ensureAdyenEmbeddedStyles(tokens);
+    ensureAdyenEmbeddedStyles(tokens, surfaceTokens);
     // Note: CSS re-injection on theme changes alone is handled by the
     // dedicated effect above; this call only guarantees the styles exist
     // before this effect proceeds to mount the Drop-in.
