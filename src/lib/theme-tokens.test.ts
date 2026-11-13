@@ -50,6 +50,11 @@ describe("buildThemeTokens", () => {
         Record<string, string>
       >;
       expected[group][key] = "override";
+      // These two also feed the fallbacks tested below.
+      if (property === "themeColorPrimary")
+        expected.color.primaryText = "override";
+      if (property === "themeColorError")
+        expected.background.errorSolid = "override";
 
       expect(tokens).toEqual(expected);
     },
@@ -137,6 +142,47 @@ describe("accent text and error fill properties", () => {
     expect(tokens[group][key]).toBe("#123456");
     expect(THEME_PROPERTY_TO_ATTRIBUTE[property as ThemePropertyName]).toBe(
       attribute,
+    );
+  });
+});
+
+describe("accent and error fallbacks", () => {
+  const build = (set: Record<string, string>) =>
+    buildThemeTokens((name) => set[name]);
+
+  it("themeColorPrimary sets color.primaryText when that is unset", () => {
+    const tokens = build({ themeColorPrimary: "#112233" });
+    expect(tokens.color.primary).toBe("#112233");
+    expect(tokens.color.primaryText).toBe("#112233");
+  });
+
+  it("themeColorError sets background.errorSolid when that is unset", () => {
+    const tokens = build({ themeColorError: "#445566" });
+    expect(tokens.color.error).toBe("#445566");
+    expect(tokens.background.errorSolid).toBe("#445566");
+  });
+
+  it("an explicit themeColorPrimaryText wins over the fallback", () => {
+    const tokens = build({
+      themeColorPrimary: "#112233",
+      themeColorPrimaryText: "#AABBCC",
+    });
+    expect(tokens.color.primaryText).toBe("#AABBCC");
+  });
+
+  it("an explicit themeBackgroundErrorSolid wins over the fallback", () => {
+    const tokens = build({
+      themeColorError: "#445566",
+      themeBackgroundErrorSolid: "#AABBCC",
+    });
+    expect(tokens.background.errorSolid).toBe("#AABBCC");
+  });
+
+  it("keeps the design system defaults when nothing is set", () => {
+    const tokens = build({});
+    expect(tokens.color.primaryText).toBe(defaultTheme.color.primaryText);
+    expect(tokens.background.errorSolid).toBe(
+      defaultTheme.background.errorSolid,
     );
   });
 });

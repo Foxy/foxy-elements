@@ -79,6 +79,17 @@ export function buildThemeTokens(
     if (value !== undefined) tokens[group][key] = value;
   }
 
+  // A host that sets only the accent or error color expects its text (links)
+  // and its solid fill to follow.
+  const primary = read("themeColorPrimary");
+  if (primary !== undefined && read("themeColorPrimaryText") === undefined) {
+    tokens.color.primaryText = primary;
+  }
+  const error = read("themeColorError");
+  if (error !== undefined && read("themeBackgroundErrorSolid") === undefined) {
+    tokens.background.errorSolid = error;
+  }
+
   return tokens as unknown as typeof defaultTheme;
 }
 

@@ -159,6 +159,8 @@ The last column is the design system token that the property sets.
 
 The `themeSurfaceColor*` properties set the same text colors for text on surface, popup and field backgrounds. Unset, they equal the matching `themeColor*` value.
 
+Two more fallbacks: unset `themeColorPrimaryText` equals `themeColorPrimary`, and unset `themeBackgroundErrorSolid` equals `themeColorError`.
+
 #### Backgrounds
 
 | Property                       | Attribute                         | CSS variable                  | Sets token                 |
