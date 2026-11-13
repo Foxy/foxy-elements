@@ -128,21 +128,19 @@ describe("buildAdyenEmbeddedStyles accent text", () => {
     );
   });
 
-  it("takes secured field text colors from the field set", () => {
+  it("takes secured field text colors from the surface set, not the field set", () => {
     const page = themeWith({ body: "#111111" });
-    const surface = themeWith({ body: "#EEEEEE" });
-    const field = themeWith({
-      body: "#010101",
-      secondary: "#020202",
-      error: "#030303",
+    const surface = themeWith({
+      body: "#EEEEEE",
+      secondary: "#DDDDDD",
+      error: "#CCCCCC",
     });
-    const styles = buildAdyenSecuredFieldStyles(page, surface, field);
+    // The field set is deliberately never passed: Adyen paints the field box
+    // with the surface colour.
+    const styles = buildAdyenSecuredFieldStyles(page, surface);
 
-    expect(styles.base.color).toBe("#010101");
-    expect(styles.placeholder.color).toBe("#020202");
-    expect(styles.error.color).toBe("#030303");
-    expect(
-      buildAdyenSecuredFieldStyles(page, surface, structuredClone(surface)),
-    ).toEqual(buildAdyenSecuredFieldStyles(page, surface));
+    expect(styles.base.color).toBe("#EEEEEE");
+    expect(styles.placeholder.color).toBe("#DDDDDD");
+    expect(styles.error.color).toBe("#CCCCCC");
   });
 });

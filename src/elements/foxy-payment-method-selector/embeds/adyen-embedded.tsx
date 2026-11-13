@@ -325,11 +325,12 @@ export function buildAdyenEmbeddedStyles(
 // Adyen's card fields are cross-origin iframes ("secured fields") that the
 // stylesheet above cannot reach — they take their text styling from this
 // `styles` config instead. Without it the card number, expiry and CVC render in
-// Adyen's default face and colour regardless of the theme.
+// Adyen's default face and colour regardless of the theme. The Drop-in paints
+// their box with the surface colour (never `background.field`), so the text
+// colours come from the surface set, not the field set.
 export function buildAdyenSecuredFieldStyles(
   theme: DesignSystemTheme,
   surface: DesignSystemTheme = theme,
-  field: DesignSystemTheme = surface,
 ): Record<string, Record<string, string>> {
   const metrics = deriveInputMetrics({
     controlSize: theme.size.control,
@@ -340,7 +341,7 @@ export function buildAdyenSecuredFieldStyles(
 
   const base = {
     color: sanitizeCssValueOrDefault(
-      field.color.body,
+      surface.color.body,
       defaultTheme.color.body,
     ),
     fontFamily: sanitizeCssValueOrDefault(rawFontFamily, DEFAULT_FONT_FAMILY),
@@ -348,11 +349,11 @@ export function buildAdyenSecuredFieldStyles(
     fontSmoothing: "antialiased",
   };
   const secondary = sanitizeCssValueOrDefault(
-    field.color.secondary,
+    surface.color.secondary,
     defaultTheme.color.secondary,
   );
   const error = sanitizeCssValueOrDefault(
-    field.color.error,
+    surface.color.error,
     defaultTheme.color.error,
   );
 
@@ -547,10 +548,9 @@ export default function AdyenEmbeddedOption({
   submitErrorMessage = "Unable to submit this payment method. Try again.",
   onSelect,
 }: AdyenEmbeddedOptionProps) {
-  const { tokens, surfaceTokens, fieldTokens } = useTheme() as {
+  const { tokens, surfaceTokens } = useTheme() as {
     tokens: DesignSystemTheme;
     surfaceTokens?: DesignSystemTheme;
-    fieldTokens?: DesignSystemTheme;
   };
   const [status, setStatus] = useState<AdyenStatus>("loading");
   const [error, setError] = useState<string | null>(null);
@@ -656,7 +656,7 @@ export default function AdyenEmbeddedOption({
         // config than to enumerate Adyen's component names here.
         get: () => ({
           showPayButton: false,
-          styles: buildAdyenSecuredFieldStyles(tokens, surfaceTokens, fieldTokens),
+          styles: buildAdyenSecuredFieldStyles(tokens, surfaceTokens),
         }),
       }),
       disableFinalAnimation: true,
