@@ -246,3 +246,61 @@ describe("surface text colors", () => {
     expect(rules[".Input--invalid"].color).toBe("#FF8888");
   });
 });
+
+describe("field text colors", () => {
+  const FIELD_THEME = {
+    ...PAGE_THEME,
+    color: {
+      ...PAGE_THEME.color,
+      body: "#010101",
+      secondary: "#020202",
+      error: "#030303",
+    },
+  } as unknown as DesignSystemTheme;
+
+  it("sets Stripe input text, placeholder and invalid text from the field set", () => {
+    const rules = buildStripeAppearanceFromTokens(
+      PAGE_THEME,
+      SURFACE_THEME,
+      FIELD_THEME,
+    ).rules as Record<string, Record<string, string>>;
+
+    expect(rules[".Input"].color).toBe("#010101");
+    expect(rules[".Input::placeholder"].color).toBe("#020202");
+    expect(rules[".Input--invalid"].color).toBe("#030303");
+    expect(rules[".Tab"].color).toBe("#EEEEEE");
+  });
+
+  it("gives hosted fields the field text colors", () => {
+    const attributes = buildHostedFieldStyleAttributes(
+      PAGE_THEME,
+      SURFACE_THEME,
+      FIELD_THEME,
+    );
+
+    expect(attributes.inputTextColor).toBe("#010101");
+    expect(attributes.inputPlaceholderColor).toBe("#020202");
+    expect(attributes.inputTextColorError).toBe("#030303");
+  });
+
+  it("matches the surface-only output when the field set is absent or equal", () => {
+    const surfaceOnly = buildStripeAppearanceFromTokens(
+      PAGE_THEME,
+      SURFACE_THEME,
+    );
+    expect(
+      buildStripeAppearanceFromTokens(
+        PAGE_THEME,
+        SURFACE_THEME,
+        structuredClone(SURFACE_THEME),
+      ),
+    ).toEqual(surfaceOnly);
+    expect(
+      buildHostedFieldStyleAttributes(
+        PAGE_THEME,
+        SURFACE_THEME,
+        structuredClone(SURFACE_THEME),
+      ),
+    ).toEqual(buildHostedFieldStyleAttributes(PAGE_THEME, SURFACE_THEME));
+  });
+});

@@ -1,6 +1,11 @@
 import { defaultTheme } from "@foxy.io/design-system/theme";
 import type { ThemePropertyName } from "./theme-mixin";
 
+export type FieldThemePropertyName = Extract<
+  ThemePropertyName,
+  `themeField${string}`
+>;
+
 export type SurfaceThemePropertyName = Extract<
   ThemePropertyName,
   `themeSurface${string}`
@@ -13,7 +18,7 @@ type TokenPath = readonly [group: keyof typeof defaultTheme, key: string];
  * mirror the token path: `themeBorderRadiusSm` is `borderRadius.sm`.
  */
 export const THEME_PROPERTY_TOKEN_PATHS: Record<
-  Exclude<ThemePropertyName, SurfaceThemePropertyName>,
+  Exclude<ThemePropertyName, SurfaceThemePropertyName | FieldThemePropertyName>,
   TokenPath
 > = {
   themeBackgroundSurface: ["background", "surface"],
@@ -119,4 +124,36 @@ export function buildSurfaceTokens(
     if (value !== undefined) (color ??= { ...tokens.color })[key] = value;
   }
   return color ? ({ ...tokens, color } as typeof defaultTheme) : tokens;
+}
+
+/** The `color.*` key each field text property lays over. */
+const FIELD_PROPERTY_COLOR_KEYS: Record<
+  FieldThemePropertyName,
+  keyof typeof defaultTheme.color
+> = {
+  themeFieldColorBody: "body",
+  themeFieldColorSecondary: "secondary",
+  themeFieldColorFaint: "faint",
+  themeFieldColorPrimaryText: "primaryText",
+  themeFieldColorError: "error",
+};
+
+/**
+ * `surfaceTokens` with each field text property the host set laid over its
+ * `color.*` key. Text inside field boxes (typed value, placeholder, in-box
+ * error) reads these. Returns `surfaceTokens` itself when none is set.
+ */
+export function buildFieldTokens(
+  surfaceTokens: typeof defaultTheme,
+  read: (property: ThemePropertyName) => string | undefined,
+): typeof defaultTheme {
+  let color: Record<string, unknown> | undefined;
+  for (const [property, key] of Object.entries(FIELD_PROPERTY_COLOR_KEYS)) {
+    const value = read(property as ThemePropertyName);
+    if (value !== undefined)
+      (color ??= { ...surfaceTokens.color })[key] = value;
+  }
+  return color
+    ? ({ ...surfaceTokens, color } as typeof defaultTheme)
+    : surfaceTokens;
 }

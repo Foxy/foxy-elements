@@ -329,6 +329,7 @@ export function buildAdyenEmbeddedStyles(
 export function buildAdyenSecuredFieldStyles(
   theme: DesignSystemTheme,
   surface: DesignSystemTheme = theme,
+  field: DesignSystemTheme = surface,
 ): Record<string, Record<string, string>> {
   const metrics = deriveInputMetrics({
     controlSize: theme.size.control,
@@ -339,7 +340,7 @@ export function buildAdyenSecuredFieldStyles(
 
   const base = {
     color: sanitizeCssValueOrDefault(
-      surface.color.body,
+      field.color.body,
       defaultTheme.color.body,
     ),
     fontFamily: sanitizeCssValueOrDefault(rawFontFamily, DEFAULT_FONT_FAMILY),
@@ -347,11 +348,11 @@ export function buildAdyenSecuredFieldStyles(
     fontSmoothing: "antialiased",
   };
   const secondary = sanitizeCssValueOrDefault(
-    surface.color.secondary,
+    field.color.secondary,
     defaultTheme.color.secondary,
   );
   const error = sanitizeCssValueOrDefault(
-    surface.color.error,
+    field.color.error,
     defaultTheme.color.error,
   );
 
@@ -546,9 +547,10 @@ export default function AdyenEmbeddedOption({
   submitErrorMessage = "Unable to submit this payment method. Try again.",
   onSelect,
 }: AdyenEmbeddedOptionProps) {
-  const { tokens, surfaceTokens } = useTheme() as {
+  const { tokens, surfaceTokens, fieldTokens } = useTheme() as {
     tokens: DesignSystemTheme;
     surfaceTokens?: DesignSystemTheme;
+    fieldTokens?: DesignSystemTheme;
   };
   const [status, setStatus] = useState<AdyenStatus>("loading");
   const [error, setError] = useState<string | null>(null);
@@ -654,7 +656,7 @@ export default function AdyenEmbeddedOption({
         // config than to enumerate Adyen's component names here.
         get: () => ({
           showPayButton: false,
-          styles: buildAdyenSecuredFieldStyles(tokens, surfaceTokens),
+          styles: buildAdyenSecuredFieldStyles(tokens, surfaceTokens, fieldTokens),
         }),
       }),
       disableFinalAnimation: true,

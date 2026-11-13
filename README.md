@@ -156,8 +156,15 @@ The last column is the design system token that the property sets.
 | `themeSurfaceColorFaint`       | `theme-surface-color-faint`        | `--surface-color-faint`        | surface `color.faint`       |
 | `themeSurfaceColorPrimaryText` | `theme-surface-color-primary-text` | `--surface-color-primary-text` | surface `color.primaryText` |
 | `themeSurfaceColorError`       | `theme-surface-color-error`        | `--surface-color-error`        | surface `color.error`       |
+| `themeFieldColorBody`          | `theme-field-color-body`           | `--field-color-body`           | field `color.body`          |
+| `themeFieldColorSecondary`     | `theme-field-color-secondary`      | `--field-color-secondary`      | field `color.secondary`     |
+| `themeFieldColorFaint`         | `theme-field-color-faint`          | `--field-color-faint`          | field `color.faint`         |
+| `themeFieldColorPrimaryText`   | `theme-field-color-primary-text`   | `--field-color-primary-text`   | field `color.primaryText`   |
+| `themeFieldColorError`         | `theme-field-color-error`          | `--field-color-error`          | field `color.error`         |
 
 The `themeSurfaceColor*` properties set the same text colors for text on surface, popup and field backgrounds. Unset, they equal the matching `themeColor*` value.
+
+The `themeFieldColor*` properties set the text colors inside field boxes: the typed value, the placeholder and the in-box error. Unset, they equal the matching `themeSurfaceColor*` value.
 
 Two more fallbacks: unset `themeColorPrimaryText` equals `themeColorPrimary`, and unset `themeBackgroundErrorSolid` equals `themeColorError`.
 

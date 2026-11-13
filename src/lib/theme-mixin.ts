@@ -230,6 +230,31 @@ const THEME_DEFINITIONS = [
     attribute: "theme-surface-color-error",
     cssVariable: "--surface-color-error",
   },
+  {
+    property: "themeFieldColorBody",
+    attribute: "theme-field-color-body",
+    cssVariable: "--field-color-body",
+  },
+  {
+    property: "themeFieldColorSecondary",
+    attribute: "theme-field-color-secondary",
+    cssVariable: "--field-color-secondary",
+  },
+  {
+    property: "themeFieldColorFaint",
+    attribute: "theme-field-color-faint",
+    cssVariable: "--field-color-faint",
+  },
+  {
+    property: "themeFieldColorPrimaryText",
+    attribute: "theme-field-color-primary-text",
+    cssVariable: "--field-color-primary-text",
+  },
+  {
+    property: "themeFieldColorError",
+    attribute: "theme-field-color-error",
+    cssVariable: "--field-color-error",
+  },
 ] as const satisfies readonly ThemeDefinition[];
 
 export type CanonicalThemeDefinition = (typeof THEME_DEFINITIONS)[number];

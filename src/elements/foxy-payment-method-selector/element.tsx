@@ -47,7 +47,11 @@ import {
   type ThemePropertyName,
   type ThemePropertyValues,
 } from "@/lib/theme-mixin";
-import { buildSurfaceTokens, buildThemeTokens } from "@/lib/theme-tokens";
+import {
+  buildFieldTokens,
+  buildSurfaceTokens,
+  buildThemeTokens,
+} from "@/lib/theme-tokens";
 
 export { paymentMethodSelectorEvents } from "./events";
 
@@ -1180,7 +1184,9 @@ export class PaymentMethodSelectorElement extends ThemeableHTMLElement {
   #buildTheme() {
     const read = (name: ThemePropertyName) => this.getThemeProperty(name);
     const tokens = buildThemeTokens(read);
-    return { tokens, surfaceTokens: buildSurfaceTokens(tokens, read) };
+    const surfaceTokens = buildSurfaceTokens(tokens, read);
+    const fieldTokens = buildFieldTokens(surfaceTokens, read);
+    return { tokens, surfaceTokens, fieldTokens };
   }
 
   #resolveLocale(): string {

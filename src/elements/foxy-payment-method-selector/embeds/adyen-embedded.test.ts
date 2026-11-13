@@ -127,4 +127,22 @@ describe("buildAdyenEmbeddedStyles accent text", () => {
       "--adyen-sdk-color-label-highlight: #020202;",
     );
   });
+
+  it("takes secured field text colors from the field set", () => {
+    const page = themeWith({ body: "#111111" });
+    const surface = themeWith({ body: "#EEEEEE" });
+    const field = themeWith({
+      body: "#010101",
+      secondary: "#020202",
+      error: "#030303",
+    });
+    const styles = buildAdyenSecuredFieldStyles(page, surface, field);
+
+    expect(styles.base.color).toBe("#010101");
+    expect(styles.placeholder.color).toBe("#020202");
+    expect(styles.error.color).toBe("#030303");
+    expect(
+      buildAdyenSecuredFieldStyles(page, surface, structuredClone(surface)),
+    ).toEqual(buildAdyenSecuredFieldStyles(page, surface));
+  });
 });

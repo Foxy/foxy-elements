@@ -6,16 +6,20 @@ import {
 } from "./theme-mixin";
 import {
   THEME_PROPERTY_TOKEN_PATHS,
+  buildFieldTokens,
   buildSurfaceTokens,
   buildThemeTokens,
+  type FieldThemePropertyName,
   type SurfaceThemePropertyName,
 } from "./theme-tokens";
 
 const PROPERTIES = (
   Object.keys(THEME_PROPERTY_TO_ATTRIBUTE) as ThemePropertyName[]
-).filter((name) => !name.startsWith("themeSurface")) as Exclude<
+).filter(
+  (name) => !name.startsWith("themeSurface") && !name.startsWith("themeField"),
+) as Exclude<
   ThemePropertyName,
-  SurfaceThemePropertyName
+  SurfaceThemePropertyName | FieldThemePropertyName
 >[];
 
 describe("buildThemeTokens", () => {
@@ -117,6 +121,49 @@ describe("buildSurfaceTokens", () => {
     expect("themeSurfaceColorPrimary" in THEME_PROPERTY_TO_ATTRIBUTE).toBe(
       false,
     );
+  });
+});
+
+describe("buildFieldTokens", () => {
+  it("returns the surface tokens when no field property is set", () => {
+    const surface = buildThemeTokens(() => undefined);
+    expect(buildFieldTokens(surface, () => undefined)).toBe(surface);
+  });
+
+  it("lays each field property over its color key on the surface set", () => {
+    const tokens = buildThemeTokens(() => undefined);
+    const surface = buildSurfaceTokens(tokens, (name) =>
+      name === "themeSurfaceColorBody" ? "#EEEEEE" : undefined,
+    );
+    const values = {
+      themeFieldColorBody: "#010101",
+      themeFieldColorSecondary: "#020202",
+      themeFieldColorFaint: "#030303",
+      themeFieldColorPrimaryText: "#040404",
+      themeFieldColorError: "#050505",
+    } as Record<string, string>;
+    const field = buildFieldTokens(surface, (name) => values[name]);
+
+    expect(field.color.body).toBe("#010101");
+    expect(field.color.secondary).toBe("#020202");
+    expect(field.color.faint).toBe("#030303");
+    expect(field.color.primaryText).toBe("#040404");
+    expect(field.color.error).toBe("#050505");
+    expect(surface.color.body).toBe("#EEEEEE");
+    expect(field.color.primary).toBe(surface.color.primary);
+  });
+
+  it("keeps the surface value for a field property that is unset", () => {
+    const tokens = buildThemeTokens(() => undefined);
+    const surface = buildSurfaceTokens(tokens, (name) =>
+      name === "themeSurfaceColorSecondary" ? "#DDDDDD" : undefined,
+    );
+    const field = buildFieldTokens(surface, (name) =>
+      name === "themeFieldColorBody" ? "#010101" : undefined,
+    );
+
+    expect(field.color.body).toBe("#010101");
+    expect(field.color.secondary).toBe("#DDDDDD");
   });
 });
 

@@ -141,10 +141,12 @@ export function extractColorFromShorthand(shorthand: string): string | undefined
   return match ? match[0] : undefined;
 }
 
-// `surface` holds the text colors for text drawn inside field boxes.
+// `field` holds the text colors for text drawn inside field boxes. It falls
+// back to `surface`, which falls back to `theme`.
 export function buildHostedFieldStyleAttributes(
   theme: DesignSystemTheme,
   surface: DesignSystemTheme = theme,
+  field: DesignSystemTheme = surface,
 ): HostedFieldStyleAttributes {
   const metrics = deriveInputMetrics({
     controlSize: theme.size.control,
@@ -159,10 +161,10 @@ export function buildHostedFieldStyleAttributes(
     inputPaddingY: sanitizeCssValue(metrics.paddingY),
     inputLineHeight: "1.25",
     inputBackground: sanitizeCssValue(theme.background.field),
-    inputPlaceholderColor: sanitizeCssValue(surface.color.secondary),
+    inputPlaceholderColor: sanitizeCssValue(field.color.secondary),
     inputFont: sanitizeCssValue(metrics.fontFamily),
-    inputTextColor: sanitizeCssValue(surface.color.body),
-    inputTextColorError: sanitizeCssValue(surface.color.error),
+    inputTextColor: sanitizeCssValue(field.color.body),
+    inputTextColorError: sanitizeCssValue(field.color.error),
     inputTextSize: sanitizeCssValue(metrics.fontSize),
   };
 }
@@ -198,6 +200,7 @@ function parseLabelFontWeight(shorthand: string | undefined): string {
 export function buildStripeAppearanceFromTokens(
   theme: DesignSystemTheme,
   surface: DesignSystemTheme = theme,
+  field: DesignSystemTheme = surface,
 ): StripeAppearance {
   const metrics = deriveInputMetrics({
     controlSize: theme.size.control,
@@ -217,11 +220,13 @@ export function buildStripeAppearanceFromTokens(
   const colorDanger = sanitizeCssValue(theme.color.error);
   const colorTextSecondary = sanitizeCssValue(theme.color.secondary);
   // Text typed into `.Input` sits on the field background, so it reads the
-  // surface set. Only emitted when it differs, so the default appearance is
+  // field set. Only emitted when it differs, so the default appearance is
   // unchanged.
-  const inputTextColor = sanitizeCssValue(surface.color.body);
-  const inputPlaceholderColor = sanitizeCssValue(surface.color.secondary);
-  const inputErrorColor = sanitizeCssValue(surface.color.error);
+  const inputTextColor = sanitizeCssValue(field.color.body);
+  const inputPlaceholderColor = sanitizeCssValue(field.color.secondary);
+  const inputErrorColor = sanitizeCssValue(field.color.error);
+  // Tabs sit on `background.surface`, not in a field box.
+  const tabTextColor = sanitizeCssValue(surface.color.body);
   const borderColor = sanitizeCssValue(
     extractColorFromShorthand(theme.border.field) ?? theme.color.secondary,
   );
@@ -392,11 +397,11 @@ export function buildStripeAppearanceFromTokens(
     // Tabs are painted with `background.surface`, so their text and icons read
     // the surface set. The selected tab sits on the primary fill and keeps its
     // own foreground below.
-    inputTextColor && inputTextColor !== colorText
+    tabTextColor && tabTextColor !== colorText
       ? {
-          ".Tab": { color: inputTextColor },
-          ".TabLabel": { color: inputTextColor },
-          ".TabIcon": { color: inputTextColor, fill: inputTextColor },
+          ".Tab": { color: tabTextColor },
+          ".TabLabel": { color: tabTextColor },
+          ".TabIcon": { color: tabTextColor, fill: tabTextColor },
         }
       : undefined,
     focusColor
@@ -476,29 +481,30 @@ export function resolveDesignTokens(theme: DesignSystemTheme) {
 type ThemeWithSurface = {
   tokens: DesignSystemTheme;
   surfaceTokens?: DesignSystemTheme;
+  fieldTokens?: DesignSystemTheme;
 };
 
 export function useHostedFieldStyleAttributes(): HostedFieldStyleAttributes {
-  const { tokens, surfaceTokens } = useTheme() as ThemeWithSurface;
-  return buildHostedFieldStyleAttributes(tokens, surfaceTokens);
+  const { tokens, surfaceTokens, fieldTokens } = useTheme() as ThemeWithSurface;
+  return buildHostedFieldStyleAttributes(tokens, surfaceTokens, fieldTokens);
 }
 
 export function useResolvedHostedFieldStyleAttributes(): {
   ready: boolean;
   styleAttributes: HostedFieldStyleAttributes;
 } {
-  const { tokens, surfaceTokens } = useTheme() as ThemeWithSurface;
+  const { tokens, surfaceTokens, fieldTokens } = useTheme() as ThemeWithSurface;
   return {
     ready: true,
-    styleAttributes: buildHostedFieldStyleAttributes(tokens, surfaceTokens),
+    styleAttributes: buildHostedFieldStyleAttributes(tokens, surfaceTokens, fieldTokens),
   };
 }
 
 export function useStripeTokenAppearance(enabled: boolean) {
-  const { tokens, surfaceTokens } = useTheme() as ThemeWithSurface;
+  const { tokens, surfaceTokens, fieldTokens } = useTheme() as ThemeWithSurface;
 
   const appearance = enabled
-    ? buildStripeAppearanceFromTokens(tokens, surfaceTokens)
+    ? buildStripeAppearanceFromTokens(tokens, surfaceTokens, fieldTokens)
     : DEFAULT_STRIPE_APPEARANCE;
   const appearanceSignature = JSON.stringify(appearance);
 
