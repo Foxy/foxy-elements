@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
+import { ThemeProvider } from "styled-components";
+import { defaultTheme } from "@foxy.io/design-system/theme";
 import { mountScreen, type MountedScreen } from "../../test-utils";
 import { SubscriptionsSection } from "./list";
 
@@ -310,5 +312,27 @@ describe("SubscriptionsSection", () => {
     for (const [query] of inactiveCalls) {
       expect(query).toMatchObject({ offset: 0 });
     }
+  });
+
+  it("draws the current tab's label in color.primaryText and its underline in color.primary", async () => {
+    const tokens = {
+      ...defaultTheme,
+      color: {
+        ...defaultTheme.color,
+        primary: "rgb(9, 9, 9)",
+        primaryText: "rgb(1, 2, 3)",
+      },
+    };
+    screen = mountScreen(
+      <ThemeProvider theme={{ tokens }}>
+        <SubscriptionsSection customer={customer() as never} onNavigate={vi.fn()} />
+      </ThemeProvider>,
+      {},
+    );
+    await flush();
+
+    const styles = getComputedStyle(screen!.host.querySelector("button")!);
+    expect(styles.color).toBe("rgb(1, 2, 3)");
+    expect(styles.borderBottomColor).toBe("rgb(9, 9, 9)");
   });
 });

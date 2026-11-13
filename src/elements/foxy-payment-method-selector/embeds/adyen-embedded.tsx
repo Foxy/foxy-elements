@@ -68,8 +68,8 @@ export function buildAdyenEmbeddedStyles(
   );
   const surfaceError = sanitizeCssValueOrDefault(surface.color.error, defaultTheme.color.error);
   const surfacePrimary = sanitizeCssValueOrDefault(
-    surface.color.primary,
-    defaultTheme.color.primary,
+    surface.color.primaryText,
+    defaultTheme.color.primaryText,
   );
   const backgroundSurface = sanitizeCssValueOrDefault(
     theme.background.surface,

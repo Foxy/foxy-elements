@@ -146,6 +146,7 @@ The last column is the design system token that the property sets.
 | ---------------------------- | ------------------------------- | --------------------------- | ------------------------- |
 | `themeColorBody`             | `theme-color-body`              | `--color-body`              | `color.body`              |
 | `themeColorPrimary`          | `theme-color-primary`           | `--color-primary`           | `color.primary`           |
+| `themeColorPrimaryText`      | `theme-color-primary-text`      | `--color-primary-text`      | `color.primaryText`       |
 | `themeColorOnPrimary`        | `theme-color-on-primary`        | `--color-on-primary`        | `color.onPrimary`         |
 | `themeColorSecondary`        | `theme-color-secondary`         | `--color-secondary`         | `color.secondary`         |
 | `themeColorFaint`            | `theme-color-faint`             | `--color-faint`             | `color.faint`             |
@@ -153,7 +154,7 @@ The last column is the design system token that the property sets.
 | `themeSurfaceColorBody`      | `theme-surface-color-body`      | `--surface-color-body`      | surface `color.body`      |
 | `themeSurfaceColorSecondary` | `theme-surface-color-secondary` | `--surface-color-secondary` | surface `color.secondary` |
 | `themeSurfaceColorFaint`     | `theme-surface-color-faint`     | `--surface-color-faint`     | surface `color.faint`     |
-| `themeSurfaceColorPrimary`   | `theme-surface-color-primary`   | `--surface-color-primary`   | surface `color.primary`   |
+| `themeSurfaceColorPrimaryText` | `theme-surface-color-primary-text` | `--surface-color-primary-text` | surface `color.primaryText` |
 | `themeSurfaceColorError`     | `theme-surface-color-error`     | `--surface-color-error`     | surface `color.error`     |
 
 The `themeSurfaceColor*` properties set the same text colors for text on surface, popup and field backgrounds. Unset, they equal the matching `themeColor*` value.
@@ -168,6 +169,7 @@ The `themeSurfaceColor*` properties set the same text colors for text on surface
 | `themeBackgroundDisabledField` | `theme-background-disabled-field` | `--background-disabled-field` | `background.disabledField` |
 | `themeBackgroundPage`          | `theme-background-page`           | `--background-page`           | `background.page`          |
 | `themeBackgroundError`         | `theme-background-error`          | `--background-error`          | `background.error`         |
+| `themeBackgroundErrorSolid`    | `theme-background-error-solid`    | `--background-error-solid`    | `background.errorSolid`    |
 | `themeBackgroundPopup`         | `theme-background-popup`          | `--background-popup`          | `background.popup`         |
 
 #### Borders and outlines

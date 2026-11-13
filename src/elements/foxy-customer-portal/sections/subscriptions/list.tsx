@@ -37,7 +37,7 @@ const Tab = styled.button<{ $current: boolean }>`
   font: ${(props) => props.theme.tokens.font.label};
   color: ${(props) =>
     props.$current
-      ? props.theme.tokens.color.primary
+      ? props.theme.tokens.color.primaryText
       : props.theme.tokens.color.secondary};
   border-bottom: 1px solid
     ${(props) => (props.$current ? props.theme.tokens.color.primary : "transparent")};

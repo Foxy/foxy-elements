@@ -210,10 +210,20 @@ The card, Stripe and saved-card scenarios seed a single entry through <code>save
         <code>theme-color-primary</code>
       </td>
       <td>
-        Primary accent color token for selected controls and active states.
+        Primary accent color token for fills and borders of selected controls
+        and active states.
       </td>
       <td>
         <code>#7A2E86</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>theme-color-primary-text</code>
+      </td>
+      <td>Primary accent color token for text, such as links.</td>
+      <td>
+        <code>#1A1A1A</code>
       </td>
     </tr>
     <tr>
@@ -304,15 +314,15 @@ The card, Stripe and saved-card scenarios seed a single entry through <code>save
     </tr>
     <tr>
       <td>
-        <code>theme-surface-color-primary</code>
+        <code>theme-surface-color-primary-text</code>
       </td>
       <td>
-        Color of primary color text, such as links on surface, popup and field
+        Color of primary accent text, such as links on surface, popup and field
         backgrounds. Falls back to
-        <code>theme-color-primary</code>.
+        <code>theme-color-primary-text</code>.
       </td>
       <td>
-        <code>theme-color-primary</code>
+        <code>theme-color-primary-text</code>
       </td>
     </tr>
     <tr>
@@ -335,6 +345,18 @@ The card, Stripe and saved-card scenarios seed a single entry through <code>save
       <td>Background color token for error-state surfaces and alerts.</td>
       <td>
         <code>rgba(193, 39, 45, 0.08)</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>theme-background-error-solid</code>
+      </td>
+      <td>
+        Solid fill of a checked control in an invalid field. Use
+        <code>theme-color-error</code> for error text.
+      </td>
+      <td>
+        <code>#C1272D</code>
       </td>
     </tr>
     <tr>
@@ -664,8 +686,20 @@ remain the inherited <code>HTMLElement</code> property.
         <code>string | undefined</code>
       </td>
       <td>
-        Reflects <code>theme-color-primary</code> for primary accent styling on
-        selected controls and active states.
+        Reflects <code>theme-color-primary</code> for primary accent fills and
+        borders on selected controls and active states.
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>themeColorPrimaryText</code>
+      </td>
+      <td>
+        <code>string | undefined</code>
+      </td>
+      <td>
+        Reflects <code>theme-color-primary-text</code> for primary accent text,
+        such as links.
       </td>
     </tr>
     <tr>
@@ -764,14 +798,14 @@ remain the inherited <code>HTMLElement</code> property.
     </tr>
     <tr>
       <td>
-        <code>themeSurfaceColorPrimary</code>
+        <code>themeSurfaceColorPrimaryText</code>
       </td>
       <td>
         <code>string | undefined</code>
       </td>
       <td>
-        Reflects <code>theme-surface-color-primary</code>. Color of primary
-        color text, such as links on surface, popup and field backgrounds.
+        Reflects <code>theme-surface-color-primary-text</code>. Color of primary
+        accent text, such as links on surface, popup and field backgrounds.
       </td>
     </tr>
     <tr>
@@ -796,6 +830,18 @@ remain the inherited <code>HTMLElement</code> property.
       <td>
         Reflects <code>theme-background-error</code> for error-state surface and
         alert backgrounds.
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>themeBackgroundErrorSolid</code>
+      </td>
+      <td>
+        <code>string | undefined</code>
+      </td>
+      <td>
+        Reflects <code>theme-background-error-solid</code> for the solid fill of
+        a checked control in an invalid field.
       </td>
     </tr>
     <tr>

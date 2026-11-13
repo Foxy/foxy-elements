@@ -111,3 +111,15 @@ describe("buildAdyenEmbeddedStyles surface scope", () => {
     );
   });
 });
+
+describe("buildAdyenEmbeddedStyles accent text", () => {
+  it("draws the highlighted label in surface color.primaryText and the ring in color.primary", () => {
+    const page = themeWith({ primary: "#010101", primaryText: "#020202" });
+    const surface = themeWith({ primary: "#010101", primaryText: "#030303" });
+    const css = buildAdyenEmbeddedStyles(page, surface);
+
+    expect(css).toContain("--adyen-sdk-color-label-highlight: #030303;");
+    expect(css).toContain("background: #010101;");
+    expect(buildAdyenEmbeddedStyles(page)).toContain("--adyen-sdk-color-label-highlight: #020202;");
+  });
+});

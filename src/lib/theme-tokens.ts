@@ -20,6 +20,7 @@ export const THEME_PROPERTY_TOKEN_PATHS: Record<
   themeBackgroundField: ["background", "field"],
   themeColorBody: ["color", "body"],
   themeColorPrimary: ["color", "primary"],
+  themeColorPrimaryText: ["color", "primaryText"],
   themeBackgroundButtonPrimary: ["background", "buttonPrimary"],
   themeColorOnPrimary: ["color", "onPrimary"],
   themeBackgroundDisabledField: ["background", "disabledField"],
@@ -29,6 +30,7 @@ export const THEME_PROPERTY_TOKEN_PATHS: Record<
   themeBackgroundPage: ["background", "page"],
   themeColorError: ["color", "error"],
   themeBackgroundError: ["background", "error"],
+  themeBackgroundErrorSolid: ["background", "errorSolid"],
   themeBackgroundPopup: ["background", "popup"],
   themeBorderField: ["border", "field"],
   themeOutlinePrimary: ["outline", "primary"],
@@ -88,7 +90,7 @@ const SURFACE_PROPERTY_COLOR_KEYS: Record<
   themeSurfaceColorBody: "body",
   themeSurfaceColorSecondary: "secondary",
   themeSurfaceColorFaint: "faint",
-  themeSurfaceColorPrimary: "primary",
+  themeSurfaceColorPrimaryText: "primaryText",
   themeSurfaceColorError: "error",
 };
 

@@ -26,6 +26,11 @@ const THEME_DEFINITIONS = [
     cssVariable: "--color-primary",
   },
   {
+    property: "themeColorPrimaryText",
+    attribute: "theme-color-primary-text",
+    cssVariable: "--color-primary-text",
+  },
+  {
     property: "themeBackgroundButtonPrimary",
     attribute: "theme-background-button-primary",
     cssVariable: "--background-button-primary",
@@ -69,6 +74,11 @@ const THEME_DEFINITIONS = [
     property: "themeBackgroundError",
     attribute: "theme-background-error",
     cssVariable: "--background-error",
+  },
+  {
+    property: "themeBackgroundErrorSolid",
+    attribute: "theme-background-error-solid",
+    cssVariable: "--background-error-solid",
   },
   {
     property: "themeBackgroundPopup",
@@ -211,9 +221,9 @@ const THEME_DEFINITIONS = [
     cssVariable: "--surface-color-faint",
   },
   {
-    property: "themeSurfaceColorPrimary",
-    attribute: "theme-surface-color-primary",
-    cssVariable: "--surface-color-primary",
+    property: "themeSurfaceColorPrimaryText",
+    attribute: "theme-surface-color-primary-text",
+    cssVariable: "--surface-color-primary-text",
   },
   {
     property: "themeSurfaceColorError",
