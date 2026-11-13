@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { defaultTheme, type DesignSystemTheme } from "@foxy.io/design-system/theme";
+import {
+  defaultTheme,
+  type DesignSystemTheme,
+} from "@foxy.io/design-system/theme";
 
+import { resolveDesignTokens } from "../stripe/style-hooks";
 import {
   buildSquareMessageStyle,
   buildSquareWebPaymentsStyles,
@@ -67,7 +71,9 @@ describe("buildSquareWebPaymentsStyles", () => {
     ];
 
     for (const payload of payloads) {
-      const css = buildSquareWebPaymentsStyles(themeWith({ color: { error: payload } }));
+      const css = buildSquareWebPaymentsStyles(
+        themeWith({ color: { error: payload } }),
+      );
       expect(css).not.toContain(payload);
       expect(css).toContain(defaultTheme.color.error);
     }
@@ -87,7 +93,9 @@ describe("buildSquareWebPaymentsStyles", () => {
     ];
 
     for (const payload of payloads) {
-      const css = buildSquareWebPaymentsStyles(themeWith({ color: { error: payload } }));
+      const css = buildSquareWebPaymentsStyles(
+        themeWith({ color: { error: payload } }),
+      );
       expect(css).not.toContain(payload);
       expect(css).toContain(defaultTheme.color.error);
     }
@@ -132,13 +140,19 @@ describe("normalizeLengthForSquare", () => {
 });
 
 describe("buildSquareMessageStyle", () => {
-  it("colors messages from the page tokens, not the surface set", () => {
-    const style = buildSquareMessageStyle(
-      themeWith({ color: { secondary: "#222222", error: "#AA0000" } }),
-    );
+  it("colors messages with the muted color of the tokens it gets, and errors with destructive", () => {
+    const theme = themeWith({
+      color: { secondary: "#222222", error: "#AA0000" },
+    });
+    const style = buildSquareMessageStyle(theme);
+    const tokens = resolveDesignTokens(theme);
 
-    expect(style[".message-text"].color).toBe("#222222");
-    expect(style[".message-icon"].color).toBe("#222222");
-    expect(style[".message-text.is-error"].color).toBe("#AA0000");
+    // mutedForeground comes from color.secondary and destructive from color.error.
+    expect(tokens.mutedForeground).toBe("#222222");
+    expect(tokens.destructive).toBe("#AA0000");
+    expect(style[".message-text"].color).toBe(tokens.mutedForeground);
+    expect(style[".message-icon"].color).toBe(tokens.mutedForeground);
+    expect(style[".message-text.is-error"].color).toBe(tokens.destructive);
+    expect(style[".message-icon.is-error"].color).toBe(tokens.destructive);
   });
 });
