@@ -61,6 +61,14 @@ describe("buildThemeTokens", () => {
         expected.background.errorSolid = "override";
       if (property === "themeColorBody")
         expected.color.onButtonOutline = "override";
+      // Popups follow the shared border and radius steps.
+      if (property === "themeBorderDefault") expected.border.popup = "override";
+      if (property === "themeBorderRadiusMd")
+        expected.borderRadius.popup = "override";
+      if (property === "themeBorderRadiusSm")
+        expected.borderRadius.popupSm = "override";
+      if (property === "themeBorderRadiusXs")
+        expected.borderRadius.popupXs = "override";
 
       expect(tokens).toEqual(expected);
     },
@@ -78,6 +86,28 @@ describe("buildThemeTokens", () => {
       THEME_PROPERTY_TOKEN_PATHS[property as (typeof PROPERTIES)[number]],
     ).toEqual([group, key]);
     expect(tokens[group][key]).toBe("override");
+  });
+
+  it.each([
+    ["themeBorderDefault", "border", "popup"],
+    ["themeBorderRadiusMd", "borderRadius", "popup"],
+    ["themeBorderRadiusSm", "borderRadius", "popupSm"],
+    ["themeBorderRadiusXs", "borderRadius", "popupXs"],
+  ])("copies %s to the popup token %s.%s", (property, group, key) => {
+    const tokens = buildThemeTokens((name) =>
+      name === property ? "override" : undefined,
+    ) as Record<string, Record<string, string>>;
+
+    expect(tokens[group][key]).toBe("override");
+  });
+
+  it("keeps the design system's popup tokens when nothing is set", () => {
+    const { border, borderRadius } = buildThemeTokens(() => undefined);
+
+    expect(border.popup).toBe(defaultTheme.border.popup);
+    expect(borderRadius.popup).toBe(defaultTheme.borderRadius.popup);
+    expect(borderRadius.popupSm).toBe(defaultTheme.borderRadius.popupSm);
+    expect(borderRadius.popupXs).toBe(defaultTheme.borderRadius.popupXs);
   });
 
   it("falls back to defaultTheme when nothing is set", () => {

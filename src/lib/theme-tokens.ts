@@ -67,6 +67,13 @@ export const THEME_PROPERTY_TOKEN_PATHS: Record<
   themeFontButtonLg: ["font", "buttonLg"],
 };
 
+const POPUP_FOLLOWS: readonly [ThemePropertyName, string, string][] = [
+  ["themeBorderDefault", "border", "popup"],
+  ["themeBorderRadiusMd", "borderRadius", "popup"],
+  ["themeBorderRadiusSm", "borderRadius", "popupSm"],
+  ["themeBorderRadiusXs", "borderRadius", "popupXs"],
+];
+
 /**
  * The tokens handed to the design system's `ThemeProvider`: `defaultTheme`
  * with every theme property the host set laid over its token. Starting from
@@ -97,6 +104,13 @@ export function buildThemeTokens(
   const error = read("themeColorError");
   if (error !== undefined && read("themeBackgroundErrorSolid") === undefined) {
     tokens.background.errorSolid = error;
+  }
+
+  // Popups read their own border and radius tokens, which have no theme
+  // property; they follow the shared ones the host set, as before the split.
+  for (const [property, group, key] of POPUP_FOLLOWS) {
+    const value = read(property);
+    if (value !== undefined) tokens[group][key] = value;
   }
 
   // Outline button text sits on the page, so it reads like the body text.
