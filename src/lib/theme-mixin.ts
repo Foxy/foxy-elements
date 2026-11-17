@@ -111,6 +111,21 @@ const THEME_DEFINITIONS = [
     cssVariable: "--border-field",
   },
   {
+    property: "themeBorderFieldHover",
+    attribute: "theme-border-field-hover",
+    cssVariable: "--border-field-hover",
+  },
+  {
+    property: "themeBorderFieldFocus",
+    attribute: "theme-border-field-focus",
+    cssVariable: "--border-field-focus",
+  },
+  {
+    property: "themeBorderFieldInvalid",
+    attribute: "theme-border-field-invalid",
+    cssVariable: "--border-field-invalid",
+  },
+  {
     property: "themeBorderButtonOutline",
     attribute: "theme-border-button-outline",
     cssVariable: "--border-button-outline",

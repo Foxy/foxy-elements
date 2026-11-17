@@ -191,6 +191,9 @@ Two more fallbacks: unset `themeColorPrimaryText` equals `themeColorPrimary`, an
 | ------------------------------- | ----------------------------------- | ------------------------------- | --------------------------- |
 | `themeBorderDefault`            | `theme-border-default`              | `--border-default`              | `border.default`            |
 | `themeBorderField`              | `theme-border-field`                | `--border-field`                | `border.field`              |
+| `themeBorderFieldHover`         | `theme-border-field-hover`          | `--border-field-hover`          | `border.fieldHover`         |
+| `themeBorderFieldFocus`         | `theme-border-field-focus`          | `--border-field-focus`          | `border.fieldFocus`         |
+| `themeBorderFieldInvalid`       | `theme-border-field-invalid`        | `--border-field-invalid`        | `border.fieldInvalid`       |
 | `themeBorderButtonOutline`      | `theme-border-button-outline`       | `--border-button-outline`       | `border.buttonOutline`      |
 | `themeBorderButtonOutlineHover` | `theme-border-button-outline-hover` | `--border-button-outline-hover` | `border.buttonOutlineHover` |
 | `themeOutlinePrimary`           | `theme-outline-primary`             | `--outline-primary`             | `outline.primary`           |

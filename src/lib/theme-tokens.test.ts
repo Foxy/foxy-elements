@@ -70,6 +70,16 @@ describe("buildThemeTokens", () => {
         expected.size.buttonBorderWidth = "override";
       if (property === "themeBorderField")
         expected.border.buttonOutline = "override";
+      // Overrides carry no width to hand on, so the state borders keep the
+      // width of "override" (the whole value) with their default color.
+      if (property === "themeBorderField") {
+        expected.border.fieldHover = "override solid #737373";
+        expected.border.fieldFocus = "override solid #1A1A1A";
+        expected.border.fieldInvalid = "override solid #C1272D";
+        expected.border.buttonOutlineHover = "override solid #737373";
+      }
+      if (property === "themeBorderFieldHover")
+        expected.border.buttonOutlineHover = "override";
       // Popups follow the shared border and radius steps.
       if (property === "themeBorderDefault") expected.border.popup = "override";
       if (property === "themeBorderRadiusMd")
@@ -340,6 +350,9 @@ describe("border width and outline border tokens", () => {
     ["themeSizeButtonBorderWidth", "size", "buttonBorderWidth"],
     ["themeBorderButtonOutline", "border", "buttonOutline"],
     ["themeBorderButtonOutlineHover", "border", "buttonOutlineHover"],
+    ["themeBorderFieldHover", "border", "fieldHover"],
+    ["themeBorderFieldFocus", "border", "fieldFocus"],
+    ["themeBorderFieldInvalid", "border", "fieldInvalid"],
   ])("maps %s to %s.%s", (property, group, key) => {
     expect(
       THEME_PROPERTY_TOKEN_PATHS[property as (typeof PROPERTIES)[number]],
@@ -411,5 +424,38 @@ describe("border width and outline border tokens", () => {
     expect(t.size.buttonBorderWidth).toBe("0.0625rem");
     expect(t.border.buttonOutline).toBe(defaultTheme.border.field);
     expect(t.border.buttonOutlineHover).toBe(defaultTheme.border.fieldHover);
+  });
+});
+
+describe("field state borders", () => {
+  it("keeps the default state colors at the width of themeBorderField", () => {
+    const t = buildThemeTokens((name) =>
+      name === "themeBorderField" ? "0.125rem solid #2B4C7E" : undefined,
+    );
+    expect(t.border.fieldHover).toBe("0.125rem solid #737373");
+    expect(t.border.fieldFocus).toBe("0.125rem solid #1A1A1A");
+    expect(t.border.fieldInvalid).toBe("0.125rem solid #C1272D");
+    expect(t.border.buttonOutlineHover).toBe(t.border.fieldHover);
+  });
+
+  it("lets each state property win over the width fallback", () => {
+    const set: Record<string, string> = {
+      themeBorderField: "0.125rem solid #2B4C7E",
+      themeBorderFieldHover: "0.25rem solid #111111",
+      themeBorderFieldFocus: "0.25rem solid #222222",
+      themeBorderFieldInvalid: "0.25rem solid #333333",
+    };
+    const t = buildThemeTokens((name) => set[name]);
+    expect(t.border.fieldHover).toBe("0.25rem solid #111111");
+    expect(t.border.fieldFocus).toBe("0.25rem solid #222222");
+    expect(t.border.fieldInvalid).toBe("0.25rem solid #333333");
+    expect(t.border.buttonOutlineHover).toBe("0.25rem solid #111111");
+  });
+
+  it("gives the design system defaults for empty input", () => {
+    const t = buildThemeTokens(() => undefined);
+    expect(t.border.fieldHover).toBe(defaultTheme.border.fieldHover);
+    expect(t.border.fieldFocus).toBe(defaultTheme.border.fieldFocus);
+    expect(t.border.fieldInvalid).toBe(defaultTheme.border.fieldInvalid);
   });
 });

@@ -409,6 +409,45 @@ The card, Stripe and saved-card scenarios seed a single entry through <code>save
     </tr>
     <tr>
       <td>
+        <code>theme-border-field-hover</code>
+      </td>
+      <td>
+        Border shorthand token for input fields in the hovered state. Unset, it
+        keeps its default color and takes the width of{" "}
+        <code>theme-border-field</code> when that is set.
+      </td>
+      <td>
+        <code>0.0625rem solid #737373</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>theme-border-field-focus</code>
+      </td>
+      <td>
+        Border shorthand token for input fields in the focused state. Unset, it
+        keeps its default color and takes the width of{" "}
+        <code>theme-border-field</code> when that is set.
+      </td>
+      <td>
+        <code>0.0625rem solid #1A1A1A</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>theme-border-field-invalid</code>
+      </td>
+      <td>
+        Border shorthand token for input fields in the invalid state. Unset, it
+        keeps its default color and takes the width of{" "}
+        <code>theme-border-field</code> when that is set.
+      </td>
+      <td>
+        <code>0.0625rem solid #C1272D</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
         <code>theme-outline-primary</code>
       </td>
       <td>Focus outline shorthand token for primary and selected controls.</td>
@@ -1014,6 +1053,42 @@ remain the inherited <code>HTMLElement</code> property.
       <td>
         Reflects <code>theme-border-field</code> for the input field border
         shorthand.
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>themeBorderFieldHover</code>
+      </td>
+      <td>
+        <code>string | undefined</code>
+      </td>
+      <td>
+        Reflects <code>theme-border-field-hover</code> for the input field
+        border shorthand in the hovered state.
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>themeBorderFieldFocus</code>
+      </td>
+      <td>
+        <code>string | undefined</code>
+      </td>
+      <td>
+        Reflects <code>theme-border-field-focus</code> for the input field
+        border shorthand in the focused state.
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>themeBorderFieldInvalid</code>
+      </td>
+      <td>
+        <code>string | undefined</code>
+      </td>
+      <td>
+        Reflects <code>theme-border-field-invalid</code> for the input field
+        border shorthand in the invalid state.
       </td>
     </tr>
     <tr>

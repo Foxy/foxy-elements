@@ -1,4 +1,6 @@
 import { createElement } from "react";
+import { ThemeProvider } from "styled-components";
+import { defaultTheme } from "@foxy.io/design-system/theme";
 import { describe, expect, it } from "vitest";
 
 import type { PaymentCardFieldElement } from "../../foxy-payment-card-field/element";
@@ -88,6 +90,33 @@ describe("CardOptionEmbed", () => {
     expect(
       mounted.container.querySelector("foxy-payment-card-field"),
     ).toBeNull();
+
+    await mounted.unmount();
+  });
+
+  it("draws the focused state with the themed focus border", async () => {
+    const tokens = {
+      ...defaultTheme,
+      border: {
+        ...defaultTheme.border,
+        field: "0.125rem solid #2B4C7E",
+        fieldFocus: "0.125rem solid #7E2B4C",
+      },
+    };
+    const mounted = await mountEmbed(
+      createElement(ThemeProvider, { theme: { tokens } }, embed()),
+    );
+
+    const css = [...document.styleSheets]
+      .flatMap((sheet) => [...sheet.cssRules])
+      .map((rule) => rule.cssText)
+      .join("\n");
+    const focused = css
+      .split("\n")
+      .find((rule) => rule.includes(":state(focused)"));
+
+    expect(focused).toContain("rgb(126, 43, 76)");
+    expect(focused).not.toContain("rgb(43, 76, 126)");
 
     await mounted.unmount();
   });

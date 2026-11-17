@@ -42,6 +42,9 @@ export const THEME_PROPERTY_TOKEN_PATHS: Record<
   themeBackgroundErrorSolid: ["background", "errorSolid"],
   themeBackgroundPopup: ["background", "popup"],
   themeBorderField: ["border", "field"],
+  themeBorderFieldHover: ["border", "fieldHover"],
+  themeBorderFieldFocus: ["border", "fieldFocus"],
+  themeBorderFieldInvalid: ["border", "fieldInvalid"],
   themeOutlinePrimary: ["outline", "primary"],
   themeFontBody: ["font", "body"],
   themeBorderRadiusSm: ["borderRadius", "sm"],
@@ -130,6 +133,20 @@ export function buildThemeTokens(
   }
   if (read("themeSizeButtonBorderWidth") === undefined) {
     tokens.size.buttonBorderWidth = tokens.size.fieldBorderWidth;
+  }
+  // A host border width must not change when a field is hovered, focused or
+  // invalid, so the state borders keep their color but take the field's width.
+  if (read("themeBorderField") !== undefined) {
+    const width = String(tokens.border.field).split(" ")[0];
+    for (const [property, key] of [
+      ["themeBorderFieldHover", "fieldHover"],
+      ["themeBorderFieldFocus", "fieldFocus"],
+      ["themeBorderFieldInvalid", "fieldInvalid"],
+    ] as const) {
+      if (read(property) !== undefined) continue;
+      const [, ...rest] = defaultTheme.border[key].split(" ");
+      tokens.border[key] = [width, ...rest].join(" ");
+    }
   }
   if (read("themeBorderButtonOutline") === undefined) {
     tokens.border.buttonOutline = tokens.border.field;
