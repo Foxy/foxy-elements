@@ -771,8 +771,9 @@ export class PaymentCardFieldElement extends ThemeableHTMLElement {
       controlSize:
         this.getThemeProperty("themeSizeControl") ?? defaultTheme.size.control,
       borderWidth:
+        this.getThemeProperty("themeSizeFieldBorderWidth") ??
         this.getThemeProperty("themeSizeBorderWidth") ??
-        defaultTheme.size.borderWidth,
+        defaultTheme.size.fieldBorderWidth,
       fontBody:
         this.getThemeProperty("themeFontBody") ?? defaultTheme.font.body,
     });

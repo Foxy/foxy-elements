@@ -312,7 +312,7 @@ function dispatchCardPortMessage(
 function styleFieldHost(element: HTMLElement): void {
   const metrics = deriveInputMetrics({
     controlSize: defaultTheme.size.control,
-    borderWidth: defaultTheme.size.borderWidth,
+    borderWidth: defaultTheme.size.fieldBorderWidth,
     fontBody: defaultTheme.font.body,
   });
   element.style.display = "block";

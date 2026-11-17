@@ -254,6 +254,33 @@ describe("PaymentCardFieldElement", () => {
     expect(url.searchParams.get("mode")).toBe("card_csc");
   });
 
+  it.each([
+    [
+      {
+        "theme-size-border-width": "0.0625rem",
+        "theme-size-field-border-width": "0.125rem",
+      },
+      64 - 2 * 2,
+    ],
+    [{ "theme-size-border-width": "0.125rem" }, 64 - 2 * 2],
+    [{}, 64 - 2 * 1],
+  ])("sizes the embed with the field border width %j", (attrs, heightPx) => {
+    const element = document.createElement(
+      PAYMENT_CARD_FIELD_ELEMENT_TAG,
+    ) as PaymentCardFieldElement;
+    element.setAttribute("theme-size-control", "4rem");
+    for (const [k, v] of Object.entries(attrs)) element.setAttribute(k, v);
+    document.body.append(element);
+
+    const iframe = element.shadowRoot?.querySelector("iframe");
+    const url = new URL(
+      iframe?.getAttribute("src") ?? "",
+      window.location.origin,
+    );
+    expect(iframe?.style.height).toBe(`${heightPx}px`);
+    expect(url.searchParams.get("theme_input_height")).toBe(`${heightPx}px`);
+  });
+
   it("uses CSS custom properties as default theme values", () => {
     const element = document.createElement(
       PAYMENT_CARD_FIELD_ELEMENT_TAG,

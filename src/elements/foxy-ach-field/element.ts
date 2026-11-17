@@ -84,6 +84,7 @@ const ACH_IFRAME_THEME_ATTRIBUTE_NAMES = [
   "theme-color-error",
   "theme-size-control",
   "theme-size-border-width",
+  "theme-size-field-border-width",
 ] as const satisfies readonly ThemeAttributeName[];
 
 const ACH_IFRAME_THEME_DEFINITIONS = getThemeDefinitionsByAttributeNames(
@@ -1206,8 +1207,9 @@ export class AchFieldElement extends ThemeableHTMLElement {
       controlSize:
         this.getThemeProperty("themeSizeControl") || defaultTheme.size.control,
       borderWidth:
+        this.getThemeProperty("themeSizeFieldBorderWidth") ||
         this.getThemeProperty("themeSizeBorderWidth") ||
-        defaultTheme.size.borderWidth,
+        defaultTheme.size.fieldBorderWidth,
       fontBody:
         this.getThemeProperty("themeFontBody") || defaultTheme.font.body,
     });

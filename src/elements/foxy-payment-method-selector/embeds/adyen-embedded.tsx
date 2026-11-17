@@ -36,7 +36,7 @@ export function buildAdyenEmbeddedStyles(
 ): string {
   const metrics = deriveInputMetrics({
     controlSize: theme.size.control,
-    borderWidth: theme.size.borderWidth,
+    borderWidth: theme.size.fieldBorderWidth,
     fontBody: theme.font.body,
   });
   const { fontFamily: rawFontFamily } = parseFontShorthand(theme.font.body);
@@ -127,8 +127,8 @@ export function buildAdyenEmbeddedStyles(
     defaultTheme.background.itemHighlighted,
   );
   const borderWidth = sanitizeCssValueOrDefault(
-    theme.size.borderWidth,
-    defaultTheme.size.borderWidth,
+    theme.size.fieldBorderWidth,
+    defaultTheme.size.fieldBorderWidth,
   );
   // Adyen's payment-method rows are the counterpart of the DS option cards the
   // native options render as, which use the larger `md` radius — not the `sm`
@@ -334,7 +334,7 @@ export function buildAdyenSecuredFieldStyles(
 ): Record<string, Record<string, string>> {
   const metrics = deriveInputMetrics({
     controlSize: theme.size.control,
-    borderWidth: theme.size.borderWidth,
+    borderWidth: theme.size.fieldBorderWidth,
     fontBody: theme.font.body,
   });
   const { fontFamily: rawFontFamily } = parseFontShorthand(theme.font.body);

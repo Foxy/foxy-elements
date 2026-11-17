@@ -706,6 +706,31 @@ describe("AchFieldElement events", () => {
     expect(url.searchParams.get("input_height")).toBe("48px");
   });
 
+  it.each([
+    [
+      {
+        "theme-size-border-width": "0.0625rem",
+        "theme-size-field-border-width": "0.125rem",
+      },
+      "60px",
+    ],
+    [{ "theme-size-border-width": "0.125rem" }, "60px"],
+    [{}, "62px"],
+  ])(
+    "sizes the embed with the field border width %j",
+    async (attrs, height) => {
+      const field = createField("routing-number");
+      field.setAttribute("theme-size-control", "4rem");
+      for (const [k, v] of Object.entries(attrs)) field.setAttribute(k, v);
+      await Promise.resolve();
+
+      const iframe = field.shadowRoot?.querySelector(
+        "iframe:not([data-role='controller'])",
+      ) as HTMLIFrameElement | null;
+      expect(getComputedStyle(iframe as HTMLIFrameElement).height).toBe(height);
+    },
+  );
+
   it("derives the outer iframe's initial height from defaultTheme when no theme is configured at all", async () => {
     const field = createField("routing-number");
     await Promise.resolve();

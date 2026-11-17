@@ -144,3 +144,20 @@ describe("buildAdyenEmbeddedStyles accent text", () => {
     expect(styles.error.color).toBe("#CCCCCC");
   });
 });
+
+describe("buildAdyenEmbeddedStyles field border width", () => {
+  it("draws input borders with size.fieldBorderWidth, not size.borderWidth", () => {
+    const theme = {
+      ...defaultTheme,
+      size: {
+        ...defaultTheme.size,
+        borderWidth: "0.25rem",
+        fieldBorderWidth: "0.125rem",
+      },
+    } as unknown as DesignSystemTheme;
+
+    const css = buildAdyenEmbeddedStyles(theme);
+
+    expect(css).toContain("border: 0.125rem solid");
+  });
+});
