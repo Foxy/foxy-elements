@@ -136,8 +136,12 @@ export function buildThemeTokens(
   }
   // A host border width must not change when a field is hovered, focused or
   // invalid, so the state borders keep their color but take the field's width.
-  if (read("themeBorderField") !== undefined) {
-    const width = String(tokens.border.field).split(" ")[0];
+  const width = String(tokens.border.field).split(" ")[0];
+  // Only a leading length can be reused; "none" or "solid 2px red" can't.
+  if (
+    read("themeBorderField") !== undefined &&
+    /^\d*\.?\d+[a-z]*$/.test(width)
+  ) {
     for (const [property, key] of [
       ["themeBorderFieldHover", "fieldHover"],
       ["themeBorderFieldFocus", "fieldFocus"],

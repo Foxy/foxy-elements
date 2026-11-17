@@ -70,14 +70,6 @@ describe("buildThemeTokens", () => {
         expected.size.buttonBorderWidth = "override";
       if (property === "themeBorderField")
         expected.border.buttonOutline = "override";
-      // Overrides carry no width to hand on, so the state borders keep the
-      // width of "override" (the whole value) with their default color.
-      if (property === "themeBorderField") {
-        expected.border.fieldHover = "override solid #737373";
-        expected.border.fieldFocus = "override solid #1A1A1A";
-        expected.border.fieldInvalid = "override solid #C1272D";
-        expected.border.buttonOutlineHover = "override solid #737373";
-      }
       if (property === "themeBorderFieldHover")
         expected.border.buttonOutlineHover = "override";
       // Popups follow the shared border and radius steps.
@@ -437,6 +429,18 @@ describe("field state borders", () => {
     expect(t.border.fieldInvalid).toBe("0.125rem solid #C1272D");
     expect(t.border.buttonOutlineHover).toBe(t.border.fieldHover);
   });
+
+  it.each(["none", "solid 2px #2B4C7E", "var(--my-border)"])(
+    "keeps the default state borders when themeBorderField %s starts with no width",
+    (value) => {
+      const t = buildThemeTokens((name) =>
+        name === "themeBorderField" ? value : undefined,
+      );
+      expect(t.border.fieldHover).toBe(defaultTheme.border.fieldHover);
+      expect(t.border.fieldFocus).toBe(defaultTheme.border.fieldFocus);
+      expect(t.border.fieldInvalid).toBe(defaultTheme.border.fieldInvalid);
+    },
+  );
 
   it("lets each state property win over the width fallback", () => {
     const set: Record<string, string> = {
