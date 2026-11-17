@@ -61,6 +61,15 @@ describe("buildThemeTokens", () => {
         expected.background.errorSolid = "override";
       if (property === "themeColorBody")
         expected.color.onButtonOutline = "override";
+      // Field and button borders follow the shared width and field border.
+      if (property === "themeSizeBorderWidth") {
+        expected.size.fieldBorderWidth = "override";
+        expected.size.buttonBorderWidth = "override";
+      }
+      if (property === "themeSizeFieldBorderWidth")
+        expected.size.buttonBorderWidth = "override";
+      if (property === "themeBorderField")
+        expected.border.buttonOutline = "override";
       // Popups follow the shared border and radius steps.
       if (property === "themeBorderDefault") expected.border.popup = "override";
       if (property === "themeBorderRadiusMd")
@@ -322,5 +331,85 @@ describe("outline button tokens", () => {
     expect(tokens.color.onButtonOutline).toBe("#FF0000");
     expect(surface.color.onButtonOutline).toBe("#FF0000");
     expect(field.color.onButtonOutline).toBe("#FF0000");
+  });
+});
+
+describe("border width and outline border tokens", () => {
+  it.each([
+    ["themeSizeFieldBorderWidth", "size", "fieldBorderWidth"],
+    ["themeSizeButtonBorderWidth", "size", "buttonBorderWidth"],
+    ["themeBorderButtonOutline", "border", "buttonOutline"],
+    ["themeBorderButtonOutlineHover", "border", "buttonOutlineHover"],
+  ])("maps %s to %s.%s", (property, group, key) => {
+    expect(
+      THEME_PROPERTY_TOKEN_PATHS[property as (typeof PROPERTIES)[number]],
+    ).toEqual([group, key]);
+    expect(
+      (THEME_PROPERTY_TO_ATTRIBUTE as Record<string, string>)[property],
+    ).toBe(property.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`));
+  });
+
+  const sets = (set: Record<string, string>) => {
+    const read = (name: ThemePropertyName) => set[name];
+    const tokens = buildThemeTokens(read);
+    const surface = buildSurfaceTokens(tokens, read);
+    const field = buildFieldTokens(surface, read);
+    return [tokens, surface, field];
+  };
+
+  it("fills field and button width from themeSizeBorderWidth in every set", () => {
+    const set = {
+      themeSizeBorderWidth: "0.125rem",
+      themeSurfaceColorBody: "#222222",
+      themeFieldColorBody: "#333333",
+    };
+    for (const t of sets(set)) {
+      expect(t.size.fieldBorderWidth).toBe("0.125rem");
+      expect(t.size.buttonBorderWidth).toBe("0.125rem");
+    }
+  });
+
+  it("fills button width from themeSizeFieldBorderWidth", () => {
+    const [t] = sets({
+      themeSizeBorderWidth: "0.125rem",
+      themeSizeFieldBorderWidth: "0rem",
+    });
+    expect(t.size.fieldBorderWidth).toBe("0rem");
+    expect(t.size.buttonBorderWidth).toBe("0rem");
+  });
+
+  it("fills outline borders from the field borders in every set", () => {
+    const set = {
+      themeBorderField: "0.125rem solid #123456",
+      themeSurfaceColorBody: "#222222",
+      themeFieldColorBody: "#333333",
+    };
+    for (const t of sets(set)) {
+      expect(t.border.buttonOutline).toBe("0.125rem solid #123456");
+      expect(t.border.buttonOutlineHover).toBe(t.border.fieldHover);
+    }
+  });
+
+  it("lets explicitly set properties win", () => {
+    const [t] = sets({
+      themeSizeBorderWidth: "0.125rem",
+      themeSizeFieldBorderWidth: "0.25rem",
+      themeSizeButtonBorderWidth: "0.5rem",
+      themeBorderField: "a",
+      themeBorderButtonOutline: "b",
+      themeBorderButtonOutlineHover: "c",
+    });
+    expect(t.size.fieldBorderWidth).toBe("0.25rem");
+    expect(t.size.buttonBorderWidth).toBe("0.5rem");
+    expect(t.border.buttonOutline).toBe("b");
+    expect(t.border.buttonOutlineHover).toBe("c");
+  });
+
+  it("gives the design system defaults for empty input", () => {
+    const [t] = sets({});
+    expect(t.size.fieldBorderWidth).toBe("0.0625rem");
+    expect(t.size.buttonBorderWidth).toBe("0.0625rem");
+    expect(t.border.buttonOutline).toBe(defaultTheme.border.field);
+    expect(t.border.buttonOutlineHover).toBe(defaultTheme.border.fieldHover);
   });
 });

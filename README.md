@@ -187,11 +187,13 @@ Two more fallbacks: unset `themeColorPrimaryText` equals `themeColorPrimary`, an
 
 #### Borders and outlines
 
-| Property              | Attribute               | CSS variable        | Sets token        |
-| --------------------- | ----------------------- | ------------------- | ----------------- |
-| `themeBorderDefault`  | `theme-border-default`  | `--border-default`  | `border.default`  |
-| `themeBorderField`    | `theme-border-field`    | `--border-field`    | `border.field`    |
-| `themeOutlinePrimary` | `theme-outline-primary` | `--outline-primary` | `outline.primary` |
+| Property                        | Attribute                           | CSS variable                    | Sets token                  |
+| ------------------------------- | ----------------------------------- | ------------------------------- | --------------------------- |
+| `themeBorderDefault`            | `theme-border-default`              | `--border-default`              | `border.default`            |
+| `themeBorderField`              | `theme-border-field`                | `--border-field`                | `border.field`              |
+| `themeBorderButtonOutline`      | `theme-border-button-outline`       | `--border-button-outline`       | `border.buttonOutline`      |
+| `themeBorderButtonOutlineHover` | `theme-border-button-outline-hover` | `--border-button-outline-hover` | `border.buttonOutlineHover` |
+| `themeOutlinePrimary`           | `theme-outline-primary`             | `--outline-primary`             | `outline.primary`           |
 
 #### Radius
 
@@ -229,11 +231,15 @@ Two more fallbacks: unset `themeColorPrimaryText` equals `themeColorPrimary`, an
 
 #### Spacing and size
 
-| Property               | Attribute                 | CSS variable          | Sets token         |
-| ---------------------- | ------------------------- | --------------------- | ------------------ |
-| `themeSpaceMd`         | `theme-space-md`          | `--space-md`          | `space.md`         |
-| `themeSizeControl`     | `theme-size-control`      | `--size-control`      | `size.control`     |
-| `themeSizeBorderWidth` | `theme-size-border-width` | `--size-border-width` | `size.borderWidth` |
+| Property                     | Attribute                        | CSS variable                 | Sets token               |
+| ---------------------------- | -------------------------------- | ---------------------------- | ------------------------ |
+| `themeSpaceMd`               | `theme-space-md`                 | `--space-md`                 | `space.md`               |
+| `themeSizeControl`           | `theme-size-control`             | `--size-control`             | `size.control`           |
+| `themeSizeBorderWidth`       | `theme-size-border-width`        | `--size-border-width`        | `size.borderWidth`       |
+| `themeSizeFieldBorderWidth`  | `theme-size-field-border-width`  | `--size-field-border-width`  | `size.fieldBorderWidth`  |
+| `themeSizeButtonBorderWidth` | `theme-size-button-border-width` | `--size-button-border-width` | `size.buttonBorderWidth` |
+
+Unset `themeSizeFieldBorderWidth` equals `themeSizeBorderWidth`. Unset `themeSizeButtonBorderWidth` equals the field border width. Unset `themeBorderButtonOutline` equals `border.field`, and unset `themeBorderButtonOutlineHover` equals `border.fieldHover`.
 
 ### Per-element docs
 

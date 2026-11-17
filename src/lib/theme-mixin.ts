@@ -111,6 +111,16 @@ const THEME_DEFINITIONS = [
     cssVariable: "--border-field",
   },
   {
+    property: "themeBorderButtonOutline",
+    attribute: "theme-border-button-outline",
+    cssVariable: "--border-button-outline",
+  },
+  {
+    property: "themeBorderButtonOutlineHover",
+    attribute: "theme-border-button-outline-hover",
+    cssVariable: "--border-button-outline-hover",
+  },
+  {
     property: "themeOutlinePrimary",
     attribute: "theme-outline-primary",
     cssVariable: "--outline-primary",
@@ -154,6 +164,16 @@ const THEME_DEFINITIONS = [
     property: "themeSizeBorderWidth",
     attribute: "theme-size-border-width",
     cssVariable: "--size-border-width",
+  },
+  {
+    property: "themeSizeFieldBorderWidth",
+    attribute: "theme-size-field-border-width",
+    cssVariable: "--size-field-border-width",
+  },
+  {
+    property: "themeSizeButtonBorderWidth",
+    attribute: "theme-size-button-border-width",
+    cssVariable: "--size-button-border-width",
   },
   {
     property: "themeBorderRadiusControl",

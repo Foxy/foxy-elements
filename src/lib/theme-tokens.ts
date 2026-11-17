@@ -51,6 +51,10 @@ export const THEME_PROPERTY_TOKEN_PATHS: Record<
   themeSpaceMd: ["space", "md"],
   themeSizeControl: ["size", "control"],
   themeSizeBorderWidth: ["size", "borderWidth"],
+  themeSizeFieldBorderWidth: ["size", "fieldBorderWidth"],
+  themeSizeButtonBorderWidth: ["size", "buttonBorderWidth"],
+  themeBorderButtonOutline: ["border", "buttonOutline"],
+  themeBorderButtonOutlineHover: ["border", "buttonOutlineHover"],
   themeBorderRadiusControl: ["borderRadius", "control"],
   themeBorderRadiusButton: ["borderRadius", "button"],
   themeShadowSurface: ["shadow", "surface"],
@@ -116,6 +120,22 @@ export function buildThemeTokens(
   // Outline button text sits on the page, so it reads like the body text.
   if (read("themeColorOnButtonOutline") === undefined) {
     tokens.color.onButtonOutline = tokens.color.body;
+  }
+
+  // Fields and buttons draw their borders like the host's shared ones until
+  // the host sets them: button width follows field width, which follows the
+  // shared width; outline buttons follow the field borders.
+  if (read("themeSizeFieldBorderWidth") === undefined) {
+    tokens.size.fieldBorderWidth = tokens.size.borderWidth;
+  }
+  if (read("themeSizeButtonBorderWidth") === undefined) {
+    tokens.size.buttonBorderWidth = tokens.size.fieldBorderWidth;
+  }
+  if (read("themeBorderButtonOutline") === undefined) {
+    tokens.border.buttonOutline = tokens.border.field;
+  }
+  if (read("themeBorderButtonOutlineHover") === undefined) {
+    tokens.border.buttonOutlineHover = tokens.border.fieldHover;
   }
 
   return tokens as unknown as typeof defaultTheme;
