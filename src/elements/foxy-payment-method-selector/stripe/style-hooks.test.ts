@@ -101,6 +101,28 @@ describe("buildStripeAppearanceFromTokens", () => {
     }
   });
 
+  it("uses size.fieldBorderWidth, not size.borderWidth, for field borders and metrics", () => {
+    const theme = {
+      ...defaultTheme,
+      size: {
+        ...defaultTheme.size,
+        borderWidth: "0.0625rem",
+        fieldBorderWidth: "0.125rem",
+      },
+    } as unknown as DesignSystemTheme;
+
+    for (const selector of [
+      ".Input",
+      ".Tab",
+      ".Tab--selected",
+      ".CheckboxInput",
+    ]) {
+      expect(rules(theme)[selector].border).toContain("0.125rem solid");
+    }
+    // 2.5rem control minus two 2px borders.
+    expect(buildHostedFieldStyleAttributes(theme).inputHeight).toBe("36px");
+  });
+
   // Stripe's rule set has no `height`, so `.Input` is sized by padding. Total
   // height has to come out at `size.control` so the field lines up with the
   // native ones; it previously used a flat 0px and rendered at roughly half.

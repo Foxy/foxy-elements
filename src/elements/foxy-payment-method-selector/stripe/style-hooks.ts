@@ -150,7 +150,7 @@ export function buildHostedFieldStyleAttributes(
 ): HostedFieldStyleAttributes {
   const metrics = deriveInputMetrics({
     controlSize: theme.size.control,
-    borderWidth: theme.size.borderWidth,
+    borderWidth: theme.size.fieldBorderWidth,
     fontBody: theme.font.body,
   });
 
@@ -176,7 +176,7 @@ function deriveStripeInputPaddingY(
   metrics: DerivedInputMetrics,
 ): string {
   const controlPx = Number.parseFloat(remToPx(theme.size.control));
-  const borderPx = Number.parseFloat(remToPx(theme.size.borderWidth));
+  const borderPx = Number.parseFloat(remToPx(theme.size.fieldBorderWidth));
   const fontPx = Number.parseFloat(metrics.fontSize);
 
   if (![controlPx, borderPx, fontPx].every(Number.isFinite)) return "0px";
@@ -204,7 +204,7 @@ export function buildStripeAppearanceFromTokens(
 ): StripeAppearance {
   const metrics = deriveInputMetrics({
     controlSize: theme.size.control,
-    borderWidth: theme.size.borderWidth,
+    borderWidth: theme.size.fieldBorderWidth,
     fontBody: theme.font.body,
   });
   const { fontFamily: rawFontFamily } = parseFontShorthand(theme.font.body);
@@ -247,7 +247,7 @@ export function buildStripeAppearanceFromTokens(
   // the base unit, so it comes straight from the DS field-grid token.
   const gridSpacing = sanitizeCssValue(theme.space.md) ?? "0.75rem";
   const borderRadius = sanitizeCssValue(theme.borderRadius.control);
-  const borderWidth = sanitizeCssValue(theme.size.borderWidth) ?? "0.125rem";
+  const borderWidth = sanitizeCssValue(theme.size.fieldBorderWidth) ?? "0.125rem";
   // Stripe's rule set has no `height`, so the field is sized by padding.
   // Vertical padding is whatever is left over after the border box and the
   // text's own line box are subtracted from the DS control height, which lands
