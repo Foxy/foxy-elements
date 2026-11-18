@@ -217,6 +217,9 @@ export function buildStripeAppearanceFromTokens(
   // the `colorBackground` variable stay on `background.surface`.
   const fieldBackgroundColor = sanitizeCssValue(theme.background.field);
   const colorText = sanitizeCssValue(theme.color.body);
+  // `none` is Stripe's own default, so it is left out and the appearance of an
+  // unthemed store does not change.
+  const fieldShadow = sanitizeCssValue(theme.shadow.field);
   const colorDanger = sanitizeCssValue(theme.color.error);
   const colorTextSecondary = sanitizeCssValue(theme.color.secondary);
   // Text typed into `.Input` sits on the field background, so it reads the
@@ -316,6 +319,7 @@ export function buildStripeAppearanceFromTokens(
         fontSize: fontSizeBase,
         lineHeight: "1.25",
         ...(borderRadius ? { borderRadius } : {}),
+        ...(fieldShadow && fieldShadow !== "none" ? { boxShadow: fieldShadow } : {}),
       },
       ".Block": { boxShadow: "none" },
       ".Label": labelRule({ marginBottom: "0.5rem" }),

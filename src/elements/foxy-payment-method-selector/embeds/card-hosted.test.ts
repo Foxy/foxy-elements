@@ -301,4 +301,27 @@ describe("CardOptionEmbed", () => {
 
     expect(sink.latest()).toBeNull();
   });
+
+  it("draws shadow.field on the card host", async () => {
+    const tokens = {
+      ...defaultTheme,
+      shadow: { ...defaultTheme.shadow, field: "3px 4px 0px 0px #112233" },
+    };
+    const mounted = await mountEmbed(
+      createElement(ThemeProvider, { theme: { tokens } }, embed()),
+    );
+
+    const hostRules = [...document.styleSheets]
+      .flatMap((sheet) => [...sheet.cssRules])
+      .map((rule) => rule.cssText)
+      .filter((rule) => rule.includes("overflow: hidden"));
+
+    expect(
+      hostRules.some((rule) =>
+        rule.includes("box-shadow: rgb(17, 34, 51) 3px 4px 0px 0px"),
+      ),
+    ).toBe(true);
+
+    await mounted.unmount();
+  });
 });

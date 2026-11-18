@@ -229,7 +229,12 @@ describe("surface text colors", () => {
       buildStripeAppearanceFromTokens(PAGE_THEME, structuredClone(PAGE_THEME)),
     ).toEqual(buildStripeAppearanceFromTokens(PAGE_THEME));
     expect(
-      (buildStripeAppearanceFromTokens(PAGE_THEME).rules as Record<string, Record<string, string>>)[".Input"].color,
+      (
+        buildStripeAppearanceFromTokens(PAGE_THEME).rules as Record<
+          string,
+          Record<string, string>
+        >
+      )[".Input"].color,
     ).toBeUndefined();
   });
 
@@ -324,5 +329,33 @@ describe("field text colors", () => {
         structuredClone(SURFACE_THEME),
       ),
     ).toEqual(buildHostedFieldStyleAttributes(PAGE_THEME, SURFACE_THEME));
+  });
+});
+
+describe("buildStripeAppearanceFromTokens field shadow", () => {
+  const withShadow = (field: string) =>
+    ({
+      ...defaultTheme,
+      shadow: { ...defaultTheme.shadow, field },
+    }) as unknown as DesignSystemTheme;
+  const inputRule = (theme: DesignSystemTheme) =>
+    (
+      buildStripeAppearanceFromTokens(theme).rules as Record<
+        string,
+        Record<string, string>
+      >
+    )[".Input"];
+
+  it("draws shadow.field on .Input", () => {
+    expect(inputRule(withShadow("2px 2px 0px 0px #112233")).boxShadow).toBe(
+      "2px 2px 0px 0px #112233",
+    );
+  });
+
+  it("omits boxShadow when the field shadow is none", () => {
+    expect(inputRule(withShadow("none"))).not.toHaveProperty("boxShadow");
+    expect(
+      inputRule(defaultTheme as unknown as DesignSystemTheme),
+    ).not.toHaveProperty("boxShadow");
   });
 });

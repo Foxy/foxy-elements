@@ -137,6 +137,15 @@ export function buildAdyenEmbeddedStyles(
     theme.borderRadius.md,
     defaultTheme.borderRadius.md,
   );
+  const rawFieldShadow = sanitizeCssValueOrDefault(theme.shadow.field, "none");
+  const fieldShadowRule =
+    rawFieldShadow === "none"
+      ? ""
+      : `
+.foxy-adyen-embedded .adyen-checkout__input {
+  box-shadow: ${rawFieldShadow};
+}
+`;
   const radioSize = sanitizeCssValueOrDefault(
     theme.size.radio,
     defaultTheme.size.radio,
@@ -300,6 +309,7 @@ export function buildAdyenEmbeddedStyles(
   background: ${colorPrimary};
 }
 
+${fieldShadowRule}
 .foxy-adyen-embedded .adyen-checkout__dropdown__list {
   padding: calc(var(--foxy-adyen-spacing) * 1);
 }

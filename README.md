@@ -215,6 +215,8 @@ Two more fallbacks: unset `themeColorPrimaryText` equals `themeColorPrimary`, an
 | -------------------- | ---------------------- | ------------------ | ---------------- |
 | `themeShadowSurface` | `theme-shadow-surface` | `--shadow-surface` | `shadow.surface` |
 | `themeShadowPopup`   | `theme-shadow-popup`   | `--shadow-popup`   | `shadow.popup`   |
+| `themeShadowField`   | `theme-shadow-field`   | `--shadow-field`   | `shadow.field`   |
+| `themeShadowButton`  | `theme-shadow-button`  | `--shadow-button`  | `shadow.button`  |
 
 #### Typography
 

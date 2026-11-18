@@ -62,6 +62,8 @@ export const THEME_PROPERTY_TOKEN_PATHS: Record<
   themeBorderRadiusButton: ["borderRadius", "button"],
   themeShadowSurface: ["shadow", "surface"],
   themeShadowPopup: ["shadow", "popup"],
+  themeShadowField: ["shadow", "field"],
+  themeShadowButton: ["shadow", "button"],
   themeTextTransformButton: ["textTransform", "button"],
   themeLetterSpacingButton: ["letterSpacing", "button"],
   themeTextTransformFieldLabel: ["textTransform", "fieldLabel"],

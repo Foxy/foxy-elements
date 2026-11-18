@@ -161,3 +161,25 @@ describe("buildAdyenEmbeddedStyles field border width", () => {
     expect(css).toContain("border: 0.125rem solid");
   });
 });
+
+describe("buildAdyenEmbeddedStyles field shadow", () => {
+  const withShadow = (field: string) =>
+    ({
+      ...defaultTheme,
+      shadow: { ...defaultTheme.shadow, field },
+    }) as unknown as DesignSystemTheme;
+
+  it("draws shadow.field on Adyen inputs", () => {
+    const css = buildAdyenEmbeddedStyles(withShadow("2px 2px 0px 0px #112233"));
+
+    expect(css).toMatch(
+      /\.adyen-checkout__input\s*\{[^}]*box-shadow: 2px 2px 0px 0px #112233/,
+    );
+  });
+
+  it("adds no box-shadow rule when the field shadow is none", () => {
+    expect(buildAdyenEmbeddedStyles(withShadow("none"))).not.toContain(
+      "adyen-checkout__input {",
+    );
+  });
+});

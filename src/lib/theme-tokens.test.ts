@@ -463,3 +463,25 @@ describe("field state borders", () => {
     expect(t.border.fieldInvalid).toBe(defaultTheme.border.fieldInvalid);
   });
 });
+
+describe("field and button shadows", () => {
+  it.each([
+    ["themeShadowField", "field", "theme-shadow-field"],
+    ["themeShadowButton", "button", "theme-shadow-button"],
+  ] as const)("maps %s to shadow.%s", (property, key, attribute) => {
+    const tokens = buildThemeTokens((name) =>
+      name === property ? "1px 1px 0px 0px #000000" : undefined,
+    );
+
+    expect(THEME_PROPERTY_TO_ATTRIBUTE[property]).toBe(attribute);
+    expect(THEME_PROPERTY_TOKEN_PATHS[property]).toEqual(["shadow", key]);
+    expect(tokens.shadow[key]).toBe("1px 1px 0px 0px #000000");
+  });
+
+  it("leaves both shadows at none when unset", () => {
+    const tokens = buildThemeTokens(() => undefined);
+
+    expect(tokens.shadow.field).toBe("none");
+    expect(tokens.shadow.button).toBe("none");
+  });
+});

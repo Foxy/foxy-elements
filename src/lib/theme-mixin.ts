@@ -211,6 +211,16 @@ const THEME_DEFINITIONS = [
     cssVariable: "--shadow-popup",
   },
   {
+    property: "themeShadowField",
+    attribute: "theme-shadow-field",
+    cssVariable: "--shadow-field",
+  },
+  {
+    property: "themeShadowButton",
+    attribute: "theme-shadow-button",
+    cssVariable: "--shadow-button",
+  },
+  {
     property: "themeTextTransformButton",
     attribute: "theme-text-transform-button",
     cssVariable: "--text-transform-button",
