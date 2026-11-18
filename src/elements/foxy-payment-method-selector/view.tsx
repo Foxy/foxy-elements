@@ -218,11 +218,12 @@ const EmptyStateBanner = styled.div`
   display: flex;
   width: 100%;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: ${(props) => props.theme.tokens.space.xs};
   border-radius: ${(props) => props.theme.tokens.borderRadius.sm};
   border: ${(props) => props.theme.tokens.border.field};
   background: ${(props) => props.theme.tokens.background.surface};
-  padding: 0.75rem 1rem;
+  padding: ${(props) => props.theme.tokens.space.md}
+    ${(props) => props.theme.tokens.space.lg};
 `;
 
 const EmptyStateTitle = styled.p`

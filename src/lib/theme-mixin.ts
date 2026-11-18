@@ -166,14 +166,54 @@ const THEME_DEFINITIONS = [
     cssVariable: "--border-radius-pill",
   },
   {
+    property: "themeSpace2xs",
+    attribute: "theme-space-2xs",
+    cssVariable: "--space-2xs",
+  },
+  {
+    property: "themeSpaceXs",
+    attribute: "theme-space-xs",
+    cssVariable: "--space-xs",
+  },
+  {
+    property: "themeSpaceSm",
+    attribute: "theme-space-sm",
+    cssVariable: "--space-sm",
+  },
+  {
     property: "themeSpaceMd",
     attribute: "theme-space-md",
     cssVariable: "--space-md",
   },
   {
+    property: "themeSpaceLg",
+    attribute: "theme-space-lg",
+    cssVariable: "--space-lg",
+  },
+  {
+    property: "themeSpaceXl",
+    attribute: "theme-space-xl",
+    cssVariable: "--space-xl",
+  },
+  {
+    property: "themeSpace2xl",
+    attribute: "theme-space-2xl",
+    cssVariable: "--space-2xl",
+  },
+  {
+    property: "themeSizeControlSm",
+    attribute: "theme-size-control-sm",
+    cssVariable: "--size-control-sm",
+  },
+  {
     property: "themeSizeControl",
     attribute: "theme-size-control",
     cssVariable: "--size-control",
+  },
+  {
+    property: "themeSizeControlLg",
+    attribute: "theme-size-control-lg",
+    cssVariable: "--size-control-lg",
   },
   {
     property: "themeSizeBorderWidth",

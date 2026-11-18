@@ -485,3 +485,43 @@ describe("field and button shadows", () => {
     expect(tokens.shadow.button).toBe("none");
   });
 });
+
+describe("space steps and control heights", () => {
+  const CASES = [
+    ["themeSpace2xs", "theme-space-2xs", "space", "2xs"],
+    ["themeSpaceXs", "theme-space-xs", "space", "xs"],
+    ["themeSpaceSm", "theme-space-sm", "space", "sm"],
+    ["themeSpaceMd", "theme-space-md", "space", "md"],
+    ["themeSpaceLg", "theme-space-lg", "space", "lg"],
+    ["themeSpaceXl", "theme-space-xl", "space", "xl"],
+    ["themeSpace2xl", "theme-space-2xl", "space", "2xl"],
+    ["themeSizeControlSm", "theme-size-control-sm", "size", "controlSm"],
+    ["themeSizeControl", "theme-size-control", "size", "control"],
+    ["themeSizeControlLg", "theme-size-control-lg", "size", "controlLg"],
+  ] as const;
+
+  it.each(CASES)(
+    "%s is %s and sets %s.%s",
+    (property, attribute, group, key) => {
+      expect(
+        (THEME_PROPERTY_TO_ATTRIBUTE as Record<string, string>)[property],
+      ).toBe(attribute);
+      expect(
+        (THEME_PROPERTY_TOKEN_PATHS as Record<string, readonly string[]>)[
+          property
+        ],
+      ).toEqual([group, key]);
+
+      const tokens = buildThemeTokens((name) =>
+        name === property ? "9rem" : undefined,
+      ) as Record<string, Record<string, string>>;
+      expect(tokens[group][key]).toBe("9rem");
+    },
+  );
+
+  it("keeps the design system values when none is set", () => {
+    const tokens = buildThemeTokens(() => undefined);
+    expect(tokens.space).toEqual(defaultTheme.space);
+    expect(tokens.size).toEqual(defaultTheme.size);
+  });
+});

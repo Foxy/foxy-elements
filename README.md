@@ -238,8 +238,16 @@ Two more fallbacks: unset `themeColorPrimaryText` equals `themeColorPrimary`, an
 
 | Property                     | Attribute                        | CSS variable                 | Sets token               |
 | ---------------------------- | -------------------------------- | ---------------------------- | ------------------------ |
+| `themeSpace2xs`              | `theme-space-2xs`                | `--space-2xs`                | `space.2xs`              |
+| `themeSpaceXs`               | `theme-space-xs`                 | `--space-xs`                 | `space.xs`               |
+| `themeSpaceSm`               | `theme-space-sm`                 | `--space-sm`                 | `space.sm`               |
 | `themeSpaceMd`               | `theme-space-md`                 | `--space-md`                 | `space.md`               |
+| `themeSpaceLg`               | `theme-space-lg`                 | `--space-lg`                 | `space.lg`               |
+| `themeSpaceXl`               | `theme-space-xl`                 | `--space-xl`                 | `space.xl`               |
+| `themeSpace2xl`              | `theme-space-2xl`                | `--space-2xl`                | `space.2xl`              |
+| `themeSizeControlSm`         | `theme-size-control-sm`          | `--size-control-sm`          | `size.controlSm`         |
 | `themeSizeControl`           | `theme-size-control`             | `--size-control`             | `size.control`           |
+| `themeSizeControlLg`         | `theme-size-control-lg`          | `--size-control-lg`          | `size.controlLg`         |
 | `themeSizeBorderWidth`       | `theme-size-border-width`        | `--size-border-width`        | `size.borderWidth`       |
 | `themeSizeFieldBorderWidth`  | `theme-size-field-border-width`  | `--size-field-border-width`  | `size.fieldBorderWidth`  |
 | `themeSizeButtonBorderWidth` | `theme-size-button-border-width` | `--size-button-border-width` | `size.buttonBorderWidth` |

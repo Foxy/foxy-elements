@@ -622,11 +622,74 @@ The card, Stripe and saved-card scenarios seed a single entry through <code>save
     </tr>
     <tr>
       <td>
+        <code>theme-space-2xs</code>
+      </td>
+      <td>2xs spacing scale step used by the payment block.</td>
+      <td>
+        <code>0.125rem</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>theme-space-xs</code>
+      </td>
+      <td>Extra small spacing scale step used by the payment block.</td>
+      <td>
+        <code>0.25rem</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>theme-space-sm</code>
+      </td>
+      <td>Small spacing scale step used by the payment block.</td>
+      <td>
+        <code>0.5rem</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
         <code>theme-space-md</code>
       </td>
       <td>Medium spacing scale token used by embedded appearances.</td>
       <td>
         <code>0.5625rem</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>theme-space-lg</code>
+      </td>
+      <td>Large spacing scale step used by the payment block.</td>
+      <td>
+        <code>1rem</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>theme-space-xl</code>
+      </td>
+      <td>Extra large spacing scale step used by the payment block.</td>
+      <td>
+        <code>1.5rem</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>theme-space-2xl</code>
+      </td>
+      <td>2xl spacing scale step used by the payment block.</td>
+      <td>
+        <code>2rem</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>theme-size-control-sm</code>
+      </td>
+      <td>Small control height, used by compact layouts.</td>
+      <td>
+        <code>2rem</code>
       </td>
     </tr>
     <tr>
@@ -639,6 +702,15 @@ The card, Stripe and saved-card scenarios seed a single entry through <code>save
       </td>
       <td>
         <code>2.5rem</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>theme-size-control-lg</code>
+      </td>
+      <td>Large control height.</td>
+      <td>
+        <code>3rem</code>
       </td>
     </tr>
     <tr>
@@ -1201,7 +1273,9 @@ remain the inherited <code>HTMLElement</code> property.
         <code>string | undefined</code>
       </td>
       <td>
-        Reflects <code>theme-shadow-field</code>. Box shadow of text fields, selects, checkboxes, radios, switches and the card and bank account inputs. Square card inputs take no shadow. Default <code>none</code>.
+        Reflects <code>theme-shadow-field</code>. Box shadow of text fields,
+        selects, checkboxes, radios, switches and the card and bank account
+        inputs. Square card inputs take no shadow. Default <code>none</code>.
       </td>
     </tr>
     <tr>
@@ -1212,7 +1286,9 @@ remain the inherited <code>HTMLElement</code> property.
         <code>string | undefined</code>
       </td>
       <td>
-        Reflects <code>theme-shadow-button</code>. Box shadow of filled, secondary and outline buttons; ghost and link draw none. Default <code>none</code>.
+        Reflects <code>theme-shadow-button</code>. Box shadow of filled,
+        secondary and outline buttons; ghost and link draw none. Default{" "}
+        <code>none</code>.
       </td>
     </tr>
     <tr>
@@ -1336,6 +1412,39 @@ remain the inherited <code>HTMLElement</code> property.
     </tr>
     <tr>
       <td>
+        <code>themeSpace2xs</code>
+      </td>
+      <td>
+        <code>string | undefined</code>
+      </td>
+      <td>
+        Reflects <code>theme-space-2xs</code>; the 2xs spacing step.
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>themeSpaceXs</code>
+      </td>
+      <td>
+        <code>string | undefined</code>
+      </td>
+      <td>
+        Reflects <code>theme-space-xs</code>; the extra small spacing step.
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>themeSpaceSm</code>
+      </td>
+      <td>
+        <code>string | undefined</code>
+      </td>
+      <td>
+        Reflects <code>theme-space-sm</code>; the small spacing step.
+      </td>
+    </tr>
+    <tr>
+      <td>
         <code>themeSpaceMd</code>
       </td>
       <td>
@@ -1348,6 +1457,50 @@ remain the inherited <code>HTMLElement</code> property.
     </tr>
     <tr>
       <td>
+        <code>themeSpaceLg</code>
+      </td>
+      <td>
+        <code>string | undefined</code>
+      </td>
+      <td>
+        Reflects <code>theme-space-lg</code>; the large spacing step.
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>themeSpaceXl</code>
+      </td>
+      <td>
+        <code>string | undefined</code>
+      </td>
+      <td>
+        Reflects <code>theme-space-xl</code>; the extra large spacing step.
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>themeSpace2xl</code>
+      </td>
+      <td>
+        <code>string | undefined</code>
+      </td>
+      <td>
+        Reflects <code>theme-space-2xl</code>; the 2xl spacing step.
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>themeSizeControlSm</code>
+      </td>
+      <td>
+        <code>string | undefined</code>
+      </td>
+      <td>
+        Reflects <code>theme-size-control-sm</code>; the small control height.
+      </td>
+    </tr>
+    <tr>
+      <td>
         <code>themeSizeControl</code>
       </td>
       <td>
@@ -1356,6 +1509,17 @@ remain the inherited <code>HTMLElement</code> property.
       <td>
         Reflects <code>theme-size-control</code>; overall control height that
         hosted input height and horizontal padding are derived from.
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>themeSizeControlLg</code>
+      </td>
+      <td>
+        <code>string | undefined</code>
+      </td>
+      <td>
+        Reflects <code>theme-size-control-lg</code>; the large control height.
       </td>
     </tr>
     <tr>
