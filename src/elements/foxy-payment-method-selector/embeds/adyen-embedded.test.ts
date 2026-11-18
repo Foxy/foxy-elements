@@ -19,6 +19,24 @@ function themeWith(
 }
 
 describe("buildAdyenEmbeddedStyles", () => {
+  it("derives the spacing unit from the control height, not space.xs", () => {
+    const themeWith = (control: string, xs: string = defaultTheme.space.xs) =>
+      ({
+        ...defaultTheme,
+        size: { ...defaultTheme.size, control },
+        space: { ...defaultTheme.space, xs },
+      }) as DesignSystemTheme;
+    const unit = (theme: DesignSystemTheme) =>
+      /--foxy-adyen-spacing:\s*([^;]+);/.exec(
+        buildAdyenEmbeddedStyles(theme),
+      )?.[1];
+
+    expect(unit(defaultTheme)).toBe("4px");
+    expect(unit(themeWith("2rem"))).toBe("3.2px");
+    expect(unit(themeWith("3rem"))).toBe("4.8px");
+    expect(unit(themeWith("2.5rem", "1rem"))).toBe("4px");
+  });
+
   // Regression test: this CSS text is written verbatim to a <style> tag's
   // textContent in document.head (see ensureAdyenEmbeddedStyles), so every
   // theme-derived value interpolated into it must be sanitized. `theme.color.*`

@@ -187,6 +187,18 @@ function deriveStripeInputPaddingY(
   return `${Math.max(Math.round(paddingPx), 0)}px`;
 }
 
+// The base unit Stripe and Adyen multiply throughout their UI (Adyen by up to
+// 16), so it must move gently with density: a tenth of the control height.
+// 40px gives the 4px grid unit; 32px gives 3.2px; 48px gives 4.8px.
+export function deriveSpacingUnit(
+  theme: DesignSystemTheme,
+): string | undefined {
+  const controlPx = Number.parseFloat(remToPx(theme.size.control));
+  return Number.isFinite(controlPx)
+    ? `${Number((controlPx / 10).toFixed(3))}px`
+    : undefined;
+}
+
 // `font.label` is a CSS font shorthand; the weight is its first token. Anything
 // unreadable falls back to the weight Stripe labels used before it was themed.
 function parseLabelFontWeight(shorthand: string | undefined): string {
@@ -246,10 +258,10 @@ export function buildStripeAppearanceFromTokens(
   const fontSizeBase = metrics.fontSize;
   const labelFontSize = metrics.fontSize;
   // `spacingUnit` is the *base* unit Stripe multiplies throughout the Payment
-  // Element, so it takes the DS 4px grid unit. Feeding it `space.md` (a 12px
-  // mid-scale semantic gap) inflated every derived measurement 3x — 290px-tall
-  // tabs, ~120px between field rows, and a tab row wide enough to clip.
-  const spacingUnit = sanitizeCssValue(theme.space.xs) ?? "0.25rem";
+  // Element. Feeding it `space.md` (a 12px mid-scale semantic gap) inflated
+  // every derived measurement 3x — 290px-tall tabs, ~120px between field rows,
+  // and a tab row wide enough to clip. It follows the control height instead.
+  const spacingUnit = deriveSpacingUnit(theme) ?? "0.25rem";
   // The gap between fields in Stripe's grid is a layout gap, not a multiple of
   // the base unit, so it comes straight from the DS field-grid token.
   const gridSpacing = sanitizeCssValue(theme.space.md) ?? "0.75rem";

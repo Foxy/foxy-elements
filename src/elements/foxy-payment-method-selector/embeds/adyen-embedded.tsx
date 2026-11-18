@@ -12,6 +12,7 @@ import {
   parseFontShorthand,
 } from "@/lib/theme-attribute-sync";
 import {
+  deriveSpacingUnit,
   extractColorFromShorthand,
   sanitizeCssValueOrDefault,
 } from "../stripe/style-hooks";
@@ -60,14 +61,10 @@ export function buildAdyenEmbeddedStyles(
 
   // Adyen's `--adyen-sdk-spacer-*` scale is a set of multiples of a single 4px
   // base unit, and the multipliers below (0.5 … 16) are written against that
-  // base. `space.xs` is the DS 4px grid unit and is the correct token to feed
-  // it — `space.md` (12px) is a mid-scale *semantic* gap, and passing it here
-  // inflates every derived Adyen measurement 3x (the payment-method radio, for
-  // one, lands at 48px against a 20px DS radio).
-  const spacing = sanitizeCssValueOrDefault(
-    theme.space.xs,
-    defaultTheme.space.xs,
-  );
+  // base. The unit follows the control height (a tenth of it, 4px by default)
+  // so density moves it gently; `space.md` (12px) would inflate every derived
+  // Adyen measurement 3x.
+  const spacing = deriveSpacingUnit(theme) ?? defaultTheme.space.xs;
   const radius = sanitizeCssValueOrDefault(
     theme.borderRadius.control,
     defaultTheme.borderRadius.control,

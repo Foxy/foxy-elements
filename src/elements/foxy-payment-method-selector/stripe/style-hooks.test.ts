@@ -30,9 +30,20 @@ describe("buildStripeAppearanceFromTokens", () => {
   // Regression test: `spacingUnit` is the base unit Stripe multiplies through
   // the whole Payment Element. It used to be fed `space.md` (a 12px semantic
   // gap), which inflated every derived measurement 3x — 290px-tall tabs, a tab
-  // row wide enough to clip, and ~120px between field rows.
-  it("feeds Stripe's base spacing unit from the 4px grid token, not space.md", () => {
-    expect(variables().spacingUnit).toBe(defaultTheme.space.xs);
+  // row wide enough to clip, and ~120px between field rows. It now follows the
+  // control height (a tenth of it) so density moves it gently.
+  it("derives Stripe's base spacing unit from the control height", () => {
+    const themeWith = (control: string, xs: string = defaultTheme.space.xs) =>
+      ({
+        ...defaultTheme,
+        size: { ...defaultTheme.size, control },
+        space: { ...defaultTheme.space, xs },
+      }) as DesignSystemTheme;
+
+    expect(variables().spacingUnit).toBe("4px");
+    expect(variables(themeWith("2rem")).spacingUnit).toBe("3.2px");
+    expect(variables(themeWith("3rem")).spacingUnit).toBe("4.8px");
+    expect(variables(themeWith("2.5rem", "1rem")).spacingUnit).toBe("4px");
     expect(variables().spacingUnit).not.toBe(defaultTheme.space.md);
   });
 
