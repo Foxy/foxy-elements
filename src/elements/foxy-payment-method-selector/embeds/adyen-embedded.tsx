@@ -142,7 +142,7 @@ export function buildAdyenEmbeddedStyles(
     rawFieldShadow === "none"
       ? ""
       : `
-.foxy-adyen-embedded .adyen-checkout__input {
+.foxy-adyen-embedded .adyen-checkout__input:not(:focus):not(.adyen-checkout__input--focus):not(.adyen-checkout__input--error) {
   box-shadow: ${rawFieldShadow};
 }
 `;

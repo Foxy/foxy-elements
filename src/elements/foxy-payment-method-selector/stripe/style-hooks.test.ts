@@ -352,6 +352,43 @@ describe("buildStripeAppearanceFromTokens field shadow", () => {
     );
   });
 
+  describe("focus and invalid rings", () => {
+    const rule = (theme: DesignSystemTheme, name: string) =>
+      (
+        buildStripeAppearanceFromTokens(theme).rules as Record<
+          string,
+          Record<string, string>
+        >
+      )[name];
+    const withColors = (field: string) =>
+      ({
+        ...withShadow(field),
+        color: {
+          ...defaultTheme.color,
+          primary: "#aa0000",
+          error: "#bb0000",
+        },
+      }) as unknown as DesignSystemTheme;
+
+    it("keeps the field shadow after the ring", () => {
+      const theme = withColors("2px 2px 0px 0px #112233");
+      expect(rule(theme, ".Input:focus").boxShadow).toMatch(
+        /^0 0 0 2px .+, 2px 2px 0px 0px #112233$/,
+      );
+      expect(rule(theme, ".Input--invalid").boxShadow).toMatch(
+        /^0 0 0 2px .+, 2px 2px 0px 0px #112233$/,
+      );
+    });
+
+    it("is only the ring without a field shadow", () => {
+      const theme = withColors("none");
+      expect(rule(theme, ".Input:focus").boxShadow).toMatch(/^0 0 0 2px [^,]+$/);
+      expect(rule(theme, ".Input--invalid").boxShadow).toMatch(
+        /^0 0 0 2px [^,]+$/,
+      );
+    });
+  });
+
   it("omits boxShadow when the field shadow is none", () => {
     expect(inputRule(withShadow("none"))).not.toHaveProperty("boxShadow");
     expect(

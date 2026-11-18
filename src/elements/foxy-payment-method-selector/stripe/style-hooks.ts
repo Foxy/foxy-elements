@@ -221,6 +221,10 @@ export function buildStripeAppearanceFromTokens(
   // unthemed store does not change.
   const fieldShadow = sanitizeCssValue(theme.shadow.field);
   const colorDanger = sanitizeCssValue(theme.color.error);
+  // The ring replaces boxShadow on :focus and --invalid, so it re-adds the
+  // field shadow after itself.
+  const keepFieldShadow =
+    fieldShadow && fieldShadow !== "none" ? `, ${fieldShadow}` : "";
   const colorTextSecondary = sanitizeCssValue(theme.color.secondary);
   // Text typed into `.Input` sits on the field background, so it reads the
   // field set. Only emitted when it differs, so the default appearance is
@@ -410,13 +414,17 @@ export function buildStripeAppearanceFromTokens(
       : undefined,
     focusColor
       ? {
-          ".Input:focus": { boxShadow: `0 0 0 2px ${focusColor}` },
+          ".Input:focus": {
+            boxShadow: `0 0 0 2px ${focusColor}${keepFieldShadow}`,
+          },
           ".Tab--selected": { boxShadow: `0 0 0 2px ${focusColor}` },
         }
       : undefined,
     colorDanger
       ? {
-          ".Input--invalid": { boxShadow: `0 0 0 2px ${colorDanger}` },
+          ".Input--invalid": {
+            boxShadow: `0 0 0 2px ${colorDanger}${keepFieldShadow}`,
+          },
           ".Error": { color: colorDanger },
         }
       : undefined,

@@ -173,7 +173,15 @@ describe("buildAdyenEmbeddedStyles field shadow", () => {
     const css = buildAdyenEmbeddedStyles(withShadow("2px 2px 0px 0px #112233"));
 
     expect(css).toMatch(
-      /\.adyen-checkout__input\s*\{[^}]*box-shadow: 2px 2px 0px 0px #112233/,
+      /\.adyen-checkout__input[^{]*\{[^}]*box-shadow: 2px 2px 0px 0px #112233/,
+    );
+  });
+
+  it("never beats Adyen's focus or error ring", () => {
+    const css = buildAdyenEmbeddedStyles(withShadow("2px 2px 0px 0px #112233"));
+
+    expect(css).toContain(
+      ".foxy-adyen-embedded .adyen-checkout__input:not(:focus):not(.adyen-checkout__input--focus):not(.adyen-checkout__input--error) {",
     );
   });
 
