@@ -1356,6 +1356,9 @@ describe('ProductForm', () => {
     async function withImages(uploadLink = false) {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const product = await getTestData<Data>('https://demo.api/hapi/products/0', createRouter());
+      // The mock product has an upload link; these tests add their own when they want one.
+      const linksWithoutUpload = { ...product._links };
+      delete linksWithoutUpload['fx:create_upload_url'];
       element.data = {
         ...product,
         definition: { ...product.definition, images: [front, back, detail] },
@@ -1366,7 +1369,7 @@ describe('ProductForm', () => {
                 href: 'https://demo.api/s/admin/products/0/create_upload_url',
               },
             }
-          : product._links,
+          : linksWithoutUpload,
       } as Data;
       await element.requestUpdate();
 

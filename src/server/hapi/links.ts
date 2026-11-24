@@ -623,6 +623,7 @@ export const links: Links = {
     'fx:product_stock_rules': { href: `./product_stock_rules?source_product_id=${id}` },
     'fx:product_tags': { href: `./product_tags?product_id=${id}` },
     'fx:product_logs': { href: `./product_logs?product_id=${id}` },
+    'fx:create_upload_url': { href: `./products/${id}/create_upload_url` },
     ...(collection_id != null
       ? { 'fx:product_collection': { href: `./product_collections/${collection_id}` } }
       : {}),
