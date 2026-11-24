@@ -60,6 +60,10 @@ describe('ProductForm', () => {
     expect(customElements.get('foxy-internal-product-form-images-control')).to.exist;
   });
 
+  it('imports and registers foxy-internal-text-area-control', () => {
+    expect(customElements.get('foxy-internal-text-area-control')).to.exist;
+  });
+
   it('imports and registers foxy-internal-product-form-description-control', () => {
     expect(customElements.get('foxy-internal-product-form-description-control')).to.exist;
   });
@@ -256,16 +260,87 @@ describe('ProductForm', () => {
         .not.exist;
     });
 
-    it('creates a template when Template is chosen as the kind', async () => {
+    it('renders each section as an always-open section summary, titled but for the general one', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
-      const kind = element.renderRoot.querySelector(
-        'foxy-internal-radio-group-control[infer="kind"]'
-      ) as HTMLElement & { setValue: (v: string) => void; getValue: () => string };
+      const sections = Array.from(
+        element.renderRoot.querySelectorAll<HTMLElement & { label: string; helperText: string }>(
+          '[data-testid^="section-"]'
+        )
+      ).filter(section => section.localName === 'foxy-internal-summary-control');
 
-      expect(kind.getValue()).to.equal('product');
-      kind.setValue('template');
+      expect(sections.map(section => section.dataset.testid)).to.deep.equal([
+        'section-general',
+        'section-inventory',
+        'section-options',
+        'section-modifiers',
+        'section-properties',
+      ]);
+
+      for (const section of sections) {
+        const key = section.dataset.testid!.replace('section-', '');
+        const titled = key !== 'general';
+        expect(section).to.have.attribute('layout', 'section');
+        expect(section.label).to.equal(titled ? `sections.${key}.title` : '');
+        expect(section.helperText).to.equal(titled ? `sections.${key}.description` : '');
+      }
+    });
+
+    it('titles the form with the saved name and SKU, not unsaved edits', async () => {
+      const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
+      const title = () => element.headerTitleOptions as { context: string; name?: string };
+      expect(title().context).to.equal('new');
+
+      const saved = (data: Record<string, unknown>) =>
+        ({ _links: { self: { href: 'https://demo.api/hapi/products/0' } }, ...data } as Data);
+
+      element.data = saved({ sku: 'WIDGET-001', definition: { name: 'Acme Widget' } });
+      expect(title()).to.include({ context: 'name_sku', name: 'Acme Widget', sku: 'WIDGET-001' });
+
+      element.edit({ sku: 'WIDGET-002', definition: { name: 'Acme Gadget' } });
+      expect(title()).to.include({ name: 'Acme Widget', sku: 'WIDGET-001' });
+
+      element.data = saved({
+        sku: 'WIDGET-001-RED',
+        definition: {},
+        compiled_definition: { name: 'Acme Widget' },
+      });
+      expect(title()).to.include({ context: 'name_sku', name: 'Acme Widget' });
+
+      element.data = saved({ sku: '', definition: { name: 'Acme Widget' } });
+      expect(title().context).to.equal('name');
+
+      element.data = saved({ sku: 'WIDGET-001', definition: {} });
+      expect(title().context).to.equal('sku');
+
+      element.data = saved({ sku: '', definition: {} });
+      expect(title().context).to.equal('existing');
+    });
+
+    it('creates a template when "Use as a template" is switched on, in an untitled summary of its own', async () => {
+      const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
+      const group = element.renderRoot.querySelector('[data-testid="kind"]') as HTMLElement & {
+        label: string;
+        helperText: string;
+      };
+      expect(group.localName).to.equal('foxy-internal-summary-control');
+      expect(group).to.not.have.attribute('layout');
+      expect(group.label).to.equal('');
+      expect(group.helperText).to.equal('');
+      const children = Array.from(group.children);
+      expect(children).to.have.length(1);
+      const kind = children[0] as HTMLElement & {
+        setValue: (v: boolean) => void;
+        getValue: () => boolean;
+      };
+      expect(kind.localName).to.equal('foxy-internal-switch-control');
+      expect(kind).to.have.attribute('infer', 'kind');
+
+      expect(kind.getValue()).to.be.false;
+      kind.setValue(true);
       expect(element.form.product_type).to.equal('template');
-      expect(kind.getValue()).to.equal('template');
+      expect(kind.getValue()).to.be.true;
+      kind.setValue(false);
+      expect(element.form.product_type).to.equal('standalone');
     });
 
     it('edits properties as lists of values, saving a single value as a string', async () => {
@@ -338,12 +413,12 @@ describe('ProductForm', () => {
       expect(ctrl?.getAttribute('property')).to.equal('definition.price');
     });
 
-    it('lays out the name, then SKU, price, list price and weight in one row', async () => {
+    it('lists the name, SKU, price, list price and weight as summary rows', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const basics = (await getByTestId(element, 'basics'))!;
-      const controls = Array.from(
-        basics.querySelectorAll(':scope > [infer], :scope > .pd-with-help > [infer]')
-      );
+      expect(basics.localName).to.equal('foxy-internal-summary-control');
+      expect(basics).to.not.have.attribute('layout');
+      const controls = Array.from(basics.querySelectorAll(':scope > [infer]'));
       expect(controls.map(node => node.getAttribute('infer'))).to.deep.equal([
         'name',
         'sku',
@@ -352,7 +427,7 @@ describe('ProductForm', () => {
         'weight',
       ]);
       for (const control of controls) {
-        expect(control, control.getAttribute('infer')!).to.not.have.attribute('layout');
+        expect(control, control.getAttribute('infer')!).to.have.attribute('layout', 'summary-item');
       }
     });
 
@@ -390,11 +465,17 @@ describe('ProductForm', () => {
             options?.category ? `${key}(${options.category})` : key,
         });
 
-      it('lists the category, template, collection and catalog listing as rows of one table', async () => {
+      it('lists the category, template, collection and catalog listing as rows of one collapsible summary', async () => {
         const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
-        const group = (await getByTestId(element, 'organization'))!;
-        // The listing switch sits in a cell of its own, beside its "?".
-        const rows = Array.from(group.querySelectorAll(':scope > [infer], :scope > div > [infer]'));
+        const group = (await getByTestId(element, 'organization')) as HTMLElement & {
+          label: string;
+          helperText: string;
+        };
+        expect(group.localName).to.equal('foxy-internal-summary-control');
+        expect(group).to.have.attribute('layout', 'details');
+        expect(group.label).to.equal('general.organization');
+        expect(group.helperText).to.equal('');
+        const rows = Array.from(group.querySelectorAll(':scope > [infer]'));
         expect(rows.map(child => child.getAttribute('infer'))).to.deep.equal([
           'category',
           'template',
@@ -413,7 +494,6 @@ describe('ProductForm', () => {
           ></foxy-product-form>
         `);
         showOptions(element);
-        expect(picker(element)).to.have.class('pd-unset');
 
         element.parentProduct = {
           product_type: 'template',
@@ -422,7 +502,6 @@ describe('ProductForm', () => {
         await element.requestUpdate();
         expect(picker(element).placeholder).to.equal('general.category.from_template(TICKETS)');
         expect(picker(element).helperText).to.equal('');
-        expect(picker(element)).to.have.class('pd-unset');
 
         element.parentProduct = {
           product_type: 'parent',
@@ -434,7 +513,6 @@ describe('ProductForm', () => {
         element.edit({ definition: { category_code: 'VIP-TICKETS' } });
         await element.requestUpdate();
         expect(picker(element).placeholder).to.not.include('TICKETS');
-        expect(picker(element)).to.not.have.class('pd-unset');
       });
 
       it("names an inherited category by the store's item category, or by its code", async () => {
@@ -726,19 +804,20 @@ describe('ProductForm', () => {
         sku: 'COF-HUILA-340',
         definition: { name: 'Huila Pink Bourbon', description },
       });
-      expect(preview.parentElement!.querySelector('foxy-internal-product-form-description-control'))
-        .to.exist;
       const row = preview.parentElement!;
       expect(row.classList.contains('pd-description')).to.be.true;
-      const area = row.querySelector('foxy-internal-product-form-description-control')!;
-      // At the end of the description's label row; the description takes the whole width while the preview is closed.
+      const area = row.querySelector('[data-testid="description"]')!;
+      const control = area.querySelector('foxy-internal-text-area-control') as LitElement;
+      await control.updateComplete;
+      // At the end of the description's label row, inside the row; the description takes the whole width while the preview is closed.
       const box = toggle().getBoundingClientRect();
-      const field = (area as LitElement).renderRoot.querySelector('vaadin-text-area')!;
-      const input = field
-        .shadowRoot!.querySelector('[part="input-field"]')!
-        .getBoundingClientRect();
-      expect(Math.abs(box.right - area.getBoundingClientRect().right)).to.be.below(2);
-      expect(box.top).to.be.at.least(area.getBoundingClientRect().top);
+      const label = control.renderRoot.querySelector('label')!.getBoundingClientRect();
+      const input = control.renderRoot.querySelector('textarea')!.getBoundingClientRect();
+      const cell = control.getBoundingClientRect();
+      expect(box.right).to.be.below(cell.right);
+      expect(cell.right - box.right).to.be.below(16);
+      expect(box.top).to.be.above(cell.top);
+      expect(Math.abs(box.top + box.height / 2 - (label.top + label.height / 2))).to.be.below(3);
       expect(box.bottom).to.be.at.most(input.top + 1);
       expect(area.getBoundingClientRect().width).to.equal(row.getBoundingClientRect().width);
       expect(toggle().getAttribute('aria-expanded')).to.equal('false');
@@ -786,12 +865,12 @@ describe('ProductForm', () => {
         definition: { description },
       });
       const control = element.renderRoot.querySelector(
-        'foxy-internal-product-form-description-control'
+        'foxy-internal-text-area-control[infer="description"]'
       ) as LitElement;
-      const area = control.renderRoot.querySelector('vaadin-text-area')!;
+      const area = control.renderRoot.querySelector('textarea')!;
       for (const text of [`${description}\n\n## Bre`, `${description}\n\n## Brewing`]) {
         area.value = text;
-        area.dispatchEvent(new CustomEvent('input'));
+        area.dispatchEvent(new InputEvent('input'));
         await element.requestUpdate();
       }
       expect(details).to.have.length(1);
@@ -852,22 +931,12 @@ describe('ProductForm', () => {
         <foxy-product-form lang="en-US" currency-code=${ifDefined(currency)}></foxy-product-form>
       `);
       element.edit({ sku: 'GTR-REVSTAR-01', definition: { name: 'Revstar', price: 1999.99 } });
-      (element as unknown as { __open: Record<string, boolean> }).__open = { general: false };
       await element.requestUpdate();
-      const summary = element.renderRoot.querySelector('[data-testid="section-summary"]')!;
       const price = element.renderRoot.querySelector(
         'foxy-internal-number-control[infer="price"]'
       ) as LitElement & { label: string };
-      return { summary, price };
+      return { price };
     }
-
-    it('shows the closed summary with the SKU as code and the price in the currency', async () => {
-      const { summary } = await mount('USD');
-      expect(summary.querySelector('code')!.textContent).to.equal('GTR-REVSTAR-01');
-      expect(summary.textContent!.replace(/\s+/g, ' ').trim()).to.equal(
-        'GTR-REVSTAR-01 · $1,999.99 · sections.general.listed'
-      );
-    });
 
     it("names the weight unit of the product's item category, and leaves the label plain when it is unknown", async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
@@ -888,24 +957,48 @@ describe('ProductForm', () => {
 
     it('explains the list price, and the price only for a product that inherits one', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
-      const root = element.renderRoot;
-      expect(root.querySelector('[data-testid="help-list-price"]')).to.exist;
-      expect(root.querySelector('[data-testid="help-price"]')).to.not.exist;
+      const control = (infer: string) =>
+        element.renderRoot.querySelector(
+          `foxy-internal-number-control[infer="${infer}"]`
+        ) as HTMLElement & { helperText: string };
+      expect(control('list-price').helperText).to.equal('helper_text');
+      expect(control('price').helperText).to.equal('');
       element.parentProduct = {
         product_type: 'template',
         compiled_definition: { name: 'Coffee', price: 18.75 },
       } as unknown as Data;
       await element.requestUpdate();
-      expect(root.querySelector('[data-testid="help-price"]')).to.exist;
+      expect(control('price').helperText).to.equal('general.price.help');
+      expect(element.renderRoot.querySelector('foxy-internal-product-form-help')).to.not.exist;
     });
 
     it('names the currency in the price labels, and leaves them plain when it is unknown', async () => {
       const { price } = await mount('USD');
       expect(price.label).to.equal('general.price.label_in');
-      const { summary, price: plain } = await mount();
+      const { price: plain } = await mount();
       expect(plain.label).to.equal('label');
-      expect(summary.textContent).to.include('1,999.99');
-      expect(summary.textContent).to.not.include('$');
+    });
+  });
+
+  describe('foxy-internal-product-form-help', () => {
+    it('reads its text once, and keeps it open while the pointer is on it until Escape', async () => {
+      const help = await fixture<LitElement>(html`
+        <foxy-internal-product-form-help .text=${'Some help'}></foxy-internal-product-form-help>
+      `);
+      const button = help.renderRoot.querySelector('button')!;
+      const tip = help.renderRoot.querySelector('[popover]') as HTMLElement;
+      expect(button.getAttribute('aria-label')).to.equal('Some help');
+      expect(button.hasAttribute('aria-describedby')).to.be.false;
+      expect(tip.getAttribute('aria-hidden')).to.equal('true');
+
+      button.dispatchEvent(new Event('pointerenter'));
+      button.dispatchEvent(new Event('pointerleave'));
+      tip.dispatchEvent(new Event('pointerenter'));
+      await new Promise(resolve => setTimeout(resolve, 400));
+      expect(tip.matches(':popover-open')).to.be.true;
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(tip.matches(':popover-open')).to.be.false;
     });
   });
 
@@ -923,25 +1016,38 @@ describe('ProductForm', () => {
       element.edit({ sku: 'COF-ETH-YIRG-340', definition });
       await element.requestUpdate();
       const root = element.renderRoot;
-      const toggle = () =>
-        root.querySelector<HTMLButtonElement>('[data-testid="identifiers-toggle"]');
+      const section = () =>
+        root.querySelector('[data-testid="identifiers"]') as LitElement & {
+          label: string;
+          helperText: string;
+          open: boolean;
+        };
+      await section().updateComplete;
+      const toggle = () => section().renderRoot.querySelector('summary') as HTMLElement;
       const fields = () =>
-        Array.from(
-          root.querySelectorAll('[data-testid="identifiers"] foxy-internal-text-control')
-        ) as Control[];
-      return { element, toggle, fields };
+        Array.from(root.querySelectorAll('[data-testid="identifiers"] > [infer]')) as Control[];
+      // The native toggle event comes a task after the click.
+      const click = async (count: number) => {
+        toggle().click();
+        await waitUntil(() => fields().length === count, `${count} fields`);
+      };
+      return { element, section, toggle, fields, click };
     }
 
-    it('keeps them behind a button at the end of the SKU and price row, remembering when shown', async () => {
-      const { element, toggle, fields } = await mount();
-      expect(toggle()!.parentElement!.classList.contains('pd-basics')).to.be.true;
-      expect(toggle()!.parentElement!.lastElementChild).to.equal(toggle());
-      expect(toggle()!.getAttribute('aria-expanded')).to.equal('false');
+    it('keeps them in a collapsible summary after the basics, remembering when shown', async () => {
+      const { element, section, fields, click } = await mount();
+      const basics = element.renderRoot.querySelector('[data-testid="basics"]')!;
+      expect(section().localName).to.equal('foxy-internal-summary-control');
+      expect(section()).to.have.attribute('layout', 'details');
+      expect(section().label).to.equal('general.identifiers_button');
+      expect(section().helperText).to.equal('');
+      expect(section().previousElementSibling).to.equal(basics);
+      expect(section().open).to.be.false;
       expect(fields()).to.deep.equal([]);
+      expect(localStorage.getItem(KEY)).to.be.null;
 
-      toggle()!.click();
-      await element.requestUpdate();
-      expect(toggle()!.getAttribute('aria-expanded')).to.equal('true');
+      await click(3);
+      expect(section().open).to.be.true;
       expect(fields().map(field => field.getAttribute('infer'))).to.deep.equal([
         'brand',
         'gtin',
@@ -950,102 +1056,39 @@ describe('ProductForm', () => {
       expect(localStorage.getItem(KEY)).to.equal('shown');
 
       const again = await mount();
+      expect(again.section().open).to.be.true;
       expect(again.fields()).to.have.length(3);
 
-      again.toggle()!.click();
-      await again.element.requestUpdate();
-      expect(again.fields()).to.deep.equal([]);
+      await again.click(0);
+      expect(again.section().open).to.be.false;
       expect(localStorage.getItem(KEY)).to.equal('hidden');
     });
 
-    it('says what each is in a "?" just after its label, whose text no container clips', async () => {
+    it('adds them as summary rows, each explained in its helper text', async () => {
       localStorage.setItem(KEY, 'shown');
       const { element, fields } = await mount();
-      await Promise.all(fields().map(field => field.updateComplete));
-      await element.requestUpdate();
-      for (const key of ['brand', 'gtin', 'mpn']) {
-        const help = element.renderRoot.querySelector(
-          `[data-testid="help-${key}"]`
-        ) as LitElement & {
-          text: string;
-        };
-        expect(help.text).to.equal(`general.${key}.help`);
-        await help.updateComplete;
-        await waitUntil(
-          () => help.getBoundingClientRect().left > help.parentElement!.getBoundingClientRect().left
+      expect(fields().map(field => field.getAttribute('infer'))).to.deep.equal([
+        'brand',
+        'gtin',
+        'mpn',
+      ]);
+      for (const field of fields()) {
+        const key = field.getAttribute('infer')!;
+        expect(field, key).to.have.attribute('layout', 'summary-item');
+        expect((field as unknown as { helperText: string }).helperText, key).to.equal(
+          'helper_text'
         );
-        const field = help.parentElement!.querySelector('foxy-internal-text-control') as LitElement;
-        const label = field.renderRoot
-          .querySelector('vaadin-text-field')!
-          .shadowRoot!.querySelector('[part="label"]')!;
-        const range = document.createRange();
-        range.selectNodeContents(label);
-        const text = range.getBoundingClientRect();
-        const box = help.getBoundingClientRect();
-        expect(box.left - text.right, key).to.be.within(2, 6);
-        expect(Math.abs(box.top + box.height / 2 - (text.top + text.height / 2)), key).to.be.below(
-          2
-        );
-
-        const button = help.renderRoot.querySelector('button')!;
-        const tip = help.renderRoot.querySelector('[popover]') as HTMLElement;
-        button.dispatchEvent(new Event('pointerenter'));
-        expect(tip.matches(':popover-open'), key).to.be.true;
-        const shown = tip.getBoundingClientRect();
-        expect(shown.left).to.be.at.least(0);
-        expect(shown.right).to.be.at.most(innerWidth);
-        button.dispatchEvent(new Event('pointerleave'));
-        await waitUntil(() => !tip.matches(':popover-open'), key);
+        expect(element.renderRoot.querySelector(`[data-testid="help-${key}"]`), key).to.not.exist;
       }
-    });
-
-    it('reads a "?" once, and keeps its text open while the pointer is on it until Escape', async () => {
-      localStorage.setItem(KEY, 'shown');
-      const { element } = await mount();
-      const help = element.renderRoot.querySelector('[data-testid="help-gtin"]') as LitElement;
-      await help.updateComplete;
-      const button = help.renderRoot.querySelector('button')!;
-      const tip = help.renderRoot.querySelector('[popover]') as HTMLElement;
-      expect(button.getAttribute('aria-label')).to.equal('general.gtin.help');
-      expect(button.hasAttribute('aria-describedby')).to.be.false;
-      expect(tip.getAttribute('aria-hidden')).to.equal('true');
-
-      button.dispatchEvent(new Event('pointerenter'));
-      button.dispatchEvent(new Event('pointerleave'));
-      tip.dispatchEvent(new Event('pointerenter'));
-      await new Promise(resolve => setTimeout(resolve, 400));
-      expect(tip.matches(':popover-open')).to.be.true;
-
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-      expect(tip.matches(':popover-open')).to.be.false;
-    });
-
-    it('moves a "?" with its label when the label changes', async () => {
-      localStorage.setItem(KEY, 'shown');
-      const { element } = await mount();
-      const help = element.renderRoot.querySelector('[data-testid="help-gtin"]') as LitElement;
-      const field = help.parentElement!.querySelector('foxy-internal-text-control') as LitElement & {
-        label: string;
-      };
-      await waitUntil(() => help.style.getPropertyValue('--pd-help-x') !== '');
-      const before = parseFloat(help.style.getPropertyValue('--pd-help-x'));
-      field.label = 'Global Trade Item Number';
-      await waitUntil(() => parseFloat(help.style.getPropertyValue('--pd-help-x')) > before + 20);
-    });
-
-    it('sits a row gap below the SKU and price row', async () => {
-      localStorage.setItem(KEY, 'shown');
-      const { element } = await mount();
-      const basics = element.renderRoot.querySelector('[data-testid="basics"]')!;
-      const row = element.renderRoot.querySelector('[data-testid="identifiers"]')!;
-      expect(row.parentElement).to.equal(basics);
-      expect(getComputedStyle(row).gridColumn).to.equal('1 / -1');
     });
 
     it('shows them when the product has one, its own or inherited, until the merchant hides them', async () => {
       const own = await mount({ gtin: '00850006493012' });
-      expect(own.toggle()!.getAttribute('aria-expanded')).to.equal('true');
+      expect(own.section().open).to.be.true;
       expect(own.fields()).to.have.length(3);
+      // Opening on its own is not the merchant's choice. Its toggle event comes a task later.
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(localStorage.getItem(KEY)).to.be.null;
 
       const parent = {
         product_type: 'template',
@@ -1054,9 +1097,7 @@ describe('ProductForm', () => {
       const inherited = await mount({}, parent);
       expect(inherited.fields()).to.have.length(3);
 
-      inherited.toggle()!.click();
-      await inherited.element.requestUpdate();
-      expect(inherited.fields()).to.deep.equal([]);
+      await inherited.click(0);
       expect(localStorage.getItem(KEY)).to.equal('hidden');
 
       const later = await mount({ gtin: '00850006493012' });
@@ -1071,21 +1112,16 @@ describe('ProductForm', () => {
       await element.requestUpdate();
       const controls = Array.from(
         element.renderRoot.querySelectorAll<LitElement>(
-          'foxy-internal-text-control[infer="name"], foxy-internal-text-control[infer="sku"], foxy-internal-text-control[infer="gtin"]'
+          'foxy-internal-text-control[infer="name"], foxy-internal-text-control[infer="sku"], foxy-internal-number-control[infer="price"], foxy-internal-text-control[infer="gtin"], foxy-internal-text-area-control[infer="description"]'
         )
       );
-      expect(controls).to.have.length(3);
+      expect(controls).to.have.length(5);
       for (const control of controls) {
-        await waitUntil(() => {
-          const input = control.renderRoot
-            .querySelector('vaadin-text-field')!
-            .shadowRoot?.querySelector('input');
-          return input?.getAttribute('data-form-type') === 'other';
-        });
-        const input = control.renderRoot
-          .querySelector('vaadin-text-field')!
-          .shadowRoot!.querySelector('input')!;
-        expect(input.getAttribute('autocomplete')).to.equal('off');
+        const field = () => control.renderRoot.querySelector('input, textarea');
+        const key = control.getAttribute('infer')!;
+        await waitUntil(() => field()?.getAttribute('data-form-type') === 'other', key);
+        const input = field()!;
+        expect(input.getAttribute('autocomplete'), key).to.equal('off');
         expect(input.hasAttribute('data-1p-ignore')).to.be.true;
         expect(input.getAttribute('data-lpignore')).to.equal('true');
         expect(input.hasAttribute('data-bwignore')).to.be.true;
@@ -1117,9 +1153,20 @@ describe('ProductForm', () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const root = element.renderRoot;
 
-      expect(
-        root.querySelector('foxy-internal-product-form-description-control[infer="description"]')
-      ).to.exist;
+      const description = root.querySelector('[data-testid="description"]') as HTMLElement & {
+        label: string;
+        helperText: string;
+      };
+      expect(description.localName).to.equal('foxy-internal-summary-control');
+      expect(description).to.have.attribute('infer', '');
+      expect(description).to.not.have.attribute('layout');
+      expect(description.label).to.equal('');
+      expect(description.helperText).to.equal('');
+      const area = description.querySelector(':scope > [infer="description"]')!;
+      expect(area.localName).to.equal('foxy-internal-text-area-control');
+      expect(area).to.have.attribute('layout', 'summary-item');
+      expect(area).to.have.attribute('property', 'definition.description');
+      expect(area).to.have.attribute('rows', '6');
       expect(root.querySelector('foxy-internal-product-form-images-control[infer="images"]')).to
         .exist;
     });
@@ -1438,7 +1485,7 @@ describe('ProductForm', () => {
 
     it('comes after the name, SKU, price and description', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
-      const general = element.renderRoot.querySelector('#section-general')!;
+      const general = element.renderRoot.querySelector('[data-testid="section-general"]')!;
       const order = Array.from(general.children).map(child => child.getAttribute('infer'));
       expect(order.indexOf('images')).to.be.greaterThan(order.indexOf('general'));
       expect(order.indexOf('images')).to.be.greaterThan(order.indexOf('description'));
@@ -2396,37 +2443,20 @@ describe('ProductForm', () => {
       ) as HTMLElement & { getValue: () => unknown };
       expect(hidden.getValue()).to.be.true;
       expect(element.hiddenSelector.matches('general:hidden', true)).to.be.false;
-      expect(element.renderRoot.querySelector('[data-testid="help-hidden"]')).to.exist;
+      expect((hidden as unknown as { helperText: string }).helperText).to.equal('helper_text');
+      expect(element.renderRoot.querySelector('foxy-internal-product-form-help')).to.not.exist;
       const template = (await load(4)).element;
       expect(template.hiddenSelector.matches('general:hidden', true)).to.be.true;
-      expect(template.renderRoot.querySelector('[data-testid="help-hidden"]')).to.not.exist;
-    });
-
-    it('puts the hidden switch\'s "?" just after its label\'s text, as the text changes', async () => {
-      const { element } = await load(3);
-      const hidden = element.renderRoot.querySelector(
-        'foxy-internal-switch-control[infer="hidden"]'
-      ) as LitElement & { label: string };
-      const help = element.renderRoot.querySelector('[data-testid="help-hidden"]') as HTMLElement;
-      await hidden.updateComplete;
-      const label = hidden.renderRoot.querySelector('[part="label"]')!;
-      const gap = () => {
-        const range = document.createRange();
-        range.selectNodeContents(label);
-        return help.getBoundingClientRect().left - range.getBoundingClientRect().right;
-      };
-      for (const text of ['Hidden', 'Hidden from the catalog']) {
-        hidden.label = text;
-        await waitUntil(() => Math.abs(gap() - 4) < 1, text);
-      }
+      expect(template.renderRoot.querySelector('foxy-internal-switch-control[infer="hidden"]')).to
+        .not.exist;
     });
 
     it("summarises a template's stock as what its products start with", async () => {
       const { element } = await load(4);
       const summary = () =>
         element.renderRoot
-          .querySelector('[data-testid="section-inventory"] [data-testid="section-summary"]')!
-          .textContent!.trim();
+          .querySelector('[data-testid="section-inventory"] [data-testid="section-summary"]')
+          ?.textContent!.trim() ?? '';
 
       element.edit({ stock_level: 10 });
       await element.requestUpdate();

@@ -1,183 +1,11 @@
 import { css } from 'lit-element';
 
-/** The product form's sections, buttons, side panel and dialog. */
+/** The product form's buttons, side panel and dialog. */
 export const sectionStyles = css`
-  .pd-section {
-    border: 1px solid var(--lumo-contrast-10pct);
-    border-radius: var(--lumo-border-radius-l);
-    background: var(--lumo-base-color);
-  }
-
-  .pd-section-button {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-    width: 100%;
-    padding: 1rem 1.125rem;
-    border-radius: var(--lumo-border-radius-l);
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .pd-section-button:hover {
-    background: var(--lumo-contrast-5pct);
-  }
-
-  .pd-section-button:focus-visible,
   .pd-button:focus-visible,
   .pd-icon-button:focus-visible {
     outline: 2px solid var(--lumo-primary-color-50pct);
     outline-offset: -2px;
-  }
-
-  .pd-chevron {
-    flex-shrink: 0;
-    margin-top: 0.25rem;
-    color: var(--lumo-secondary-text-color);
-    transition: transform 0.15s;
-  }
-
-  [aria-expanded='true'] > .pd-chevron {
-    transform: rotate(90deg);
-  }
-
-  .pd-section-heading {
-    display: flex;
-    flex-direction: column;
-    flex-grow: 1;
-    gap: 0.1875rem;
-    min-width: 0;
-  }
-
-  .pd-section-title-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.25rem 0.75rem;
-  }
-
-  .pd-section-title {
-    font-size: var(--lumo-font-size-l);
-    font-weight: 600;
-  }
-
-  .pd-section-summary,
-  .pd-section-description {
-    font-size: var(--lumo-font-size-s);
-    font-weight: 400;
-  }
-
-  .pd-section-description {
-    color: var(--lumo-secondary-text-color);
-  }
-
-  .pd-section-body {
-    display: grid;
-    gap: var(--lumo-space-m);
-    padding: 0 1.125rem 1.25rem 2.875rem;
-  }
-
-  /* Not the hidden attribute: a control inside would take it as its own and render nothing. */
-  .pd-section-body.pd-closed {
-    display: none;
-  }
-
-  @media (max-width: 40rem) {
-    .pd-section-body {
-      padding-left: 1.125rem;
-    }
-  }
-
-  .pd-label {
-    font-size: var(--lumo-font-size-s);
-    font-weight: 500;
-    color: var(--lumo-body-text-color);
-  }
-
-  /* SKU gets a row of its own when narrow, and double width when not: price,
-     list price and weight are always short. */
-  /* Narrow, the prices and weight go two to a row, so their labels fit. */
-  .pd-basics {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--lumo-space-m) 0.75rem;
-  }
-
-  .pd-more-button {
-    align-self: end;
-    justify-self: start;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--lumo-size-m);
-    height: var(--lumo-size-m);
-    border-radius: var(--lumo-border-radius-m);
-    color: var(--lumo-secondary-text-color);
-    cursor: pointer;
-  }
-
-  .pd-more-button:hover,
-  .pd-more-button[aria-expanded='true'] {
-    background: var(--lumo-contrast-10pct);
-    color: var(--lumo-body-text-color);
-  }
-
-  .pd-more-button:focus-visible {
-    outline: 2px solid var(--lumo-primary-color-50pct);
-    outline-offset: 1px;
-  }
-
-  .pd-code {
-    padding: 0.0625rem 0.3125rem;
-    border-radius: var(--lumo-border-radius-s);
-    background: var(--lumo-contrast-10pct);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.9em;
-  }
-
-  .pd-with-help {
-    position: relative;
-    min-width: 0;
-  }
-
-  /* Just after the field's label text, which the "?" measures. */
-  .pd-help {
-    position: absolute;
-    left: var(--pd-help-x, 0);
-    top: var(--pd-help-y, 0);
-    transform: translateY(-50%);
-  }
-
-  .pd-identifiers {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-    gap: var(--lumo-space-m) 0.75rem;
-    --lumo-secondary-text-color: var(--lumo-body-text-color);
-  }
-
-  .pd-basics > * {
-    min-width: 0;
-  }
-
-  .pd-basics > .pd-name,
-  .pd-basics > .pd-sku {
-    grid-column: 1 / -1;
-  }
-
-  @media (min-width: 40rem) {
-    .pd-basics {
-      grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) auto;
-    }
-
-    .pd-basics > .pd-sku {
-      grid-column: auto;
-    }
-  }
-
-  /* The shared fields draw their label in this color. None here has helper text. */
-  .pd-basics > :not([readonly]) {
-    --lumo-secondary-text-color: var(--lumo-body-text-color);
   }
 
   /* The preview's toggle sits on the description's label row. Open, the
@@ -191,7 +19,7 @@ export const sectionStyles = css`
     gap: var(--lumo-space-s) var(--lumo-space-l);
   }
 
-  .pd-description > foxy-internal-product-form-description-control {
+  .pd-description > foxy-internal-summary-control {
     grid-area: text;
     min-width: 0;
   }
@@ -201,71 +29,6 @@ export const sectionStyles = css`
       grid-template-columns: repeat(2, minmax(0, 1fr));
       grid-template-areas: 'text body';
     }
-  }
-
-  .pd-org {
-    display: grid;
-    gap: 1px;
-    overflow: hidden;
-    border-radius: var(--lumo-border-radius-l);
-  }
-
-  /* Two columns, filled top to bottom: category and template, then collection and listing. */
-  @media (min-width: 60rem) {
-    .pd-org {
-      grid-auto-flow: column;
-      grid-template-rows: repeat(2, auto);
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  /* The listing switch sits in a cell of its own, with its "?" beside it. */
-  .pd-org > .pd-org-cell {
-    display: grid;
-    padding: 0;
-    background: none;
-  }
-
-  .pd-org > *,
-  .pd-org-cell > foxy-internal-switch-control {
-    padding: 0.5625rem 0.75rem;
-    background: var(--lumo-contrast-5pct);
-    cursor: pointer;
-  }
-
-  .pd-org > :not([disabled]):not([readonly]):not(.pd-org-cell):hover,
-  .pd-org-cell > :not([disabled]):not([readonly]):hover {
-    background: var(--lumo-contrast-10pct);
-  }
-
-  .pd-org > [disabled],
-  .pd-org > [readonly] {
-    cursor: default;
-  }
-
-  .pd-org > *::part(label),
-  .pd-org-cell > *::part(label) {
-    flex: 0 0 7.5rem;
-    color: var(--lumo-secondary-text-color);
-    font-size: var(--lumo-font-size-s);
-  }
-
-  @media (max-width: 40rem) {
-    .pd-org > *::part(label),
-    .pd-org-cell > *::part(label) {
-      flex-basis: 6.25rem;
-    }
-  }
-
-  .pd-org > *::part(value) {
-    flex: 1 1 0;
-    text-align: left;
-    font-weight: 400;
-  }
-
-  /* What a row shows without a value of its own: the default, or what it inherits. */
-  .pd-org > .pd-unset:not([disabled])::part(value) {
-    color: var(--lumo-secondary-text-color);
   }
 
   .pd-option-values {

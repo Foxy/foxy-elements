@@ -2,6 +2,9 @@
   "header": {
     "title_existing": "Product",
     "title_new": "New product",
+    "title_name_sku": "{{name}} ({{sku}})",
+    "title_name": "{{name}}",
+    "title_sku": "{{sku}}",
     "subtitle_standalone": "Standalone product",
     "subtitle_parent": "Parent product with variants",
     "subtitle_variant": "Variant",
@@ -25,12 +28,9 @@
     "label": "General",
     "helper_text": "Core product details.",
     "organization": "Organization & Inheritance",
-    "organization_note": "Item categories set tax and shipping; collections organize the catalog.",
     "kind": {
-      "label": "Kind",
-      "helper_text": "A template holds details shared by products that aren't variants of each other. It's never sold or listed in the catalog.",
-      "option_product": "Product",
-      "option_template": "Template"
+      "label": "Use as a template",
+      "helper_text": "A template holds details shared by products that aren't variants of each other. It's never sold or listed in the catalog."
     },
     "name": {
       "label": "Name",
@@ -56,10 +56,9 @@
     "list-price": {
       "label": "List price",
       "placeholder": "",
-      "helper_text": "",
+      "helper_text": "The higher price it used to sell for, shown struck through beside the price.",
       "v8n_negative": "Must be zero or greater.",
-      "label_in": "List price ({{currency}})",
-      "help": "The higher price it used to sell for, shown struck through beside the price."
+      "label_in": "List price ({{currency}})"
     },
     "template": {
       "label": "Template",
@@ -156,20 +155,17 @@
     "brand": {
       "label": "Brand",
       "placeholder": "The maker, such as Acme",
-      "helper_text": "",
-      "help": "The maker or label. The storefront elements show it by the product's name and in a product page's details, and pass it to search engines and to your analytics."
+      "helper_text": "The maker or label. The storefront elements show it by the product's name and in a product page's details, and pass it to search engines and to your analytics."
     },
     "gtin": {
       "label": "GTIN",
       "placeholder": "The barcode number",
-      "helper_text": "",
-      "help": "The number under the barcode: a UPC, EAN, ISBN or GTIN-14. A product page lists it in its details and gives it to search engines, which use it to match the product to shopping listings."
+      "helper_text": "The number under the barcode: a UPC, EAN, ISBN or GTIN-14. A product page lists it in its details and gives it to search engines, which use it to match the product to shopping listings."
     },
     "mpn": {
       "label": "MPN",
       "placeholder": "The maker's part number",
-      "helper_text": "",
-      "help": "The maker's own part number, for a product without a GTIN. A product page lists it in its details and gives it to search engines, which use it with the brand to match the product."
+      "helper_text": "The maker's own part number, for a product without a GTIN. A product page lists it in its details and gives it to search engines, which use it with the brand to match the product."
     },
     "category": {
       "label": "Item category",
@@ -838,12 +834,6 @@
     "loading_error": "Unknown error"
   },
   "sections": {
-    "general": {
-      "title": "General",
-      "description": "Name, SKU, price, images and whether the catalog lists it. Variants inherit these unless they set their own.",
-      "listed": "Listed",
-      "hidden": "Hidden"
-    },
     "inventory": {
       "title": "Inventory",
       "description": "How many you have, and when that counts as low. Change many products at once in Inventory.",
@@ -858,9 +848,7 @@
     },
     "options": {
       "title": "Options and variants",
-      "description": "Options make variants. Each combination of values is a variant with its own SKU, price and stock. Up to 3 options and 250 variants.",
-      "variant_count": "{{count}} variant",
-      "variant_count_plural": "{{count}} variants"
+      "description": "Options make variants. Each combination of values is a variant with its own SKU, price and stock. Up to 3 options and 250 variants."
     },
     "modifiers": {
       "title": "Modifiers",

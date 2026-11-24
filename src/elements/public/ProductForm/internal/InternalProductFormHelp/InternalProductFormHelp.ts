@@ -16,17 +16,11 @@ const HIDE_DELAY = 300;
  * so no scrolling or clipped container cuts it off; it opens below the "?",
  * or above it when there's no room below, and stays inside the window.
  *
- * With `after-label`, it puts `--pd-help-x` and `--pd-help-y` on itself: where
- * the label of the control just before it ends and is centred, from its
- * parent's top left corner. A vaadin field draws its label inside itself, with
- * no slot for anything after it, so the label is measured, again whenever it,
- * its control or its text changes size: an inline label reports no size.
- *
  * @element foxy-internal-product-form-help
  */
 export class InternalProductFormHelp extends LitElement {
   static get properties(): PropertyDeclarations {
-    return { text: {}, afterLabel: { type: Boolean, attribute: 'after-label' } };
+    return { text: {} };
   }
 
   static get styles(): CSSResultArray {
@@ -95,12 +89,6 @@ export class InternalProductFormHelp extends LitElement {
 
   text = '';
 
-  afterLabel = false;
-
-  private __labelObserver: ResizeObserver | null = null;
-
-  private __textObserver: MutationObserver | null = null;
-
   private __hideTimer = 0;
 
   render(): TemplateResult {
@@ -128,47 +116,9 @@ export class InternalProductFormHelp extends LitElement {
     `;
   }
 
-  connectedCallback(): void {
-    super.connectedCallback();
-    if (this.afterLabel) this.__followLabel();
-  }
-
   disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.__labelObserver?.disconnect();
-    this.__labelObserver = null;
-    this.__textObserver?.disconnect();
-    this.__textObserver = null;
     this.__hide();
-  }
-
-  private async __followLabel() {
-    const control = this.previousElementSibling as LitElement | null;
-    await control?.updateComplete;
-    if (!control || !this.isConnected || this.__labelObserver) return;
-    const field = control.renderRoot.querySelector('vaadin-text-field, vaadin-number-field');
-    const label =
-      field?.shadowRoot?.querySelector('[part="label"]') ??
-      control.renderRoot.querySelector('[part="label"]');
-    if (!label) return;
-    const place = () => this.__placeAfter(label);
-    this.__labelObserver = new ResizeObserver(place);
-    this.__labelObserver.observe(label);
-    this.__labelObserver.observe(control);
-    this.__textObserver = new MutationObserver(place);
-    this.__textObserver.observe(label, { childList: true, characterData: true, subtree: true });
-  }
-
-  private __placeAfter(label: Element) {
-    const range = document.createRange();
-    range.selectNodeContents(label);
-    const text = range.getBoundingClientRect();
-    const box = this.parentElement?.getBoundingClientRect();
-    if (!text.width || !box) return;
-    // A label cut short ends at its own box, not at its text's.
-    const end = Math.min(text.right, label.getBoundingClientRect().right);
-    this.style.setProperty('--pd-help-x', `${end - box.left + 4}px`);
-    this.style.setProperty('--pd-help-y', `${text.top + text.height / 2 - box.top}px`);
   }
 
   /** The popover, where the browser has popovers. */

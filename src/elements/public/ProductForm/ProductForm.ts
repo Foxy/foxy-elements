@@ -5,6 +5,7 @@ import type { BooleanSelector, Resource } from '@foxy.io/sdk/core';
 import type { Rels } from '@foxy.io/sdk/backend';
 import type { ListedCollection } from '../ProductList/listing';
 import type { DescriptionPreview } from './internal/InternalProductFormDescriptionPreviewControl/InternalProductFormDescriptionPreviewControl';
+import type { InternalSummaryControl } from '../../internal/InternalSummaryControl/InternalSummaryControl';
 import type {
   Data,
   ProductDefinition,
@@ -31,7 +32,6 @@ import {
   DEFAULT_LOW_STOCK_THRESHOLD,
   collectionTree,
   currencyFormat,
-  formatPrice,
   groupProducts,
   loadAll,
   loadAllProducts,
@@ -58,8 +58,6 @@ export interface VariantEdit {
 }
 
 type SectionKey = 'general' | 'inventory' | 'options' | 'modifiers' | 'properties' | 'storefront';
-
-const OPEN_BY_DEFAULT: SectionKey[] = ['general', 'options', 'modifiers'];
 
 /** Codes that identify the product in feeds and search, shown on asking. */
 const IDENTIFIERS = ['brand', 'gtin', 'mpn'] as const;
@@ -127,7 +125,6 @@ export class ProductForm extends Base<Data> {
       __confirming: { attribute: false },
       __variants: { attribute: false },
       __panel: { attribute: false },
-      __open: { attribute: false },
       __identifiersShown: { attribute: false },
     };
   }
@@ -240,8 +237,6 @@ export class ProductForm extends Base<Data> {
   /** How many variants the last generate created, until the product is loaded afresh. */
   generatedCount: number | null = null;
 
-  private __open: Partial<Record<SectionKey, boolean>> = {};
-
   private __identifiersShown = storedIdentifiersShown();
 
   /** The `self` link of the variant in the side panel, and its edits when the panel opened. */
@@ -263,16 +258,10 @@ export class ProductForm extends Base<Data> {
   /** The SKUs the merchant agreed to delete, so a further removal asks again. */
   private __deleteConfirmed = '';
 
-  private readonly __kindOptions = [
-    { label: 'option_product', value: 'product' },
-    { label: 'option_template', value: 'template' },
-  ];
+  private readonly __kindGetValue = () => this.form.product_type === 'template';
 
-  private readonly __kindGetValue = () =>
-    this.form.product_type === 'template' ? 'template' : 'product';
-
-  private readonly __kindSetValue = (value: string) => {
-    this.edit({ product_type: value === 'template' ? 'template' : 'standalone' });
+  private readonly __kindSetValue = (isTemplate: boolean) => {
+    this.edit({ product_type: isTemplate ? 'template' : 'standalone' });
   };
 
   private readonly __templateGetValue = () => {
@@ -434,6 +423,17 @@ export class ProductForm extends Base<Data> {
     );
   }
 
+  /** Names the product as last saved: its name and SKU, either one alone, or just "Product". */
+  get headerTitleOptions(): Record<string, unknown> {
+    const options = super.headerTitleOptions;
+    const data = this.data;
+    if (!data) return options;
+    const name = data.compiled_definition?.name || data.definition?.name || '';
+    const sku = data.sku || '';
+    const context = name && sku ? 'name_sku' : name ? 'name' : sku ? 'sku' : 'existing';
+    return { ...options, name, sku, context };
+  }
+
   get headerSubtitleKey(): string {
     return `subtitle_${this.data?.product_type ?? 'standalone'}`;
   }
@@ -451,7 +451,6 @@ export class ProductForm extends Base<Data> {
       this.form.definition?.modifiers ?? []
     );
     const modifierNames = modifiers.map(modifier => modifier.name);
-    const properties = Object.keys(this.form.definition?.properties ?? {});
     const missing = this.__missingCombinations;
     const categoryFrom = this.__inheritedCategory;
     const invalid = (prefix: string) =>
@@ -477,197 +476,168 @@ export class ProductForm extends Base<Data> {
         : ''}
       ${this.__renderSection(
         'general',
-        this.__generalSummary,
         html`
           ${this.hiddenSelector.matches('general:kind', true)
             ? ''
             : html`
-                <foxy-internal-summary-control infer="general" .label=${''} .helperText=${''}>
-                  <foxy-internal-radio-group-control
-                    layout="summary-item"
+                <foxy-internal-summary-control
+                  infer="general"
+                  data-testid="kind"
+                  .label=${''}
+                  .helperText=${''}
+                >
+                  <foxy-internal-switch-control
                     infer="kind"
-                    .options=${this.__kindOptions}
                     .getValue=${this.__kindGetValue}
                     .setValue=${this.__kindSetValue}
                   >
-                  </foxy-internal-radio-group-control>
+                  </foxy-internal-switch-control>
                 </foxy-internal-summary-control>
               `}
 
           <foxy-internal-summary-control
             infer="general"
-            layout="section"
+            data-testid="basics"
             .label=${''}
             .helperText=${''}
           >
-            <div class="pd-basics" data-testid="basics">
-              <foxy-internal-text-control
-                infer="name"
-                class="pd-name ${invalid('name:')}"
-                property="definition.name"
-                placeholder=${ifDefined(inherited?.name ?? undefined)}
-              >
-              </foxy-internal-text-control>
+            <foxy-internal-text-control
+              layout="summary-item"
+              infer="name"
+              class=${invalid('name:')}
+              property="definition.name"
+              placeholder=${ifDefined(inherited?.name ?? undefined)}
+            >
+            </foxy-internal-text-control>
 
-              <foxy-internal-text-control infer="sku" class="pd-sku ${invalid('sku:')}">
-              </foxy-internal-text-control>
+            <foxy-internal-text-control layout="summary-item" infer="sku" class=${invalid('sku:')}>
+            </foxy-internal-text-control>
 
-              <div class="pd-with-help">
-                <foxy-internal-number-control
-                  infer="price"
-                  class=${invalid('price:')}
-                  min="0"
-                  property="definition.price"
-                  placeholder=${ifDefined(inherited?.price?.toString() ?? undefined)}
-                  .label=${this.__currencyLabel('general.price.label_in')}
-                  .setValue=${(value: number) => this.__setDefinitionNumber('price', value)}
-                >
-                </foxy-internal-number-control>
-                ${this.parentProduct ? this.__renderHelp('price', 'general.price.help') : ''}
-              </div>
+            <foxy-internal-number-control
+              layout="summary-item"
+              infer="price"
+              class=${invalid('price:')}
+              min="0"
+              property="definition.price"
+              placeholder=${ifDefined(inherited?.price?.toString() ?? undefined)}
+              .label=${this.__currencyLabel('general.price.label_in')}
+              .helperText=${this.parentProduct ? this.t('general.price.help') : ''}
+              .setValue=${(value: number) => this.__setDefinitionNumber('price', value)}
+            >
+            </foxy-internal-number-control>
 
-              <div class="pd-with-help">
-                <foxy-internal-number-control
-                  infer="list-price"
-                  min="0"
-                  property="definition.list_price"
-                  placeholder=${ifDefined(inherited?.list_price?.toString() ?? undefined)}
-                  .label=${this.__currencyLabel('general.list-price.label_in')}
-                  .setValue=${(value: number) => this.__setDefinitionNumber('list_price', value)}
-                >
-                </foxy-internal-number-control>
-                ${this.__renderHelp('list-price', 'general.list-price.help')}
-              </div>
+            <foxy-internal-number-control
+              layout="summary-item"
+              infer="list-price"
+              min="0"
+              property="definition.list_price"
+              placeholder=${ifDefined(inherited?.list_price?.toString() ?? undefined)}
+              .label=${this.__currencyLabel('general.list-price.label_in')}
+              .setValue=${(value: number) => this.__setDefinitionNumber('list_price', value)}
+            >
+            </foxy-internal-number-control>
 
-              <foxy-internal-number-control
-                infer="weight"
-                min="0"
-                placeholder=${ifDefined(inherited?.weight?.toString() ?? undefined)}
-                .label=${this.__weightLabel}
-                .getValue=${() => this.form.definition?.weight}
-                .setValue=${(value: number) => this.__setDefinitionNumber('weight', value)}
-              >
-              </foxy-internal-number-control>
-
-              <button
-                type="button"
-                class="pd-more-button"
-                aria-expanded=${this.__identifiersOpen ? 'true' : 'false'}
-                aria-label=${this.t('general.identifiers_button')}
-                title=${this.t('general.identifiers_button')}
-                data-testid="identifiers-toggle"
-                @click=${() => this.__showIdentifiers(!this.__identifiersOpen)}
-              >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 16 16"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <circle cx="3.5" cy="8" r="1.3"></circle>
-                  <circle cx="8" cy="8" r="1.3"></circle>
-                  <circle cx="12.5" cy="8" r="1.3"></circle>
-                </svg>
-              </button>
-              ${this.__identifiersOpen
-                ? html`
-                    <div class="pd-identifiers" data-testid="identifiers">
-                      ${IDENTIFIERS.map(
-                        key => html`
-                          <div class="pd-with-help">
-                            <foxy-internal-text-control
-                              infer=${key}
-                              placeholder=${ifDefined(inherited?.[key] || undefined)}
-                              .getValue=${() => this.form.definition?.[key] ?? ''}
-                              .setValue=${(value: string) => this.__setDefinitionText(key, value)}
-                            >
-                            </foxy-internal-text-control>
-                            ${this.__renderHelp(key, `general.${key}.help`)}
-                          </div>
-                        `
-                      )}
-                    </div>
-                  `
-                : ''}
-            </div>
+            <foxy-internal-number-control
+              layout="summary-item"
+              infer="weight"
+              min="0"
+              placeholder=${ifDefined(inherited?.weight?.toString() ?? undefined)}
+              .label=${this.__weightLabel}
+              .getValue=${() => this.form.definition?.weight}
+              .setValue=${(value: number) => this.__setDefinitionNumber('weight', value)}
+            >
+            </foxy-internal-number-control>
           </foxy-internal-summary-control>
 
           <foxy-internal-summary-control
             infer="general"
-            layout="section"
-            .label=${''}
+            layout="details"
+            data-testid="identifiers"
+            .label=${this.t('general.identifiers_button')}
+            .helperText=${''}
+            .open=${this.__identifiersOpen}
+            @toggle=${(evt: Event) => {
+              const open = (evt.currentTarget as InternalSummaryControl).open;
+              if (open !== this.__identifiersOpen) this.__showIdentifiers(open);
+            }}
+          >
+            ${this.__identifiersOpen
+              ? IDENTIFIERS.map(
+                  key => html`
+                    <foxy-internal-text-control
+                      layout="summary-item"
+                      infer=${key}
+                      placeholder=${ifDefined(inherited?.[key] || undefined)}
+                      .getValue=${() => this.form.definition?.[key] ?? ''}
+                      .setValue=${(value: string) => this.__setDefinitionText(key, value)}
+                    >
+                    </foxy-internal-text-control>
+                  `
+                )
+              : ''}
+          </foxy-internal-summary-control>
+
+          <foxy-internal-summary-control
+            infer="general"
+            layout="details"
+            data-testid="organization"
+            .label=${this.t('general.organization')}
             .helperText=${''}
           >
-            <div class="grid gap-xs">
-              <h3 class="pd-label">${this.t('general.organization')}</h3>
-              <div class="pd-org" data-testid="organization">
-                <foxy-internal-resource-picker-control
-                  layout="summary-item"
-                  first=${ifDefined(this.__itemCategoriesHref)}
-                  infer="category"
-                  item="foxy-item-category-card"
-                  class=${this.__categoryGetValue() ? '' : 'pd-unset'}
-                  placeholder=${ifDefined(
-                    categoryFrom
-                      ? this.t(`general.category.from_${categoryFrom.from}`, {
-                          category:
-                            this.__categoryNames.get(categoryFrom.code) ?? categoryFrom.code,
-                        })
-                      : undefined
-                  )}
-                  .helperText=${''}
-                  .searchFields=${['name', 'code']}
-                  .getValue=${this.__categoryGetValue}
-                  .setValue=${this.__categorySetValue}
-                  .getDisplayValueOptions=${this.__categoryGetDisplayValueOptions}
-                >
-                </foxy-internal-resource-picker-control>
+            <foxy-internal-resource-picker-control
+              layout="summary-item"
+              first=${ifDefined(this.__itemCategoriesHref)}
+              infer="category"
+              item="foxy-item-category-card"
+              placeholder=${ifDefined(
+                categoryFrom
+                  ? this.t(`general.category.from_${categoryFrom.from}`, {
+                      category: this.__categoryNames.get(categoryFrom.code) ?? categoryFrom.code,
+                    })
+                  : undefined
+              )}
+              .helperText=${''}
+              .searchFields=${['name', 'code']}
+              .getValue=${this.__categoryGetValue}
+              .setValue=${this.__categorySetValue}
+              .getDisplayValueOptions=${this.__categoryGetDisplayValueOptions}
+            >
+            </foxy-internal-resource-picker-control>
 
-                <foxy-internal-resource-picker-control
-                  layout="summary-item"
-                  first=${ifDefined(this.__productsHref)}
-                  infer="template"
-                  item="foxy-product-card"
-                  class=${this.__templateGetValue() ? '' : 'pd-unset'}
-                  .getValue=${this.__templateGetValue}
-                  .setValue=${this.__templateSetValue}
-                  .extendFilter=${this.__templateExtendFilter}
-                  .searchFields=${['sku']}
-                  .getDisplayValueOptions=${(resource: Data | null) => {
-                    const name = (resource?.compiled_definition as ProductDefinition | undefined)
-                      ?.name;
-                    return { label: name ? `${name} (${resource?.sku})` : resource?.sku ?? '' };
-                  }}
-                >
-                </foxy-internal-resource-picker-control>
+            <foxy-internal-resource-picker-control
+              layout="summary-item"
+              first=${ifDefined(this.__productsHref)}
+              infer="template"
+              item="foxy-product-card"
+              .getValue=${this.__templateGetValue}
+              .setValue=${this.__templateSetValue}
+              .extendFilter=${this.__templateExtendFilter}
+              .searchFields=${['sku']}
+              .getDisplayValueOptions=${(resource: Data | null) => {
+                const name = (resource?.compiled_definition as ProductDefinition | undefined)?.name;
+                return { label: name ? `${name} (${resource?.sku})` : resource?.sku ?? '' };
+              }}
+            >
+            </foxy-internal-resource-picker-control>
 
-                <foxy-internal-resource-picker-control
-                  layout="summary-item"
-                  first=${ifDefined(this.__collectionsHref)}
-                  infer="collection"
-                  property="collection_id"
-                  class=${this.__collectionGetValue() ? '' : 'pd-unset'}
-                  .getValue=${this.__collectionGetValue}
-                  .setValue=${this.__collectionSetValue}
-                  .getDisplayValueOptions=${this.__collectionGetDisplayValueOptions}
-                  .searchFields=${['name', 'path']}
-                  item="foxy-product-collection-card"
-                >
-                </foxy-internal-resource-picker-control>
+            <foxy-internal-resource-picker-control
+              layout="summary-item"
+              first=${ifDefined(this.__collectionsHref)}
+              infer="collection"
+              property="collection_id"
+              .getValue=${this.__collectionGetValue}
+              .setValue=${this.__collectionSetValue}
+              .getDisplayValueOptions=${this.__collectionGetDisplayValueOptions}
+              .searchFields=${['name', 'path']}
+              item="foxy-product-collection-card"
+            >
+            </foxy-internal-resource-picker-control>
 
-                ${this.hiddenSelector.matches('general:hidden', true)
-                  ? ''
-                  : html`
-                      <div class="pd-with-help pd-org-cell">
-                        <foxy-internal-switch-control infer="hidden" .helperText=${''}>
-                        </foxy-internal-switch-control>
-                        ${this.__renderHelp('hidden', 'general.hidden.helper_text')}
-                      </div>
-                    `}
-              </div>
-              <p class="text-xs text-secondary">${this.t('general.organization_note')}</p>
-            </div>
+            ${this.hiddenSelector.matches('general:hidden', true)
+              ? ''
+              : html`
+                  <foxy-internal-switch-control infer="hidden"></foxy-internal-switch-control>
+                `}
           </foxy-internal-summary-control>
 
           ${isVariant && this.__parentOptions.length
@@ -698,12 +668,21 @@ export class ProductForm extends Base<Data> {
             : ''}
 
           <div class="pd-description">
-            <foxy-internal-product-form-description-control
-              infer="description"
-              property="definition.description"
-              placeholder=${ifDefined(inherited?.description ?? undefined)}
+            <foxy-internal-summary-control
+              infer=""
+              data-testid="description"
+              .label=${''}
+              .helperText=${''}
             >
-            </foxy-internal-product-form-description-control>
+              <foxy-internal-text-area-control
+                layout="summary-item"
+                infer="description"
+                property="definition.description"
+                rows="6"
+                placeholder=${ifDefined(inherited?.description ?? undefined)}
+              >
+              </foxy-internal-text-area-control>
+            </foxy-internal-summary-control>
             ${this.querySelector(':scope > [slot="description-preview"]')
               ? html`
                   <foxy-internal-product-form-description-preview-control
@@ -717,12 +696,15 @@ export class ProductForm extends Base<Data> {
 
           <foxy-internal-product-form-images-control infer="images">
           </foxy-internal-product-form-images-control>
-        `
+        `,
+        false
       )}
       ${this.__renderSection(
         'inventory',
-        this.__inventorySummary,
         html`
+          ${this.__inventorySummary
+            ? html`<p class="text-s" data-testid="section-summary">${this.__inventorySummary}</p>`
+            : ''}
           ${this.variants.length
             ? html`<p class="text-s text-secondary" data-testid="inventory-variants-note">
                 ${this.t('sections.inventory.variants_note')}
@@ -773,7 +755,6 @@ export class ProductForm extends Base<Data> {
         ? ''
         : this.__renderSection(
             'options',
-            this.__optionsSummary,
             html`
               <foxy-internal-product-form-options-control
                 infer="options"
@@ -838,7 +819,6 @@ export class ProductForm extends Base<Data> {
           )}
       ${this.__renderSection(
         'modifiers',
-        modifierNames.length ? modifiers.map(m => m.label || m.name).join(', ') : '',
         html`
           <foxy-internal-product-form-modifiers-control
             infer="modifiers"
@@ -851,7 +831,6 @@ export class ProductForm extends Base<Data> {
       )}
       ${this.__renderSection(
         'properties',
-        properties.join(', '),
         html`
           <foxy-internal-array-map-control
             infer="properties"
@@ -879,7 +858,6 @@ export class ProductForm extends Base<Data> {
       !this.hiddenSelector.matches('storefront', true)
         ? this.__renderSection(
             'storefront',
-            '',
             html`
               <foxy-internal-product-form-storefront-control
                 infer="storefront"
@@ -953,9 +931,18 @@ export class ProductForm extends Base<Data> {
    */
   private __keepFromAutofill() {
     const controls = this.renderRoot.querySelectorAll<LitElement>(
-      'foxy-internal-text-control, foxy-internal-number-control, foxy-internal-product-form-description-control'
+      'foxy-internal-text-control, foxy-internal-number-control, foxy-internal-text-area-control, foxy-internal-product-form-description-control'
     );
     type Field = HTMLElement & { autocomplete?: string; inputElement?: HTMLInputElement };
+    type Input = HTMLInputElement | HTMLTextAreaElement;
+    const ignore = (input: Input) =>
+      Object.assign(input.dataset, {
+        '1pIgnore': '',
+        'lpignore': 'true',
+        'bwignore': '',
+        'formType': 'other',
+      });
+
     for (const control of controls) {
       control.updateComplete.then(() => {
         const fields = control.renderRoot.querySelectorAll<Field>(
@@ -966,12 +953,14 @@ export class ProductForm extends Base<Data> {
           if (!input || input.dataset.formType === 'other') continue;
           // The field copies its own autocomplete onto the input.
           field.autocomplete = 'off';
-          Object.assign(input.dataset, {
-            '1pIgnore': '',
-            'lpignore': 'true',
-            'bwignore': '',
-            'formType': 'other',
-          });
+          ignore(input);
+        }
+
+        // A summary row draws a plain input or textarea of its own.
+        for (const input of control.renderRoot.querySelectorAll<Input>('input, textarea')) {
+          if (input.dataset.formType === 'other') continue;
+          input.autocomplete = 'off';
+          ignore(input);
         }
       });
     }
@@ -1064,9 +1053,6 @@ export class ProductForm extends Base<Data> {
    */
   submit(reportValidity = true): void {
     this.__saveAttempted = true;
-    if (this.errors.some(error => /^(name|sku|price|option-values):/.test(error))) {
-      this.__open = { ...this.__open, general: true };
-    }
 
     const skus = this.variantsToDelete.map(variant => variant.sku).join(' ');
     if (skus && this.__deleteConfirmed !== skus) {
@@ -1078,7 +1064,6 @@ export class ProductForm extends Base<Data> {
 
     if (this.variants.some(variant => Object.keys(this.variantEditErrors(variant)).length)) {
       this.variantError = this.t('variants.v8n_invalid');
-      this.__open = { ...this.__open, options: true };
       return;
     }
 
@@ -1154,18 +1139,6 @@ export class ProductForm extends Base<Data> {
   }
 
   /** A "?" after a field's label, which says what `key` translates to. */
-  private __renderHelp(name: string, key: string): TemplateResult {
-    return html`
-      <foxy-internal-product-form-help
-        after-label
-        class="pd-help"
-        data-testid="help-${name}"
-        .text=${this.t(key)}
-      >
-      </foxy-internal-product-form-help>
-    `;
-  }
-
   /**
    * The weight field's label naming the unit of the product's item category,
    * such as "Weight (lb)", which is the store's default category without one
@@ -1212,58 +1185,20 @@ export class ProductForm extends Base<Data> {
     this.edit({ definition });
   }
 
-  private __renderSection(key: SectionKey, summary: string | TemplateResult, body: TemplateResult) {
-    const open = this.__open[key] ?? OPEN_BY_DEFAULT.includes(key);
+  /** The general section goes without a title: it is the product itself. */
+  private __renderSection(key: SectionKey, body: TemplateResult, titled = true) {
     return html`
-      <section class="pd-section" data-testid="section-${key}">
-        <h2>
-          <button
-            type="button"
-            class="pd-section-button"
-            aria-expanded=${open ? 'true' : 'false'}
-            aria-controls="section-${key}"
-            @click=${() => (this.__open = { ...this.__open, [key]: !open })}
-          >
-            <svg
-              class="pd-chevron"
-              width="16"
-              height="16"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M6 3l5 5-5 5"></path>
-            </svg>
-            <span class="pd-section-heading">
-              <span class="pd-section-title-row">
-                <span class="pd-section-title">${this.t(`sections.${key}.title`)}</span>
-                <span class="pd-section-summary" data-testid="section-summary">
-                  ${open && key !== 'inventory' ? '' : summary}
-                </span>
-              </span>
-              <span class="pd-section-description"> ${this.t(`sections.${key}.description`)} </span>
-            </span>
-          </button>
-        </h2>
-        <div id="section-${key}" class="pd-section-body ${open ? '' : 'pd-closed'}">${body}</div>
-      </section>
+      <foxy-internal-summary-control
+        infer=""
+        layout="section"
+        class="space-y-m"
+        data-testid="section-${key}"
+        label=${titled ? this.t(`sections.${key}.title`) : ''}
+        helper-text=${titled ? this.t(`sections.${key}.description`) : ''}
+      >
+        ${body}
+      </foxy-internal-summary-control>
     `;
-  }
-
-  private get __generalSummary(): TemplateResult {
-    const price = Number(this.form.definition?.price ?? this.__inherited?.price ?? NaN);
-    const parts = [
-      this.form.sku ? html`<code class="pd-code">${this.form.sku}</code>` : '',
-      Number.isFinite(price) ? formatPrice(price, this.currencyCode, this.lang) : '',
-      this.form.product_type === 'template'
-        ? ''
-        : this.t(this.form.hidden ? 'sections.general.hidden' : 'sections.general.listed'),
-    ].filter(Boolean);
-    return html`${parts.map((part, index) => html`${index ? ' · ' : ''}${part}`)}`;
   }
 
   /** A price field's label naming the store's currency, such as "Price (USD $)"; unknown, the plain label. */
@@ -1297,18 +1232,6 @@ export class ProductForm extends Base<Data> {
       this.t('sections.inventory.in_stock', { count: stock.units }),
       stock.out ? this.t('sections.inventory.out', { count: stock.out }) : '',
       stock.low ? this.t('sections.inventory.low', { count: stock.low }) : '',
-    ]
-      .filter(Boolean)
-      .join(' · ');
-  }
-
-  private get __optionsSummary(): string {
-    const options = this.form.definition?.options ?? [];
-    return [
-      options.map(option => option.label || option.name).join(', '),
-      this.variants.length
-        ? this.t('sections.options.variant_count', { count: this.variants.length })
-        : '',
     ]
       .filter(Boolean)
       .join(' · ');

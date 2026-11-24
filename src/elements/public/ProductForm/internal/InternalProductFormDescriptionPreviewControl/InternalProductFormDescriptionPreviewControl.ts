@@ -63,12 +63,17 @@ export class InternalProductFormDescriptionPreviewControl extends InternalContro
           display: contents;
         }
 
-        /* On the description's label row, at its end. */
+        /* On the description's label row, at its end: inside the summary row's padding. */
         .head {
           grid-area: text;
           justify-self: end;
           align-self: start;
           position: relative;
+          margin: calc(
+            0.625 * var(--lumo-font-size-m, 1rem) + (var(--lumo-border-radius) / 4) - 2px
+          );
+          margin-bottom: 0;
+          margin-left: 0;
         }
 
         select {

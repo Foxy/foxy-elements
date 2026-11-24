@@ -1,12 +1,12 @@
 import '../../internal/InternalAsyncListControl/index';
 import '../../internal/InternalArrayMapControl/index';
-import '../../internal/InternalRadioGroupControl/index';
 import '../../internal/InternalResourcePickerControl/index';
 import '../../internal/InternalSummaryControl/index';
 import '../../internal/InternalSelectControl/index';
 import '../../internal/InternalSwitchControl/index';
 import '../../internal/InternalNumberControl/index';
 import '../../internal/InternalTextControl/index';
+import '../../internal/InternalTextAreaControl/index';
 import '../../internal/InternalForm/index';
 
 import './internal/InternalProductFormDescriptionControl/index';
