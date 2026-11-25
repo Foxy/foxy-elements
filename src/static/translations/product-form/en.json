@@ -723,18 +723,6 @@
     "total_items": "{{ count }} tag",
     "total_items_plural": "{{ count }} tags"
   },
-  "generate-variants": {
-    "pattern_label": "SKU pattern",
-    "pattern_helper_text": "Optional. {parent} is this product's SKU; {name} is an option value's SKU code. Default {{- pattern}}, giving {{- example}}.",
-    "button": "Create {{count}} variant",
-    "button_busy": "Creating…",
-    "save_first": "Save your changes first.",
-    "error": "Couldn't generate variants. Try again.",
-    "missing": "{{count}} combination doesn't have a variant yet.",
-    "missing_plural": "{{count}} combinations don't have a variant yet.",
-    "pattern_toggle": "SKU pattern",
-    "button_plural": "Create {{count}} variants"
-  },
   "combinations": {
     "title": "Combinations",
     "intro": "Sell this product in sizes, colours and the like. Each combination becomes a variant with its own SKU, price and stock.",
@@ -767,7 +755,6 @@
   },
   "variants": {
     "label": "Variants",
-    "helper_text": "",
     "confirm_title": "Saving deletes {{count}} variant",
     "confirm_title_plural": "Saving deletes {{count}} variants",
     "confirm_message": "These variants are deleted when you save, because an option or value they use was removed here or you chose to delete them. Their stock and settings go with them; past orders keep them. A variant created later for the same combination starts fresh.",
@@ -777,60 +764,7 @@
     "confirm_in_stock": "{{count}} in stock",
     "confirm_cancel": "Go back",
     "confirm_button": "Delete {{count}} variant and save",
-    "confirm_button_plural": "Delete {{count}} variants and save",
-    "delete_header": "Delete variant?",
-    "delete_message": "This deletes the variant right away. It can't be undone.",
-    "delete_confirm": "Delete",
-    "delete_cancel": "Cancel",
-    "pagination": {
-      "first": "First",
-      "last": "Last",
-      "next": "Next",
-      "previous": "Previous",
-      "pagination": "{{from}}-{{to}} out of {{total}}",
-      "page_number": "Page number:",
-      "select": "Select",
-      "create_button_text": "Add a variant",
-      "card": {
-        "spinner": {
-          "loading_busy": "Loading",
-          "loading_empty": "No data",
-          "loading_error": "Unknown error"
-        },
-        "type_standalone": "Standalone",
-        "type_parent": "Parent",
-        "type_variant": "Variant",
-        "type_template": "Template",
-        "uses_template": "Uses a template",
-        "starting_stock": "Starting stock: {{count}}",
-        "hidden": "Hidden",
-        "stock_in_stock": "In stock",
-        "stock_low_stock": "Low stock",
-        "stock_out_of_stock": "Out of stock",
-        "stock_untracked": "Untracked",
-        "variant_count": "{{count}} variant",
-        "variant_count_plural": "{{count}} variants",
-        "delete_button_text": "Delete"
-      }
-    },
-    "dialog": {
-      "close": "Close",
-      "cancel": "Cancel",
-      "header_update": "Variant",
-      "header_create": "Add variant",
-      "save": "Save",
-      "undo_header": "Unsaved changes",
-      "undo_message": "You haven’t saved your changes. What would you like to do with them?",
-      "undo_cancel": "Review",
-      "undo_confirm": "Discard"
-    },
-    "spinner": {
-      "loading_busy": "Loading",
-      "loading_empty": "No variants yet",
-      "loading_error": "Unknown error"
-    },
-    "total_items": "{{ count }} variant",
-    "total_items_plural": "{{ count }} variants"
+    "confirm_button_plural": "Delete {{count}} variants and save"
   },
   "template-products": {
     "label": "Products using this template",

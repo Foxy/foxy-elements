@@ -15,7 +15,6 @@ import './internal/InternalProductFormHelp/index';
 import './internal/InternalProductFormImagesControl/index';
 import './internal/InternalProductFormOptionsControl/index';
 import './internal/InternalProductFormModifiersControl/index';
-import './internal/InternalProductFormGenerateVariantsControl/index';
 import './internal/InternalProductFormCombinationsControl/index';
 import './internal/InternalProductFormCartLinkControl/index';
 import './internal/InternalProductFormStorefrontControl/index';

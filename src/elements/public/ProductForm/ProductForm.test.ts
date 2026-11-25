@@ -285,7 +285,7 @@ describe('ProductForm', () => {
         .not.exist;
     });
 
-    it('renders each section as an always-open section summary, titled but for general and options', async () => {
+    it('renders each section as an always-open section summary, titled but for general and combinations', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const sections = Array.from(
         element.renderRoot.querySelectorAll<HTMLElement & { label: string; helperText: string }>(
@@ -296,14 +296,18 @@ describe('ProductForm', () => {
       expect(sections.map(section => section.dataset.testid)).to.deep.equal([
         'section-general',
         'section-inventory',
-        'section-options',
+        'section-combinations',
         'section-modifiers',
         'section-properties',
       ]);
+      expect(
+        element.renderRoot.querySelector('foxy-internal-product-form-generate-variants-control')
+      ).to.not.exist;
+      expect(element.renderRoot.querySelector('[infer="variants"]')).to.not.exist;
 
       for (const section of sections) {
         const key = section.dataset.testid!.replace('section-', '');
-        const titled = key !== 'general' && key !== 'options';
+        const titled = key !== 'general' && key !== 'combinations';
         // Inventory keeps its title, without a description.
         const described = titled && key !== 'inventory';
         expect(section).to.have.attribute('layout', 'section');
@@ -419,7 +423,6 @@ describe('ProductForm', () => {
       );
       expect(element.hiddenSelector.matches('template-products', true)).to.be.false;
       expect(element.hiddenSelector.matches('stock-rules', true)).to.be.true;
-      expect(element.hiddenSelector.matches('variants', true)).to.be.true;
     });
 
     it('binds the name control to definition.name via property attribute', async () => {
@@ -743,24 +746,12 @@ describe('ProductForm', () => {
       expect(picker).to.have.deep.property('searchFields', ['name', 'path']);
     });
 
-    it('hides the variants section when this product IS a variant', async () => {
-      const data = {
-        product_type: 'variant',
-        _links: { self: { href: 'https://demo.api/hapi/products/2' } },
-      } as unknown as Data;
-      const element = await fixture<ProductForm>(html`
-        <foxy-product-form .data=${data}></foxy-product-form>
-      `);
-      expect(element.hiddenSelector.matches('variants', true)).to.be.true;
-    });
-
     it('hides tags/events/stock-rules sections on an unsaved product', async () => {
       // No href => unsaved.
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       expect(element.hiddenSelector.matches('tags', true)).to.be.true;
       expect(element.hiddenSelector.matches('stock-rules', true)).to.be.true;
       expect(element.hiddenSelector.matches('template-products', true)).to.be.true;
-      expect(element.hiddenSelector.matches('variants', true)).to.be.true;
       expect(element.hiddenSelector.matches('general:kind', true)).to.be.false;
     });
 
@@ -2402,6 +2393,9 @@ describe('ProductForm', () => {
     it("marks a new option's empty fields only once they are left, it is done or a save is tried", async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
+      // The form draws only the editor; these parts are in the control's own list.
+      options.layout = null;
+      await settle(element, options);
       const root = options.renderRoot;
       const name = () => byTestId(root, 'option-name')[0] as HTMLElement & { invalid: boolean };
       const marked = () => byTestId(root, 'row-errors').map(node => node.textContent!.trim());
@@ -2433,6 +2427,9 @@ describe('ProductForm', () => {
     it('lists the options as summary rows, and edits one in a dialog that a row opens', async () => {
       const { element } = await load(1);
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
+      // The form draws only the editor; these parts are in the control's own list.
+      options.layout = null;
+      await settle(element, options);
       const root = options.renderRoot;
       const summary = byTestId(root, 'options')[0] as HTMLElement & { label: string };
       expect(summary.localName).to.equal('foxy-internal-summary-control');
@@ -2501,6 +2498,9 @@ describe('ProductForm', () => {
     it('adds an option in its editor, and drops it if the editor closes untouched', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
+      // The form draws only the editor; these parts are in the control's own list.
+      options.layout = null;
+      await settle(element, options);
       const add = byTestId(options.renderRoot, 'add-option')[0];
       expect(add.localName).to.equal('foxy-internal-button');
       expect(add).to.have.attribute('theme', 'tertiary-inline');
@@ -2940,20 +2940,23 @@ describe('ProductForm', () => {
       expect(element.errors).to.include('option-values:color:v8n_required');
     });
 
-    it("lists a parent's variants, each opening in its own form, which knows the parent", async () => {
+    it("opens a parent's variants in their own form, which knows the parent", async () => {
       const { element } = await load(1);
-      const list = element.renderRoot.querySelector(
-        'foxy-internal-async-list-control[infer="variants"]'
-      ) as HTMLElement & { formProps: Record<string, unknown>; itemProps: Record<string, unknown> };
-      expect(list).to.have.attribute('first', element.data!._links['fx:product_variants'].href);
-      expect(list).to.have.attribute('item', 'foxy-product-card');
-      expect(list).to.have.attribute('form', 'foxy-product-form');
-      expect(list).to.not.have.attribute('layout');
-      expect(list.formProps['.parentProduct']).to.equal(element.data);
-      expect(list.formProps.ns, "reads this form's text, not a copy of it").to.equal(
-        'product-form'
-      );
-      expect(list.itemProps['.currencyCode']).to.equal(element.currencyCode);
+      const dialog = byTestId(element.renderRoot, 'variant-dialog')[0] as HTMLElement & {
+        form: string;
+        parent: string;
+        wide: boolean;
+        props: Record<string, unknown>;
+      };
+      expect(dialog.localName).to.equal('foxy-form-dialog');
+      expect(dialog).to.have.attribute('infer', 'variant-dialog');
+      expect(dialog.form).to.equal('foxy-product-form');
+      expect(dialog.parent).to.equal(element.data!._links['fx:product_variants'].href);
+      expect(dialog.wide).to.be.true;
+      expect(dialog.props['.parentProduct']).to.equal(element.data);
+      expect(dialog.props['.itemCategories']).to.equal(element.itemCategories);
+      expect(dialog.props['.currencyCode']).to.equal(element.currencyCode);
+      expect(dialog.props.ns, "reads this form's text, not a copy of it").to.equal('product-form');
     });
 
     it('shows inherited modifiers, and removes, restores or overrides one by name', async () => {
@@ -3092,15 +3095,8 @@ describe('ProductForm', () => {
       ).to.deep.equal(['Bigsby tremolo', 'Stop tailpiece']);
     });
 
-    it('generates variants through fx:generate_variants, then reloads the list', async () => {
+    it('generates variants through fx:generate_variants', async () => {
       const { element, router } = await load(1);
-      const generate = (await control(
-        element,
-        'foxy-internal-product-form-generate-variants-control'
-      ))!;
-      expect(generate).to.exist;
-      const pattern = byTestId(generate.renderRoot, 'sku-pattern')[0];
-      expect(pattern).to.have.attribute('placeholder', '{parent}-{color}-{size}');
 
       // 3 colours by 4 sizes, less the two variants that already exist.
       expect(await element.generateVariants('{parent}-{size}-{color}')).to.equal(10);
@@ -3115,11 +3111,8 @@ describe('ProductForm', () => {
       expect(await element.generateVariants(), 'every combination has one now').to.equal(0);
     });
 
-    it('offers no generate action on a product without saved options', async () => {
+    it('refuses to generate variants on a product without saved options', async () => {
       const { element } = await load(0);
-      expect(
-        element.renderRoot.querySelector('foxy-internal-product-form-generate-variants-control')
-      ).to.not.exist;
       let error: unknown = null;
       try {
         await element.generateVariants();
@@ -3240,23 +3233,21 @@ describe('ProductForm', () => {
       expect(element.renderRoot.querySelector('[data-testid="low-stock-alert"]')).to.not.exist;
     });
 
-    it("shows a parent's options and its variants as sections of their own", async () => {
+    it("shows a parent's options and variants as one Combinations section", async () => {
       const { element } = await load(1);
-      const options = element.renderRoot.querySelector('[data-testid="section-options"]')!;
-      const variants = element.renderRoot.querySelector('[data-testid="section-variants"]')!;
-      expect(variants.parentElement, 'side by side').to.equal(options.parentElement);
-      expect(options.compareDocumentPosition(variants) & Node.DOCUMENT_POSITION_FOLLOWING).to.be.ok;
-      expect(options.querySelector('foxy-internal-product-form-options-control')).to.exist;
-      expect(options.querySelector('[infer="variants"]')).to.not.exist;
-      expect(variants.querySelector('foxy-internal-async-list-control[infer="variants"]')).to.exist;
-      // Missing combinations come from the options, so their banner ends that section.
-      const banner = element.renderRoot.querySelector(
-        'foxy-internal-product-form-generate-variants-control'
-      );
-      if (banner) expect(options.contains(banner)).to.be.true;
+      const section = element.renderRoot.querySelector('[data-testid="section-combinations"]')!;
+      expect(section.querySelector('foxy-internal-product-form-combinations-control')).to.exist;
+      const options = section.querySelector('foxy-internal-product-form-options-control');
+      expect(options).to.have.attribute('layout', 'editor');
+      expect(section.querySelector('[data-testid="variant-dialog"]')).to.exist;
+      expect(element.renderRoot.querySelector('[data-testid="section-options"]')).to.not.exist;
+      expect(element.renderRoot.querySelector('[data-testid="section-variants"]')).to.not.exist;
 
-      const variant = (await load(2)).element;
-      expect(variant.renderRoot.querySelector('[data-testid="section-variants"]')).to.not.exist;
+      for (const id of [2, 4]) {
+        const other = (await load(id)).element;
+        expect(other.renderRoot.querySelector('[data-testid="section-combinations"]'), `${id}`).to
+          .not.exist;
+      }
     });
 
     it("tells a template's stock in the subtitle, as what its products start with", async () => {
@@ -3527,8 +3518,14 @@ describe('ProductForm', () => {
     });
 
     it('lets a product with variants gain values but not options', async () => {
-      const options = async (id: number) =>
-        (await control((await load(id)).element, 'foxy-internal-product-form-options-control'))!;
+      const options = async (id: number) => {
+        const { element } = await load(id);
+        const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
+        // The form draws only the editor; these parts are in the control's own list.
+        options.layout = null;
+        await settle(element, options);
+        return options;
+      };
       const withVariants = await options(1);
       expect(byTestId(withVariants.renderRoot, 'add-option')[0]).to.have.attribute('disabled');
       expect(byTestId(withVariants.renderRoot, 'options-locked')).to.have.length(1);
@@ -3539,6 +3536,9 @@ describe('ProductForm', () => {
     it('keeps a removed value in sight, with how many variants go with it, until undone', async () => {
       const { element } = await load(1);
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
+      // The form draws only the editor; these parts are in the control's own list.
+      options.layout = null;
+      await settle(element, options);
       const root = options.renderRoot;
       expect(byTestId(root, 'option-editor'), 'saved options start closed').to.have.length(0);
       expect(byTestId(root, 'value-chip').length).to.be.greaterThan(2);
@@ -3562,16 +3562,6 @@ describe('ProductForm', () => {
         color.values.map(v => v.value)
       );
       expect(element.variantsToDelete).to.have.length(0);
-    });
-
-    it('adds variants only to a product with options', async () => {
-      const list = (element: ProductForm) =>
-        element.renderRoot.querySelector('foxy-internal-async-list-control[infer="variants"]');
-      const withOptions = (await load(1)).element;
-      expect(list(withOptions)).to.not.have.attribute('hide-create-button');
-      const without = (await load(0)).element;
-      // A standalone with no options has no variants section to add from.
-      expect(list(without)).to.not.exist;
     });
 
     it('fixes a new variant as a variant: no kind or template to choose', async () => {
@@ -4213,6 +4203,72 @@ describe('ProductForm', () => {
         expect(events).to.have.length(1);
         expect(events[0].bubbles && events[0].composed).to.be.true;
         expect(events[0].detail).to.deep.equal({ href, opener: sold });
+      });
+
+      describe('in the form', () => {
+        type VariantDialog = HTMLElement & {
+          open: boolean;
+          href: string;
+          parent: string;
+          header: string;
+          renderRoot: ShadowRoot;
+        };
+
+        const ownControl = async (element: ProductForm) =>
+          (await control(element, 'foxy-internal-product-form-combinations-control'))!;
+        const variantDialog = (element: ProductForm) =>
+          byTestId(element.renderRoot, 'variant-dialog')[0] as VariantDialog;
+        const variantForm = (dialog: VariantDialog) =>
+          dialog.renderRoot.querySelector('#form') as ProductForm | null;
+
+        it("opens a sold chip's variant in the variant dialog", async () => {
+          const { element } = await load(1);
+          const ctrl = await ownControl(element);
+          const href = element.variants.find(v => v.sku === 'TSHIRT-BLUE-S')!._links.self.href;
+
+          chip(ctrl, blueS).click();
+          const dialog = variantDialog(element);
+          await waitUntil(() => dialog.open, '', { timeout: 5000 });
+          expect(dialog.href).to.equal(href);
+          expect(dialog.header).to.equal('header_update');
+        });
+
+        it('makes a combination with details in the variant dialog, leaving pending ones be', async () => {
+          const { element } = await load(1);
+          const ctrl = await ownControl(element);
+          element.tickCombination({ color: 'Blue', size: 'M' });
+          await rerender(ctrl);
+          const pending = element.pendingCombinations;
+
+          byTestId(chip(ctrl, naturalM).parentElement!, 'combination-details')[0].click();
+          const dialog = variantDialog(element);
+          await waitUntil(() => !!variantForm(dialog)?.form.sku, '', { timeout: 5000 });
+
+          const options = element.data!.definition.options!;
+          const pattern = defaultSkuPattern(options);
+          const form = variantForm(dialog)!;
+          expect(dialog.parent).to.equal(element.data!._links['fx:product_variants'].href);
+          expect(dialog.href).to.equal('');
+          expect(dialog.header).to.equal('header_create');
+          expect(form.form.sku).to.equal(
+            skuForCombination(pattern, element.data!.sku, options, naturalM)
+          );
+          expect(form.form.option_values).to.deep.equal(naturalM);
+          expect(element.pendingCombinations).to.deep.equal(pending);
+        });
+
+        it("opens an option's editor from its link in the summary", async () => {
+          const { element } = await load(1);
+          const ctrl = await ownControl(element);
+          const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
+
+          byTestId(ctrl.renderRoot, 'combinations-option-link')[1].click();
+          const dialog = byTestId(options.renderRoot, 'option-dialog')[0] as VariantDialog;
+          await waitUntil(() => dialog.open, '', { timeout: 5000 });
+          await settle(element, options);
+          const names = byTestId(editorRoot(options), 'option-name') as HTMLInputElement[];
+          expect(names.map(input => input.value)).to.deep.equal(['size']);
+        });
       });
 
       it("ticks a group's not-sold chips with Tick all, and unticks them with Untick all", async () => {
