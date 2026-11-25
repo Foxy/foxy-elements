@@ -11,14 +11,18 @@ import type {
   ProductDefinition,
   ProductDefinitionImage,
   ProductModifier,
+  PendingCombination,
   ProductOption,
   QueuedImage,
 } from './types';
+import type { Combination } from './catalog';
 
 import { getResourceId } from '@foxy.io/sdk/core';
 import {
   ImageTooLargeError,
+  LIMITS,
   MAX_IMAGE_BYTES,
+  combinationKey,
   isRemoval,
   mergeModifiers,
   validateModifiers,
@@ -108,6 +112,10 @@ export class ProductForm extends Base<Data> {
       __variants: { attribute: false },
       __identifiersShown: { attribute: false },
       __queuedImages: { attribute: false },
+      __ticked: { attribute: false },
+      __declined: { attribute: false },
+      __marked: { attribute: false },
+      skuPattern: { attribute: false },
       failedImageUploads: { attribute: false },
     };
   }
@@ -218,7 +226,22 @@ export class ProductForm extends Base<Data> {
   /** The names of the queued files the save that created the product couldn't upload. */
   failedImageUploads: string[] = [];
 
+  /**
+   * The SKU pattern for the combinations made on save, such as `{parent}-{size}-{color}`.
+   * Empty means the default for the edited options.
+   */
+  skuPattern = '';
+
   private __queuedImages: QueuedImage[] = [];
+
+  /** The combinations the merchant ticked to make on save. */
+  private __ticked: PendingCombination[] = [];
+
+  /** The keys of re-made combinations the merchant unticked. */
+  private __declined: string[] = [];
+
+  /** The `self` links of the variants marked for deletion on save. */
+  private __marked: string[] = [];
 
   private __nextQueuedImageId = 0;
 
@@ -885,11 +908,13 @@ export class ProductForm extends Base<Data> {
     return this.__variantsToDeleteBy(this.form);
   }
 
-  /** Whether the product has changes that aren't saved, queued images included. */
+  /** Whether the product has changes that aren't saved, queued images, ticked combinations and marked variants included. */
   get hasChanges(): boolean {
     return (
       // The form's first update is sent while it is still being constructed.
       (this.__queuedImages ?? []).length > 0 ||
+      (this.__ticked ?? []).length > 0 ||
+      (this.__marked ?? []).length > 0 ||
       this.in({ idle: { snapshot: 'dirty' } }) ||
       this.in({ idle: { template: 'dirty' } })
     );
@@ -964,6 +989,209 @@ export class ProductForm extends Base<Data> {
     }
   }
 
+  /** The combinations a save will make: the ticked ones, and those re-made from variants a change to the options deletes. */
+  get pendingCombinations(): readonly PendingCombination[] {
+    const declined = this.__declined ?? [];
+    const remade = this.__remadeBy(this.form).filter(
+      ({ values }) => !declined.includes(combinationKey(values))
+    );
+    return [...remade, ...(this.__ticked ?? [])];
+  }
+
+  /** The `self` links of the variants a save will delete because the merchant marked them. */
+  get variantsMarkedForDeletion(): readonly string[] {
+    return this.__marked ?? [];
+  }
+
+  /** How many more variants the product can have after the save, which is the limit less those that stay and those to make. */
+  get variantLimitLeft(): number {
+    const staying = this.variants.length - this.variantsToDelete.length;
+    return LIMITS.variants - staying - this.pendingCombinations.length;
+  }
+
+  /** Makes a combination on save. Does nothing for one that has a variant, or past the limit. */
+  tickCombination(values: Combination): void {
+    this.tickCombinations([values]);
+  }
+
+  /** Makes each combination on save, all or none: none if they'd take the product past the limit. */
+  tickCombinations(list: Combination[]): void {
+    const options = this.form.definition?.options ?? [];
+    const sold = new Set(this.variants.map(v => combinationKey(v.option_values ?? {})));
+    const pending = new Set(this.pendingCombinations.map(p => combinationKey(p.values)));
+    const wanted = new Map<string, Combination>();
+
+    for (const values of list) {
+      const declared = this.__declared(options, values);
+      const key = declared && combinationKey(declared);
+      if (declared && key && !sold.has(key) && !pending.has(key)) wanted.set(key, declared);
+    }
+
+    if (wanted.size === 0 || wanted.size > this.variantLimitLeft) return;
+
+    const back = this.__declined.filter(key => wanted.has(key));
+    this.__declined = this.__declined.filter(key => !back.includes(key));
+    this.__ticked = [
+      ...this.__ticked,
+      ...[...wanted].filter(([key]) => !back.includes(key)).map(([, values]) => ({ values })),
+    ];
+    this.dispatchEvent(new CustomEvent('update'));
+  }
+
+  /** Stops making a combination on save. */
+  untickCombination(values: Combination): void {
+    const key = combinationKey(values);
+    const remade = this.__remadeBy(this.form).some(p => combinationKey(p.values) === key);
+    this.__ticked = this.__ticked.filter(p => combinationKey(p.values) !== key);
+    if (remade && !this.__declined.includes(key)) this.__declined = [...this.__declined, key];
+    this.dispatchEvent(new CustomEvent('update'));
+  }
+
+  /** Deletes a variant on save. */
+  markVariantForDeletion(href: string): void {
+    const exists = this.variants.some(v => v._links.self.href === href);
+    if (!exists || this.__marked.includes(href)) return;
+    this.__marked = [...this.__marked, href];
+    this.dispatchEvent(new CustomEvent('update'));
+  }
+
+  /** Keeps a variant marked for deletion. */
+  unmarkVariantForDeletion(href: string): void {
+    this.__marked = this.__marked.filter(marked => marked !== href);
+    this.dispatchEvent(new CustomEvent('update'));
+  }
+
+  /** Applies an edit, then drops what it leaves pointing at values that are gone. */
+  edit(changes: Partial<Data>): void {
+    super.edit(changes);
+    this.__reconcile();
+  }
+
+  /** Drops ticks, declined re-makes and marks whose combination or variant no longer exists. */
+  private __reconcile() {
+    // The form's first edit comes while it is still being constructed.
+    if (!this.__ticked) return;
+
+    const options = this.form.definition?.options ?? [];
+    const remade = new Set(this.__remadeBy(this.form).map(p => combinationKey(p.values)));
+    const lost = new Set(this.__lostBy(this.form));
+
+    this.__ticked = this.__ticked.flatMap(tick => {
+      const values = this.__declared(options, tick.values);
+      return values ? [{ values }] : [];
+    });
+    this.__declined = this.__declined.filter(key => remade.has(key));
+    this.__marked = this.__marked.filter(href =>
+      this.variants.some(v => v._links.self.href === href && !lost.has(v))
+    );
+  }
+
+  /** The combination with each value as the options declare it, or `null` if one isn't theirs. */
+  private __declared(options: ProductOption[], values: Combination): Combination | null {
+    if (!options.length || Object.keys(values).some(name => !options.some(o => o.name === name))) {
+      return null;
+    }
+
+    const declared: Combination = {};
+    for (const option of options) {
+      const wanted = values[option.name]?.toLowerCase();
+      const found = option.values.find(v => v.value.toLowerCase() === wanted);
+      if (!found) return null;
+      declared[option.name] = found.value;
+    }
+
+    return declared;
+  }
+
+  /**
+   * The combinations to make again because of how the options were edited: for each variant,
+   * one per value of an option added to the saved ones, and one under the new value of a value
+   * renamed at the same position. Each carries the fields its variant sets.
+   */
+  private __remadeBy(form: Partial<Data>): PendingCombination[] {
+    const saved = this.__variants?.options ?? [];
+    const list = this.__variants?.list ?? [];
+    const edited = form.definition?.options ?? [];
+    // An option taken away deletes every variant, and none is re-made.
+    if (!list.length || saved.some(s => !edited.some(e => e.name === s.name))) return [];
+
+    const remade = new Map<string, PendingCombination>();
+    const added = edited.some(e => !saved.some(s => s.name === e.name));
+
+    for (const variant of list) {
+      let combinations: Combination[] = [{}];
+      let changed = added;
+      let gone = false;
+
+      for (const option of edited) {
+        const was = saved.find(s => s.name === option.name);
+        if (!was) {
+          combinations = combinations.flatMap(c =>
+            option.values.map(v => ({ ...c, [option.name]: v.value }))
+          );
+          continue;
+        }
+
+        const old = variant.option_values?.[option.name]?.toLowerCase();
+        let value = option.values.find(v => v.value.toLowerCase() === old);
+
+        if (!value) {
+          // Another value in the old one's place, which the option didn't have, is a rename.
+          const renamed = option.values[was.values.findIndex(v => v.value.toLowerCase() === old)];
+          const isNew = !was.values.some(
+            v => v.value.toLowerCase() === renamed?.value.toLowerCase()
+          );
+          if (renamed && isNew) [value, changed] = [renamed, true];
+        }
+
+        if (!value) {
+          gone = true;
+          break;
+        }
+
+        combinations = combinations.map(c => ({ ...c, [option.name]: value!.value }));
+      }
+
+      if (gone || !changed) continue;
+
+      const carry: Record<string, unknown> = {};
+      for (const key of ['price', 'weight', 'name', 'description', 'images'] as const) {
+        const own = variant.definition?.[key];
+        const empty =
+          own === undefined || own === null || own === '' || (Array.isArray(own) && !own.length);
+        if (!empty) carry[key] = own;
+      }
+
+      for (const values of combinations) {
+        const key = combinationKey(values);
+        if (remade.has(key)) continue;
+        remade.set(key, {
+          values,
+          ...(Object.keys(carry).length ? { carry: carry as PendingCombination['carry'] } : {}),
+          remade: true,
+        });
+      }
+    }
+
+    return [...remade.values()];
+  }
+
+  /** The variants that use an option or a value the edited options no longer have. */
+  private __lostBy(form: Partial<Data>): Data[] {
+    const saved = this.__variants?.options ?? [];
+    const edited = form.definition?.options ?? [];
+    if (!this.__variants?.list.length || !saved.length) return [];
+
+    return this.__variants.list.filter(variant =>
+      saved.some(option => {
+        const value = variant.option_values?.[option.name]?.toLowerCase();
+        if (value === undefined) return false;
+        const kept = edited.find(o => o.name === option.name);
+        return !kept?.values.some(v => v.value.toLowerCase() === value);
+      })
+    );
+  }
+
   /** Files picked for a product that isn't created yet, in the order picked. */
   get queuedImages(): readonly QueuedImage[] {
     return this.__queuedImages;
@@ -996,10 +1224,14 @@ export class ProductForm extends Base<Data> {
     this.dispatchEvent(new CustomEvent('update'));
   }
 
-  /** Drops the unsaved changes, queued files included. */
+  /** Drops the unsaved changes, queued files, ticked combinations, marked variants and the SKU pattern included. */
   undo(): void {
     for (const image of this.__queuedImages ?? []) URL.revokeObjectURL(image.preview);
     this.__queuedImages = [];
+    this.__ticked = [];
+    this.__declined = [];
+    this.__marked = [];
+    this.skuPattern = '';
     this.failedImageUploads = [];
     super.undo();
   }
@@ -1403,17 +1635,17 @@ export class ProductForm extends Base<Data> {
 
   // Validation runs inside the state machine, so this reads only the form it's given and fields.
   private __variantsToDeleteBy(form: Partial<Data>): Data[] {
-    const saved = this.__variants?.options ?? [];
-    const edited = form.definition?.options ?? [];
-    if (!this.__variants?.list.length || !saved.length) return [];
+    const list = this.__variants?.list ?? [];
+    if (!list.length) return [];
 
-    return this.__variants.list.filter(variant =>
-      saved.some(option => {
-        const value = variant.option_values?.[option.name]?.toLowerCase();
-        if (value === undefined) return false;
-        const kept = edited.find(o => o.name === option.name);
-        return !kept?.values.some(v => v.value.toLowerCase() === value);
-      })
+    const lost = this.__lostBy(form);
+    const marked = this.__marked ?? [];
+    const saved = this.__variants?.options ?? [];
+    // Adding an option re-makes every variant, which deletes the old one.
+    const adding = (form.definition?.options ?? []).some(e => !saved.some(s => s.name === e.name));
+
+    return list.filter(
+      variant => adding || lost.includes(variant) || marked.includes(variant._links.self.href)
     );
   }
 

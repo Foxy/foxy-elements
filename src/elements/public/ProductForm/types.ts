@@ -5,6 +5,7 @@ import type {
 
 import type { Graph, Resource } from '@foxy.io/sdk/core';
 import type { Rels } from '@foxy.io/sdk/backend';
+import type { Combination } from './catalog';
 
 // =============================================================================
 // definition.* shape
@@ -24,6 +25,16 @@ export interface QueuedImage {
   file: File;
   /** A local URL showing the file until it's uploaded. */
   preview: string;
+}
+
+/** A combination of option values a save makes a variant for. */
+export interface PendingCombination {
+  /** Each option's name and the value as declared. */
+  values: Combination;
+  /** The fields to give the variant, from the variant it grew from. */
+  carry?: Pick<ProductDefinition, 'price' | 'weight' | 'name' | 'description' | 'images'>;
+  /** Whether it grew from a variant the save deletes, rather than being ticked. */
+  remade?: boolean;
 }
 
 export interface ProductOptionValue {

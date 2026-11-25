@@ -3539,5 +3539,188 @@ describe('ProductForm', () => {
       expect(element.hiddenSelector.matches('general:kind', true)).to.be.true;
       expect(element.hiddenSelector.matches('general:template', true)).to.be.true;
     });
+
+    describe('combinations', () => {
+      const naturalM = { color: 'Natural', size: 'M' };
+      const optionsOf = (element: ProductForm) => element.form.definition!.options!;
+      const material = {
+        name: 'material',
+        values: [{ value: 'Cotton' }, { value: 'Linen' }],
+      };
+      const variantBySku = (element: ProductForm, sku: string) =>
+        element.variants.find(v => v.sku === sku)!;
+
+      it('ticks and unticks a combination, and counts it as a change', async () => {
+        const { element } = await load(1);
+        expect(element.hasChanges).to.be.false;
+
+        element.tickCombination(naturalM);
+        expect(element.pendingCombinations).to.deep.equal([{ values: naturalM }]);
+        expect(element.hasChanges).to.be.true;
+
+        element.untickCombination(naturalM);
+        expect(element.pendingCombinations).to.be.empty;
+        expect(element.hasChanges).to.be.false;
+
+        element.tickCombination({ color: 'Blue', size: 'S' });
+        expect(element.pendingCombinations).to.be.empty;
+      });
+
+      it('marks a variant for deletion and lists it in variantsToDelete', async () => {
+        const { element } = await load(1);
+        const variant = variantBySku(element, 'TSHIRT-BLUE-S');
+        const href = variant._links.self.href;
+
+        element.markVariantForDeletion(href);
+        expect(element.variantsMarkedForDeletion).to.deep.equal([href]);
+        expect(element.variantsToDelete.map(v => v.sku)).to.deep.equal(['TSHIRT-BLUE-S']);
+        expect(element.hasChanges).to.be.true;
+
+        element.unmarkVariantForDeletion(href);
+        expect(element.variantsToDelete).to.be.empty;
+        expect(element.hasChanges).to.be.false;
+      });
+
+      it('drops pending ticks and marks whose value is removed', async () => {
+        const { element } = await load(1);
+        element.tickCombination(naturalM);
+        element.markVariantForDeletion(variantBySku(element, 'TSHIRT-RED-L')._links.self.href);
+
+        const color = optionsOf(element)[0];
+        const values = color.values.filter(v => v.value !== 'Natural' && v.value !== 'Red');
+        element.edit({
+          definition: {
+            ...element.form.definition,
+            options: [{ ...color, values }, ...optionsOf(element).slice(1)],
+          },
+        });
+
+        expect(element.pendingCombinations).to.be.empty;
+        expect(element.variantsMarkedForDeletion).to.be.empty;
+      });
+
+      describe('adding an option to live variants', () => {
+        const addMaterial = (element: ProductForm) =>
+          element.edit({
+            definition: {
+              ...element.form.definition,
+              options: [...optionsOf(element), material],
+            },
+          });
+
+        it('ticks one combination per new value for each, carrying its own fields', async () => {
+          const { element } = await load(1);
+          const blueS = variantBySku(element, 'TSHIRT-BLUE-S');
+          blueS.definition = { ...blueS.definition, price: '30.00' };
+
+          addMaterial(element);
+
+          const pending = element.pendingCombinations;
+          expect(pending).to.have.length(4);
+          expect(pending.every(p => p.remade)).to.be.true;
+          const fromBlueS = pending.filter(p => p.values.color === 'Blue');
+          expect(fromBlueS).to.have.length(2);
+          expect(fromBlueS.every(p => p.carry?.price === '30.00')).to.be.true;
+          expect(element.variantsToDelete.map(v => v.sku).sort()).to.deep.equal([
+            'TSHIRT-BLUE-S',
+            'TSHIRT-RED-L',
+          ]);
+        });
+
+        it('leaves nothing pending once the option is removed again', async () => {
+          const { element } = await load(1);
+          addMaterial(element);
+          element.edit({
+            definition: {
+              ...element.form.definition,
+              options: optionsOf(element).filter(o => o.name !== 'material'),
+            },
+          });
+
+          expect(element.pendingCombinations).to.be.empty;
+          expect(element.variantsToDelete).to.be.empty;
+        });
+
+        it('keeps a re-made combination unticked through later edits', async () => {
+          const { element } = await load(1);
+          addMaterial(element);
+          const values = { color: 'Blue', size: 'S', material: 'Cotton' };
+          element.untickCombination(values);
+          expect(element.pendingCombinations).to.have.length(3);
+
+          element.edit({
+            definition: {
+              ...element.form.definition,
+              options: optionsOf(element).map(o =>
+                o.name === 'material' ? { ...o, label: 'Fabric' } : o
+              ),
+            },
+          });
+
+          expect(element.pendingCombinations).to.have.length(3);
+          element.tickCombination(values);
+          expect(element.pendingCombinations).to.have.length(4);
+        });
+      });
+
+      describe('renaming a value', () => {
+        const rename = (element: ProductForm, from: string, to: string) =>
+          element.edit({
+            definition: {
+              ...element.form.definition,
+              options: optionsOf(element).map(o =>
+                o.name === 'color'
+                  ? {
+                      ...o,
+                      values: o.values.map(v => (v.value === from ? { ...v, value: to } : v)),
+                    }
+                  : o
+              ),
+            },
+          });
+
+        it('re-makes its variants under the new value', async () => {
+          const { element } = await load(1);
+          const redL = variantBySku(element, 'TSHIRT-RED-L');
+          redL.definition = { ...redL.definition, price: '25.00', name: 'Red tee' };
+
+          rename(element, 'Red', 'Crimson');
+
+          expect(element.pendingCombinations).to.deep.equal([
+            {
+              values: { color: 'Crimson', size: 'L' },
+              carry: { price: '25.00', name: 'Red tee' },
+              remade: true,
+            },
+          ]);
+          expect(element.variantsToDelete.map(v => v.sku)).to.deep.equal(['TSHIRT-RED-L']);
+        });
+
+        it('does nothing for a change of case alone', async () => {
+          const { element } = await load(1);
+          rename(element, 'Blue', 'blue');
+
+          expect(element.pendingCombinations).to.be.empty;
+          expect(element.variantsToDelete).to.be.empty;
+        });
+      });
+
+      it('clears pending changes and the SKU pattern on undo and discard', async () => {
+        const { element } = await load(1);
+        const href = variantBySku(element, 'TSHIRT-BLUE-S')._links.self.href;
+
+        for (const clear of [() => element.undo(), () => element.discard()]) {
+          element.tickCombination(naturalM);
+          element.markVariantForDeletion(href);
+          element.skuPattern = '{parent}-{color}-{size}';
+          clear();
+
+          expect(element.pendingCombinations).to.be.empty;
+          expect(element.variantsMarkedForDeletion).to.be.empty;
+          expect(element.skuPattern).to.equal('');
+          expect(element.hasChanges).to.be.false;
+        }
+      });
+    });
   });
 });
