@@ -481,9 +481,9 @@
     }
   },
   "stock-rules": {
-    "label": "Stock rules",
-    "helper_text": "Other stock this product takes when it's bought, such as a full pass taking a place on each day. Its own stock level, if it has one, still counts.",
-    "delete_header": "Remove stock rule?",
+    "label": "Uses stock from",
+    "helper_text": "",
+    "delete_header": "Stop using this product's stock?",
     "delete_message": "Purchases will stop drawing on that product's stock.",
     "delete_confirm": "Remove",
     "delete_cancel": "Cancel",
@@ -495,10 +495,11 @@
       "pagination": "{{from}}-{{to}} out of {{total}}",
       "page_number": "Page number:",
       "select": "Select",
-      "create_button_text": "Add a stock rule",
+      "create_button_text": "Add a product",
       "card": {
-        "multiplier": "× {{count}}",
-        "multiplier_zero": "Doesn't count against stock",
+        "units": "{{count}} unit",
+        "units_plural": "{{count}} units",
+        "units_none": "No units",
         "spinner": {
           "loading_busy": "Loading",
           "loading_empty": "No data",
@@ -510,8 +511,8 @@
     "dialog": {
       "close": "Close",
       "cancel": "Cancel",
-      "header_update": "Stock rule",
-      "header_create": "New stock rule",
+      "header_update": "Uses stock from",
+      "header_create": "Add a product",
       "save": "Save",
       "undo_header": "Unsaved changes",
       "undo_message": "You haven’t saved your changes. What would you like to do with them?",
@@ -519,8 +520,8 @@
       "undo_confirm": "Discard",
       "product-stock-rule-form": {
         "header": {
-          "title_existing": "Stock rule",
-          "title_new": "New stock rule",
+          "title_existing": "Uses stock from",
+          "title_new": "Add a product",
           "subtitle": "",
           "copy-id": {
             "failed_to_copy": "Failed to copy",
@@ -608,7 +609,7 @@
         "delete": {
           "delete": "Delete",
           "cancel": "Cancel",
-          "delete_prompt": "Delete this stock rule? Rules can't be changed, so delete one and create it again to change it."
+          "delete_prompt": "Stop using this product's stock? The units can't be changed, so remove the product and add it again to change them."
         },
         "submit": {
           "caption": "Save changes"
@@ -628,8 +629,8 @@
       "loading_empty": "No tags yet",
       "loading_error": "Unknown error"
     },
-    "total_items": "{{ count }} stock rule",
-    "total_items_plural": "{{ count }} stock rules"
+    "total_items": "{{ count }} product",
+    "total_items_plural": "{{ count }} products"
   },
   "tags": {
     "label": "Tags",

@@ -769,9 +769,10 @@ export class ProductForm extends Base<Data> {
         ? ''
         : this.__renderSection(
             'stock-rules',
-            // The list draws its own title, description and Add button, as a section's header.
+            // The list draws its own title, count and Add button, collapsed until opened.
             html`
               <foxy-internal-async-list-control
+                layout="details"
                 infer="stock-rules"
                 first=${ifDefined(this.data?._links['fx:product_stock_rules']?.href)}
                 item="foxy-product-stock-rule-card"

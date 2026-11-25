@@ -1,6 +1,7 @@
 {
-  "multiplier": "× {{count}}",
-  "multiplier_zero": "Doesn't count against stock",
+  "units": "{{count}} unit",
+  "units_plural": "{{count}} units",
+  "units_none": "No units",
   "spinner": {
     "loading_busy": "Loading",
     "loading_empty": "No data",

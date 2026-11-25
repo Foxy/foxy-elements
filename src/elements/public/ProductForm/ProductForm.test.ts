@@ -157,7 +157,7 @@ describe('ProductForm', () => {
       const list = section.querySelector(
         'foxy-internal-async-list-control[infer="stock-rules"]'
       ) as HTMLElement & { formProps: Record<string, unknown> };
-      expect(list, 'not collapsible').to.not.have.attribute('layout');
+      expect(list, 'collapsible').to.have.attribute('layout', 'details');
       expect(list).to.have.attribute('item', 'foxy-product-stock-rule-card');
       expect(list).to.have.attribute('form', 'foxy-product-stock-rule-form');
       expect(list.formProps).to.deep.equal({ products: 'https://demo.api/hapi/stores/0/products' });

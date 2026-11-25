@@ -12,8 +12,8 @@ const NS = 'product-stock-rule-card';
 const Base = TranslatableMixin(TwoLineCard, NS);
 
 /**
- * Card element displaying a product stock rule (`fx:product_stock_rule`):
- * the product whose stock a purchase draws on, and how many units it takes.
+ * Card element displaying a product stock rule (`fx:product_stock_rule`): the
+ * product whose stock a purchase takes from, and how many units it takes.
  *
  * @element foxy-product-stock-rule-card
  * @since 1.62.0
@@ -33,29 +33,29 @@ export class ProductStockRuleCard extends Base<Data> {
       </foxy-nucleon>
 
       ${super.renderBody({
-        title: () => {
-          const target = this.__target;
-          const name = target?.compiled_definition?.name ?? target?.definition?.name;
-          return html`${name || target?.sku || ''}`;
-        },
-        subtitle: data => {
-          const multiplier = html`
-            <foxy-i18n
-              infer=""
-              key=${data.multiplier === 0 ? 'multiplier_zero' : 'multiplier'}
-              .options=${{ count: data.multiplier }}
-            >
-            </foxy-i18n>
-          `;
-
-          return this.__target?.sku ? html`${this.__target.sku} · ${multiplier}` : multiplier;
-        },
+        title: () => html`${this.__targetName}`,
+        subtitle: data => html`
+          <foxy-i18n
+            infer=""
+            key=${data.multiplier === 0 ? 'units_none' : 'units'}
+            .options=${{ count: data.multiplier }}
+          >
+          </foxy-i18n>
+        `,
       })}
     `;
   }
 
   get isBodyReady(): boolean {
     return super.isBodyReady && !!this.__target;
+  }
+
+  /** The target's name with its SKU, the SKU alone without a name, or the name alone when it's the SKU. */
+  private get __targetName(): string {
+    const target = this.__target;
+    const name = target?.compiled_definition?.name || target?.definition?.name || '';
+    const sku = target?.sku ?? '';
+    return name && sku && name !== sku ? `${name} (${sku})` : name || sku;
   }
 
   private get __target() {

@@ -38,7 +38,7 @@ describe('ProductStockRuleCard', () => {
     expect(new ProductStockRuleCard()).to.be.instanceOf(TwoLineCard);
   });
 
-  it("renders the target product's name and SKU, and the multiplier", async () => {
+  it('names the target by name and SKU, and the units it takes below', async () => {
     const router = createRouter();
     const data = await getTestData<Data>('https://demo.api/hapi/product_stock_rules/0', router);
     data.multiplier = 6;
@@ -53,16 +53,13 @@ describe('ProductStockRuleCard', () => {
 
     await waitUntil(() => element.isBodyReady, '', { timeout: 5000 });
     const title = element.renderRoot.querySelector('[data-testid="title"]');
-    const subtitle = element.renderRoot.querySelector('[data-testid="subtitle"]');
-    const multiplier = subtitle?.querySelector('foxy-i18n');
-
-    expect(title).to.include.text('Foxy Tee');
-    expect(subtitle).to.include.text('TSHIRT');
-    expect(multiplier).to.have.attribute('key', 'multiplier');
-    expect(multiplier).to.have.deep.property('options', { count: 6 });
+    const units = element.renderRoot.querySelector('[data-testid="subtitle"] foxy-i18n');
+    expect(title).to.include.text('Foxy Tee (TSHIRT)');
+    expect(units).to.have.attribute('key', 'units');
+    expect(units).to.have.deep.property('options', { count: 6 });
   });
 
-  it('says a multiplier of 0 counts against nothing', async () => {
+  it('says a multiplier of 0 takes no units', async () => {
     const router = createRouter();
     const data = await getTestData<Data>('https://demo.api/hapi/product_stock_rules/0', router);
     data.multiplier = 0;
@@ -76,7 +73,7 @@ describe('ProductStockRuleCard', () => {
     `);
 
     await waitUntil(() => element.isBodyReady, '', { timeout: 5000 });
-    const multiplier = element.renderRoot.querySelector('[data-testid="subtitle"] foxy-i18n');
-    expect(multiplier).to.have.attribute('key', 'multiplier_zero');
+    const units = element.renderRoot.querySelector('[data-testid="subtitle"] foxy-i18n');
+    expect(units).to.have.attribute('key', 'units_none');
   });
 });
