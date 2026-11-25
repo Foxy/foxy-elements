@@ -8,6 +8,9 @@ export function createRouter(): Router {
 
   router.all('/:prefix/empty', async ({ url }: HandlerContext) => {
     const status = parseInt(url.searchParams.get('status') ?? '200');
+    // `delay` in ms answers late, as a slow network would.
+    const delay = parseInt(url.searchParams.get('delay') ?? '0');
+    if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
     return new Response(null, { status });
   });
 
