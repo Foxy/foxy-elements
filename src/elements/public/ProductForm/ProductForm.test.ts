@@ -3927,6 +3927,23 @@ describe('ProductForm', () => {
         expect(element.variants).to.have.length(4);
       });
 
+      it('forgets a mark when its variant is deleted elsewhere', async () => {
+        const { element, router } = await load(1);
+        const href = variantBySku(element, 'TSHIRT-RED-L')._links.self.href;
+        element.markVariantForDeletion(href);
+        expect(element.hasChanges).to.be.true;
+
+        await router.handleRequest(new Request(href, { method: 'DELETE' }))?.handlerPromise;
+        // What the variant's own dialog tells the others after deleting it.
+        NucleonElement.Rumour(element.group).share({ source: href, data: null });
+
+        await waitUntil(() => element.variantsMarkedForDeletion.length === 0, '', {
+          timeout: 5000,
+        });
+        expect(element.variants.map(v => v.sku)).to.deep.equal(['TSHIRT-BLUE-S']);
+        expect(element.hasChanges).to.be.false;
+      });
+
       it('drops pending changes and the SKU pattern when another product loads', async () => {
         const { element } = await load(1);
         element.tickCombination(naturalM);

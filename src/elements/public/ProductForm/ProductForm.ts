@@ -1331,7 +1331,15 @@ export class ProductForm extends Base<Data> {
   }
 
   private async __reloadVariants() {
-    if (this.data) this.__variants = await this.__loadVariants(this.data);
+    if (!this.data) return;
+    this.__variants = await this.__loadVariants(this.data);
+    // A variant marked for deletion may be gone already, deleted elsewhere.
+    const marked = this.__marked.filter(href =>
+      this.variants.some(v => v._links.self.href === href)
+    );
+    if (marked.length === this.__marked.length) return;
+    this.__marked = marked;
+    this.dispatchEvent(new CustomEvent('update'));
   }
 
   connectedCallback(): void {
@@ -1970,7 +1978,6 @@ export class ProductForm extends Base<Data> {
       // Nothing is saved yet, so the save fails, with the variants that are left to make again.
       if (deleted.length) {
         await this.__reloadVariants();
-        this.__marked = this.__marked.filter(href => !deleted.includes(href));
         this.__deleteConfirmed = '';
         this.__shareVariantsChanged();
       }
