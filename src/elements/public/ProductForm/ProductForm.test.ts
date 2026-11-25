@@ -2234,6 +2234,10 @@ describe('ProductForm', () => {
       updateComplete: Promise<unknown>;
       requestUpdate: () => Promise<unknown>;
       renderRoot: ShadowRoot;
+      // What the options control offers other controls.
+      layout: 'editor' | null;
+      openEditor: (index: number, opener: HTMLElement, focusNewValue?: boolean) => Promise<void>;
+      addOption: (opener: HTMLElement) => Promise<void>;
     };
 
     async function load(
@@ -2299,6 +2303,9 @@ describe('ProductForm', () => {
       ) as HTMLElement[];
     };
 
+    // What focus returns to when an option editor closes.
+    const opener = () => document.createElement('button');
+
     const buttonsIn = (root: ParentNode, text: string) =>
       Array.from(root.querySelectorAll('button')).filter(b => b.textContent?.trim() === text);
 
@@ -2315,7 +2322,7 @@ describe('ProductForm', () => {
       element.edit({ definition: { name: 'Organic Cotton Tee' } });
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
 
-      (byTestId(options.renderRoot, 'add-option')[0] as HTMLElement).click();
+      void options.addOption(opener());
       await settle(element, options);
       const name = byTestId(options.renderRoot, 'option-name')[0] as HTMLInputElement;
       name.value = 'size';
@@ -2399,7 +2406,7 @@ describe('ProductForm', () => {
       const name = () => byTestId(root, 'option-name')[0] as HTMLElement & { invalid: boolean };
       const marked = () => byTestId(root, 'row-errors').map(node => node.textContent!.trim());
 
-      (byTestId(root, 'add-option')[0] as HTMLElement).click();
+      void options.addOption(opener());
       await settle(element, options);
       expect(name().invalid, 'fresh name').to.be.false;
       expect(marked(), 'fresh value').to.deep.equal([]);
@@ -2418,7 +2425,7 @@ describe('ProductForm', () => {
       await dialog.hide();
       await settle(element, options);
       expect(byTestId(root, 'option-error')[0], 'in its row').to.include.text('v8n_');
-      byTestId(root, 'manage-option')[0].click();
+      void options.openEditor(0, opener());
       await settle(element, options);
       expect(marked()[0]).to.include('v8n_value_required');
     });
@@ -2461,6 +2468,36 @@ describe('ProductForm', () => {
       ).to.deep.equal(['size']);
     });
 
+    it('opens an option editor on request, with a new empty value focused if asked', async () => {
+      const { element } = await load(1);
+      const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
+      const before = element.form.definition!.options![1].values.length;
+
+      void options.openEditor(1, opener(), true);
+      await settle(element, options);
+      const values = element.form.definition!.options![1].values;
+      expect(values).to.have.length(before + 1);
+      expect(values[before]).to.deep.equal({ value: '' });
+      const fields = byTestId(options.renderRoot, 'value-value') as HTMLInputElement[];
+      expect(fields).to.have.length(before + 1);
+      expect(editorRoot(options).activeElement).to.equal(fields[before]);
+    });
+
+    it('draws only its dialog in the editor layout', async () => {
+      const { element } = await load(1);
+      const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
+      options.layout = 'editor';
+      await settle(element, options);
+
+      expect(byTestId(options.renderRoot, 'options-title')).to.have.length(0);
+      expect(byTestId(options.renderRoot, 'option')).to.have.length(0);
+      expect(byTestId(options.renderRoot, 'option-dialog')).to.have.length(1);
+
+      void options.openEditor(0, opener());
+      await settle(element, options);
+      expect(byTestId(options.renderRoot, 'option-editor')).to.have.length(1);
+    });
+
     it('adds an option in its editor, and drops it if the editor closes untouched', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
@@ -2468,7 +2505,7 @@ describe('ProductForm', () => {
       expect(add.localName).to.equal('foxy-internal-button');
       expect(add).to.have.attribute('theme', 'tertiary-inline');
 
-      add.click();
+      void options.addOption(add);
       await settle(element, options);
       const dialog = byTestId(options.renderRoot, 'option-dialog')[0] as HTMLElement & {
         open: boolean;
@@ -2489,7 +2526,7 @@ describe('ProductForm', () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
       const modifiers = (await control(element, 'foxy-internal-product-form-modifiers-control'))!;
-      (byTestId(options.renderRoot, 'add-option')[0] as HTMLElement).click();
+      void options.addOption(opener());
       (byTestId(modifiers.renderRoot, 'add-modifier')[0] as HTMLElement).click();
       await settle(element, options);
       await settle(element, modifiers);
@@ -2523,7 +2560,7 @@ describe('ProductForm', () => {
     it('adds a value without losing the one still being typed', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
-      (byTestId(options.renderRoot, 'add-option')[0] as HTMLElement).click();
+      void options.addOption(opener());
       await settle(element, options);
 
       // Typed but not yet saved: a field saves when focus leaves it.
@@ -2573,7 +2610,7 @@ describe('ProductForm', () => {
       } as Data;
       await element.requestUpdate();
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
-      byTestId(options.renderRoot, 'manage-option')[0].click();
+      void options.openEditor(0, opener());
       await settle(element, options);
       const values = () => element.form.definition!.options![0].values;
       return { element, options, values };
@@ -3506,7 +3543,7 @@ describe('ProductForm', () => {
       expect(byTestId(root, 'option-editor'), 'saved options start closed').to.have.length(0);
       expect(byTestId(root, 'value-chip').length).to.be.greaterThan(2);
 
-      byTestId(root, 'manage-option')[0].click();
+      void options.openEditor(0, opener());
       await settle(element, options);
       const used = byTestId(root, 'value-used-by').map(node => node.textContent!.trim());
       expect(used).to.include('used_by');

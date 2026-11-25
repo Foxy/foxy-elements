@@ -47,6 +47,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
   static get properties(): PropertyDeclarations {
     return {
       ...super.properties,
+      layout: {},
       modifierNames: { attribute: false },
       savedOptions: { attribute: false },
       variants: { attribute: false },
@@ -102,6 +103,9 @@ export class InternalProductFormOptionsControl extends InternalControl {
       `,
     ];
   }
+
+  /** `'editor'` draws only the option editor's dialog, for another control to open. */
+  layout: 'editor' | null = null;
 
   /** Names of the product's compiled modifiers, which an option can't share. */
   modifierNames: string[] = [];
@@ -160,36 +164,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
     const editing = this.__editing === null ? undefined : options[this.__editing];
     const editingIsNew = !!editing && !this.savedOptions.some(o => o.name === editing.name);
 
-    return html`
-      <div class="leading-s mb-s">
-        <p class="font-medium text-body text-l" data-testid="options-title">${this.t('label')}</p>
-        ${note}
-      </div>
-
-      <foxy-internal-summary-control infer="" data-testid="options" .label=${''} .helperText=${''}>
-        ${options.map((option, index) => this.__renderOption(option, index, locked, error, errors))}
-        ${this.__renderRemovedOptions(options, locked)}
-        ${locked
-          ? ''
-          : html`
-              <div class="flex flex-wrap items-center" style="gap: 0.75rem">
-                <foxy-internal-button
-                  theme="tertiary-inline"
-                  class="text-m"
-                  data-testid="add-option"
-                  aria-haspopup="dialog"
-                  ?disabled=${options.length >= LIMITS.options || this.variants.length > 0}
-                  @click=${(evt: Event) => this.__addOption(evt.currentTarget as HTMLElement)}
-                >
-                  ${this.t('add_option')} ${inlineIcon('add', 'add-option-icon')}
-                </foxy-internal-button>
-                <span class="text-s text-secondary" data-testid="options-used">
-                  ${this.t('used', { count: options.length, limit: LIMITS.options })}
-                </span>
-              </div>
-            `}
-      </foxy-internal-summary-control>
-
+    const dialog = html`
       <foxy-internal-product-form-dialog
         infer=""
         data-testid="option-dialog"
@@ -216,6 +191,40 @@ export class InternalProductFormOptionsControl extends InternalControl {
         @hide=${() => this.__closeEditor()}
       >
       </foxy-internal-product-form-dialog>
+    `;
+    if (this.layout === 'editor') return dialog;
+
+    return html`
+      <div class="leading-s mb-s">
+        <p class="font-medium text-body text-l" data-testid="options-title">${this.t('label')}</p>
+        ${note}
+      </div>
+
+      <foxy-internal-summary-control infer="" data-testid="options" .label=${''} .helperText=${''}>
+        ${options.map((option, index) => this.__renderOption(option, index, locked, error, errors))}
+        ${this.__renderRemovedOptions(options, locked)}
+        ${locked
+          ? ''
+          : html`
+              <div class="flex flex-wrap items-center" style="gap: 0.75rem">
+                <foxy-internal-button
+                  theme="tertiary-inline"
+                  class="text-m"
+                  data-testid="add-option"
+                  aria-haspopup="dialog"
+                  ?disabled=${options.length >= LIMITS.options || this.variants.length > 0}
+                  @click=${(evt: Event) => this.addOption(evt.currentTarget as HTMLElement)}
+                >
+                  ${this.t('add_option')} ${inlineIcon('add', 'add-option-icon')}
+                </foxy-internal-button>
+                <span class="text-s text-secondary" data-testid="options-used">
+                  ${this.t('used', { count: options.length, limit: LIMITS.options })}
+                </span>
+              </div>
+            `}
+      </foxy-internal-summary-control>
+
+      ${dialog}
     `;
   }
 
@@ -330,7 +339,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
           if (locked) return;
           const row = evt.currentTarget as HTMLElement;
           const opener = row.querySelector<HTMLElement>('[data-testid="manage-option"]');
-          if (opener) this.__openEditor(index, opener);
+          if (opener) this.openEditor(index, opener);
         }}
       >
         ${locked
@@ -811,20 +820,25 @@ export class InternalProductFormOptionsControl extends InternalControl {
     return (this.__dialog?.renderRoot ?? this.renderRoot) as ShadowRoot;
   }
 
-  private __openEditor(index: number, opener: HTMLElement) {
+  /**
+   * Opens the editor of the option at `index`. Focus returns to `opener` when
+   * it closes. With `focusNewValue`, the option gains an empty value that takes focus.
+   */
+  async openEditor(index: number, opener: HTMLElement, focusNewValue = false): Promise<void> {
     this.__commitField();
     this.__editing = index;
     this.__dialog?.show(opener);
+    if (focusNewValue) await this.__addValue(index);
   }
 
   /** Adds an empty option and opens its editor. */
-  private async __addOption(opener: HTMLElement) {
+  async addOption(opener: HTMLElement): Promise<void> {
     this.__commitField();
     const index = this.__options.length;
     this.__setOptions([...this.__options, { name: '', values: [{ value: '' }] }]);
     await (this.nucleon as LitElement | null)?.updateComplete;
     await this.updateComplete;
-    this.__openEditor(index, opener);
+    await this.openEditor(index, opener);
   }
 
   /**
