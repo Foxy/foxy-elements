@@ -1353,7 +1353,48 @@ describe('ProductForm', () => {
     const back = { src: 'https://images.example.test/tee-back.jpg', alt: 'Black tee, back' };
     const detail = { src: 'https://images.example.test/tee-hem.jpg', alt: 'Hem stitching' };
 
-    async function withImages(uploadLink = false) {
+    type AddDialog = HTMLElement & {
+      open: boolean;
+      alert: boolean;
+      closable: boolean;
+      header: string;
+      renderRoot: ShadowRoot;
+    };
+
+    /** Opens the add dialog, which draws outside the form, and finds what is in it. */
+    async function openAdd(control: ImagesControl) {
+      const dialog = control.renderRoot.querySelector(
+        '[data-testid="images-add-dialog"]'
+      ) as AddDialog;
+      const find = <T extends HTMLElement = HTMLElement>(testid: string) =>
+        dialog.renderRoot.querySelector<T>(`[data-testid="${testid}"]`);
+      const opener = control.renderRoot.querySelector<HTMLElement>('[data-testid="images-add"]')!;
+      opener.click();
+      await waitUntil(() => dialog.open && !!find('images-url-input'), 'the add dialog opens');
+
+      /** Types in the URL field, a summary item, and presses Enter if asked. */
+      const typeUrl = async (value: string, enter = false) => {
+        const field = find('images-url-input') as HTMLElement & {
+          renderRoot: ShadowRoot;
+          updateComplete: Promise<unknown>;
+        };
+        await field.updateComplete;
+        const input = field.renderRoot.querySelector('input')!;
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        if (enter) {
+          const init = { key: 'Enter', bubbles: true, composed: true, cancelable: true };
+          input.dispatchEvent(new KeyboardEvent('keydown', init));
+        }
+        await control.requestUpdate();
+        await (dialog as unknown as ImagesControl).updateComplete;
+      };
+
+      return { dialog, find, opener, typeUrl };
+    }
+
+    /** A form with three images, with the list's editing on unless asked otherwise. */
+    async function withImages(uploadLink = false, editing = true) {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const product = await getTestData<Data>('https://demo.api/hapi/products/0', createRouter());
       // The mock product has an upload link; these tests add their own when they want one.
@@ -1385,105 +1426,366 @@ describe('ProductForm', () => {
         await element.requestUpdate();
         await control.requestUpdate();
       };
+      if (editing) {
+        all('images-edit-toggle')[0].click();
+        await control.requestUpdate();
+      }
       return { element, control, all, settle };
     }
 
-    it('moves an image left or right with buttons named for what they do', async () => {
-      const { element, all, settle } = await withImages();
+    it('opens an image from its row, and drags and removes only while editing', async () => {
+      const { control, all } = await withImages(false, false);
+      const toggle = all('images-edit-toggle')[0];
+      expect(toggle).to.have.attribute('aria-pressed', 'false');
+      expect(toggle).to.include.text('reorder');
+      const title = control.renderRoot.querySelector('[data-testid="images-title"]')!;
+      expect(title).to.include.text('label');
+      const middle = (el: Element) => {
+        const box = el.getBoundingClientRect();
+        return box.top + box.height / 2;
+      };
+      expect(middle(toggle), 'centred on the title line').to.be.closeTo(middle(title), 1);
+      expect(toggle.localName).to.equal('foxy-internal-button');
+      expect(toggle).to.have.attribute('theme', 'tertiary-inline');
+      expect(getComputedStyle(toggle).fontSize, 'body text size').to.equal(
+        getComputedStyle(control.renderRoot.querySelector('[data-testid="image-alt"]')!).fontSize
+      );
+      expect(title.parentElement!.getBoundingClientRect().height, 'no taller for it').to.equal(
+        title.getBoundingClientRect().height
+      );
 
-      expect(all('image-move-left').map(b => b.disabled)).to.deep.equal([true, false, false]);
-      expect(all('image-move-right').map(b => b.disabled)).to.deep.equal([false, false, true]);
-      for (const testid of ['image-move-left', 'image-move-right', 'image-remove']) {
-        for (const button of all(testid)) {
-          expect(button.getAttribute('aria-label'), testid).to.be.a('string').and.not.be.empty;
-          expect(button.textContent!.trim(), 'shows an icon, not words').to.equal('');
-        }
+      // An icon after the words, as tall as the letters.
+      const icon = toggle.querySelector<SVGElement>('[data-testid="images-edit-toggle-icon"]')!;
+      expect(toggle.lastElementChild, 'after the words').to.equal(icon);
+      const fontSize = parseFloat(getComputedStyle(toggle).fontSize);
+      expect(icon.getBoundingClientRect().height).to.be.closeTo(fontSize, 1);
+      const add = control.renderRoot.querySelector('[data-testid="images-add"]')!;
+      const plus = add.querySelector<SVGElement>('[data-testid="images-add-icon"]')!;
+      expect(add.lastElementChild, 'a plus after Add images').to.equal(plus);
+      expect(plus.getBoundingClientRect().height).to.be.closeTo(fontSize, 1);
+      const before = icon.querySelector('path')!.getAttribute('d');
+      expect(all('image')).to.have.length(3);
+      for (const row of all('image')) {
+        expect(row, 'nothing to drag').to.not.have.attribute('draggable');
+        expect(row.parentElement!.localName, 'Delete sits behind the row').to.equal(
+          'foxy-swipe-actions'
+        );
+      }
+      expect(all('image-remove').map(button => button.getAttribute('slot'))).to.deep.equal([
+        'action',
+        'action',
+        'action',
+      ]);
+      for (const button of all('image-remove')) {
+        expect(button).to.have.attribute('theme', 'primary error');
+        expect(button).to.include.text('delete');
+      }
+      expect(all('image-open'), 'each row opens its image').to.have.length(3);
+      for (const opener of all('image-open')) {
+        expect(opener.querySelector('svg'), 'with no chevron').to.not.exist;
+      }
+      for (const row of all('image')) {
+        expect(row, 'and lights up under the pointer').to.have.class('pd-viewing');
+      }
+      expect(all('image-alt').map(alt => alt.textContent!.trim())).to.deep.equal([
+        front.alt,
+        back.alt,
+        detail.alt,
+      ]);
+
+      toggle.click();
+      await control.requestUpdate();
+      expect(all('images-edit-toggle')[0]).to.have.attribute('aria-pressed', 'true');
+      expect(all('images-edit-toggle')[0]).to.include.text('done');
+      expect(
+        all('images-edit-toggle')[0].querySelector('path')!.getAttribute('d'),
+        'a check while reordering'
+      ).to.not.equal(before);
+      for (const row of all('image')) {
+        expect(row, 'the whole row is the drag handle').to.have.attribute('draggable', 'true');
+        expect(row.parentElement!.localName, 'no swipe actions').to.not.equal('foxy-swipe-actions');
+      }
+      expect(all('image-remove'), 'no Delete while reordering').to.have.length(0);
+      expect(all('image-open'), 'rows open nothing while reordering').to.have.length(0);
+      expect(all('image')[0]).to.not.have.class('pd-viewing');
+
+      all('images-edit-toggle')[0].click();
+      await control.requestUpdate();
+      expect(all('image')[0]).to.not.have.attribute('draggable');
+      expect(all('image-remove')).to.have.length(3);
+    });
+
+    it('deletes an image with the swipe action behind its row', async () => {
+      const { element, all } = await withImages(false, false);
+      all('image-remove')[1].click();
+      expect(element.form.definition?.images).to.deep.equal([front, detail]);
+    });
+
+    it('offers no reordering for a single image, and ends it when one is left', async () => {
+      const { element, control, all, settle } = await withImages(false, true);
+      expect(all('image')[0], 'reordering three').to.have.attribute('draggable', 'true');
+
+      // Down to one: Reorder goes, and so does reordering.
+      element.edit({ definition: { ...element.form.definition, images: [front] } });
+      await settle();
+      await control.updateComplete;
+      expect(all('images-edit-toggle'), 'nothing to reorder').to.have.length(0);
+      expect(all('image')[0], 'nothing to drag').to.not.have.attribute('draggable');
+      expect(all('image-open'), 'it opens as usual').to.have.length(1);
+      expect(all('image-remove'), 'and can be deleted').to.have.length(1);
+
+      // A second image comes back to the usual list, not to reordering.
+      element.edit({ definition: { ...element.form.definition, images: [front, back] } });
+      await settle();
+      expect(all('images-edit-toggle')[0]).to.have.attribute('aria-pressed', 'false');
+      expect(all('image')[0]).to.not.have.attribute('draggable');
+    });
+
+    it('offers no editing toggle with no images', async () => {
+      const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
+      const control = element.renderRoot.querySelector(
+        'foxy-internal-product-form-images-control'
+      ) as ImagesControl;
+      await control.updateComplete;
+      expect(control.renderRoot.querySelector('[data-testid="images-edit-toggle"]')).to.not.exist;
+    });
+
+    it('lists the images as rows of an Images summary', async () => {
+      const { control, all } = await withImages();
+      const summary = control.renderRoot.querySelector('[data-testid="images"]') as HTMLElement & {
+        label: string;
+        layout: string | null;
+      };
+      expect(summary.localName).to.equal('foxy-internal-summary-control');
+      expect(summary.label, 'its title is drawn above it, beside Reorder').to.equal('');
+      expect(summary.layout, 'rows, not a bare section').to.be.null;
+      const title = control.renderRoot.querySelector('[data-testid="images-title"]')!;
+      expect(title).to.include.text('label');
+      expect(title.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).to.be.ok;
+
+      const rows = Array.from(summary.children);
+      expect(rows.slice(0, 3)).to.deep.equal(all('image'));
+      expect(rows[3].querySelector('[data-testid="images-add"]'), 'then the add row').to.exist;
+      for (const row of all('image')) {
+        expect(row.querySelector('img')).to.exist;
+        expect(row.querySelector('[data-testid="image-alt"]')).to.exist;
+      }
+    });
+
+    it('moves an image with the arrow keys on its row while reordering', async () => {
+      const { element, control, all, settle } = await withImages();
+
+      expect(all('image-move-up'), 'no arrow buttons').to.have.length(0);
+      expect(all('image-move-down'), 'no arrow buttons').to.have.length(0);
+      const handles = () => all('image') as HTMLElement[];
+      expect(handles()).to.have.length(3);
+      for (const handle of handles()) {
+        expect(handle).to.have.attribute('role', 'button');
+        expect(handle).to.have.attribute('tabindex', '0');
+        expect(handle).to.have.attribute('draggable', 'true');
+        expect(handle.getAttribute('aria-label')).to.contain('drag');
       }
 
-      all('image-move-right')[0].click();
+      const key = (target: HTMLElement, name: string) => {
+        const evt = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
+        target.dispatchEvent(evt);
+        return evt;
+      };
+
+      handles()[0].focus();
+      expect(key(handles()[0], 'ArrowDown').defaultPrevented).to.be.true;
       expect(element.form.definition?.images).to.deep.equal([back, front, detail]);
-
       await settle();
-      all('image-move-left')[2].click();
+      expect(control.renderRoot.activeElement, 'focus follows the image').to.equal(handles()[1]);
+
+      key(handles()[2], 'ArrowUp');
       expect(element.form.definition?.images).to.deep.equal([back, detail, front]);
-
       await settle();
-      all('image-remove')[1].click();
-      expect(element.form.definition?.images).to.deep.equal([back, front]);
-    });
 
-    it('marks the main image with a pressed star, and makes another one main', async () => {
-      const { element, all, settle } = await withImages();
-
-      expect(all('image-main').map(b => b.getAttribute('aria-pressed'))).to.deep.equal([
-        'true',
-        'false',
-        'false',
-      ]);
-      expect(all('image-main').map(b => b.getAttribute('aria-label'))).to.deep.equal([
-        'main',
-        'make_main',
-        'make_main',
-      ]);
-      expect(all('image-main')[0].querySelector('svg')).to.have.attribute('fill', 'currentColor');
-      expect(all('image-main')[1].querySelector('svg')).to.have.attribute('fill', 'none');
-
-      all('image-main')[2].click();
-      expect(element.form.definition?.images).to.deep.equal([detail, front, back]);
-
-      await settle();
-      all('image-main')[0].click();
-      expect(element.form.definition?.images, 'the main image stays main').to.deep.equal([
+      key(handles()[0], 'ArrowUp');
+      key(handles()[2], 'ArrowDown');
+      expect(element.form.definition?.images, 'nothing past either end').to.deep.equal([
+        back,
         detail,
         front,
-        back,
       ]);
+      expect(key(handles()[1], 'ArrowLeft').defaultPrevented, 'other keys pass').to.be.false;
     });
 
-    it('reorders images by dragging one onto another', async () => {
+    it('shows a small thumbnail with no star, about the height of the text beside it', async () => {
+      const { all } = await withImages();
+      expect(all('image-main'), 'the first image is the main one, unmarked').to.have.length(0);
+
+      const row = all('image')[0];
+      const img = row.querySelector('img')!.getBoundingClientRect();
+      const alt = all('image-alt')[0].getBoundingClientRect();
+      const url = all('image-url')[0].getBoundingClientRect();
+      const text = url.bottom - alt.top;
+      expect(img.height).to.be.within(text - 8, text + 8);
+      expect(img.width).to.equal(img.height);
+    });
+
+    it("shows each image's URL under its alt text", async () => {
+      const { all } = await withImages();
+      const urls = all('image-url') as HTMLElement[];
+      expect(urls.map(url => url.textContent!.trim())).to.deep.equal(
+        [front, back, detail].map(image => image.src)
+      );
+
+      const alt = all('image-alt')[0].getBoundingClientRect();
+      const url = urls[0].getBoundingClientRect();
+      expect(url.top, 'under the alt text').to.be.at.least(alt.bottom);
+      expect(url.left).to.equal(alt.left);
+    });
+
+    it('slides the rows out of the way while an image is dragged, then drops it', async () => {
       const { element, control, all, settle } = await withImages();
       const cards = () => all('image') as HTMLElement[];
-      const drag = (type: string) =>
-        new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() });
+      const middle = (card: HTMLElement) => {
+        const box = card.getBoundingClientRect();
+        return box.top + box.height / 2;
+      };
+      const drag = (type: string, clientY = 0) =>
+        new DragEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          clientY,
+          dataTransfer: new DataTransfer(),
+        });
 
-      cards()[2].querySelector('img')!.dispatchEvent(drag('dragstart'));
+      const firstRow = middle(cards()[0]);
+      cards()[2].dispatchEvent(drag('dragstart'));
       await control.requestUpdate();
-      const over = drag('dragover');
+      expect(cards()[2]).to.have.class('pd-dragging');
+
+      const over = drag('dragover', firstRow);
       cards()[0].dispatchEvent(over);
-      expect(over.defaultPrevented, 'another image takes the drop').to.be.true;
+      expect(over.defaultPrevented, 'the list takes the drop').to.be.true;
       await control.requestUpdate();
-      expect(cards()[0]).to.have.class('pd-drop');
+      // The two above move down a row, and the dragged one up to the top.
+      const [first, second, dragged] = cards().map(card => card.style.transform);
+      for (const down of [first, second]) {
+        expect(down).to.include('translateY').and.not.include('-');
+      }
+      expect(dragged).to.include('translateY').and.include('-');
+      expect(element.form.definition?.images, 'nothing changes until the drop').to.deep.equal([
+        front,
+        back,
+        detail,
+      ]);
 
-      cards()[0].dispatchEvent(drag('drop'));
+      cards()[1].dispatchEvent(drag('drop', firstRow));
       expect(element.form.definition?.images).to.deep.equal([detail, front, back]);
       await settle();
-      expect(control.renderRoot.querySelector('.pd-drop, .pd-dragging')).to.not.exist;
+      expect(control.renderRoot.querySelector('.pd-dragging, .pd-sorting')).to.not.exist;
+      expect(cards().map(card => card.style.transform)).to.deep.equal(['', '', '']);
 
       // Something else dragged over the images, such as a file, is not theirs to take.
-      const foreign = drag('dragover');
+      const foreign = drag('dragover', firstRow);
       cards()[1].dispatchEvent(foreign);
       expect(foreign.defaultPrevented).to.be.false;
     });
 
-    it('edits alt text in a field that stays inside its card', async () => {
-      const { element, all } = await withImages();
-      const alt = all('image-alt')[1] as unknown as HTMLInputElement;
-      expect(alt.value).to.equal('Black tee, back');
-      expect(alt).to.have.attribute('aria-label', 'alt_label');
+    it('shows alt text in each row, and edits it, the URL and removal in a dialog', async () => {
+      const { element, control, all, settle } = await withImages(false, false);
+      expect(all('image-alt').map(alt => alt.textContent!.trim())).to.deep.equal([
+        front.alt,
+        back.alt,
+        detail.alt,
+      ]);
+      expect(control.renderRoot.querySelector('input, textarea'), 'no fields in the list').to.not
+        .exist;
 
-      alt.value = 'Black tee, back, on a hanger';
-      alt.dispatchEvent(new Event('change'));
-      expect(element.form.definition?.images?.[1]).to.deep.equal({
-        ...back,
-        alt: 'Black tee, back, on a hanger',
-      });
+      const dialog = control.renderRoot.querySelector(
+        '[data-testid="images-edit-dialog"]'
+      ) as AddDialog;
+      expect(dialog.localName).to.equal('foxy-form-dialog');
+      expect(dialog.header).to.equal('edit');
+      const find = <T extends HTMLElement = HTMLElement>(testid: string) =>
+        dialog.renderRoot.querySelector<T>(`[data-testid="${testid}"]`);
+      type Field = HTMLElement & { renderRoot: ShadowRoot; updateComplete: Promise<unknown> };
+      const type = async (testid: string, tag: string, value: string) => {
+        const field = find<Field>(testid)!;
+        await field.updateComplete;
+        const input = field.renderRoot.querySelector<HTMLInputElement>(tag)!;
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        await control.requestUpdate();
+        await (dialog as unknown as ImagesControl).updateComplete;
+      };
+      const open = async (index: number) => {
+        const opener = all('image-open')[index];
+        expect(opener.localName, 'the row is a button').to.equal('button');
+        opener.click();
+        await waitUntil(() => dialog.open && !!find('images-edit-done'), 'the dialog opens');
+        return opener;
+      };
+      const value = async (testid: string, tag: string) => {
+        const field = find<Field>(testid)!;
+        await field.updateComplete;
+        return field.renderRoot.querySelector<HTMLInputElement>(tag)!.value;
+      };
 
-      const card = all('image')[1].getBoundingClientRect();
-      for (const child of Array.from(all('image')[1].children)) {
-        const box = child.getBoundingClientRect();
-        expect(box.left, child.tagName).to.be.at.least(card.left);
-        expect(box.right, child.tagName).to.be.at.most(card.right);
-      }
+      // A click anywhere in the row, not only on its button, opens the image.
+      all('image')[1].click();
+      await waitUntil(() => dialog.open && !!find('images-edit-done'), 'the dialog opens');
+      expect(await value('images-url-input', 'input')).to.equal(back.src);
+      expect(await value('images-alt-input', 'textarea')).to.equal(back.alt);
+      expect(find<HTMLImageElement>('images-edit-preview')!.getAttribute('src')).to.equal(back.src);
+
+      await type('images-url-input', 'input', 'http://cdn.example.test/tee-back.jpg');
+      find('images-edit-done')!.click();
+      await control.requestUpdate();
+      await (dialog as unknown as ImagesControl).updateComplete;
+      expect(find('images-url-error')).to.include.text('url_invalid');
+      expect(dialog.open, 'stays open on a refused URL').to.be.true;
+
+      await type('images-url-input', 'input', 'https://cdn.example.test/tee-back-2.jpg');
+      await type('images-alt-input', 'textarea', '  Black tee, back, on a hanger ');
+      find('images-edit-done')!.click();
+      expect(dialog.open).to.be.false;
+      await settle();
+      expect(element.form.definition?.images).to.deep.equal([
+        front,
+        { src: 'https://cdn.example.test/tee-back-2.jpg', alt: 'Black tee, back, on a hanger' },
+        detail,
+      ]);
+      expect(all('image-alt')[1]).to.include.text('Black tee, back, on a hanger');
+      await waitUntil(() => !find('images-edit-done'), 'the dialog leaves');
+
+      // Closing leaves the image as it was.
+      await open(0);
+      await type('images-alt-input', 'textarea', 'Changed my mind');
+      (dialog as unknown as { hide: (cancelled?: boolean) => Promise<void> }).hide(true);
+      await settle();
+      expect(element.form.definition?.images?.[0]).to.deep.equal(front);
+      await waitUntil(() => !find('images-edit-done'), 'the dialog leaves');
+
+      await open(2);
+      expect(find('images-edit-remove')).to.have.attribute('theme', 'error');
+      find('images-edit-remove')!.click();
+      expect(dialog.open).to.be.false;
+      await settle();
+      expect(element.form.definition?.images?.map(image => image.src)).to.deep.equal([
+        front.src,
+        'https://cdn.example.test/tee-back-2.jpg',
+      ]);
+    });
+
+    it('says when an image has no alt text, and opens nothing when the form is read-only', async () => {
+      const { element, control, all, settle } = await withImages();
+      element.edit({ definition: { ...element.form.definition, images: [{ src: front.src }] } });
+      await settle();
+      expect(all('image-alt')[0]).to.include.text('no_alt');
+      expect(all('image-alt')[0]).to.have.class('pd-no-alt');
+
+      element.readonly = true;
+      await settle();
+      await control.requestUpdate();
+      expect(all('image-open'), 'rows open nothing').to.have.length(0);
+      expect(all('image')[0]).to.not.have.attribute('draggable');
+      expect(all('image-remove')).to.have.length(0);
+      expect(all('images-edit-toggle'), 'and there is nothing to switch on').to.have.length(0);
     });
 
     it('comes after the name, SKU, price and description', async () => {
@@ -1501,15 +1803,21 @@ describe('ProductForm', () => {
       ) as ImagesControl;
       await control.updateComplete;
 
-      const note = control.renderRoot.querySelector('[data-testid="save-first"]');
+      const note = control.renderRoot.querySelector<HTMLElement>('[data-testid="images-note"]')!;
       expect(note).to.include.text('save_first');
-      expect(control.renderRoot.querySelector('input[type="file"]')).to.not.exist;
-      expect(control.renderRoot.querySelector('[data-testid="add-images"]')).to.not.exist;
+      expect(note.hidden).to.be.false;
+
+      const { find } = await openAdd(control);
+      expect(find('save-first')).to.include.text('save_first');
+      expect(find('add-images'), 'nothing to upload to').to.not.exist;
+      expect(find('add-images-input')).to.not.exist;
+      expect(find('images-or'), 'nothing to choose between').to.not.exist;
     });
 
     it('adds the images picked to the end, with a starting alt text', async () => {
-      const { element, control, all, settle } = await withImages(true);
-      expect(control.renderRoot.querySelector('[data-testid="save-first"]')).to.not.exist;
+      const { element, control, settle } = await withImages(true);
+      const note = control.renderRoot.querySelector<HTMLElement>('[data-testid="images-note"]')!;
+      expect(note.hidden, 'nothing to say').to.be.true;
 
       const uploaded: File[] = [];
       element.uploadImage = async (file: File) => {
@@ -1518,13 +1826,21 @@ describe('ProductForm', () => {
         return `https://images.example.test/${file.name}`;
       };
 
-      const input = all('add-images')[0].querySelector('input')!;
+      const { dialog, find } = await openAdd(control);
+      const zone = find('add-images')!;
+      expect(zone.localName, 'a click anywhere in the zone picks files').to.equal('label');
+      expect(zone).to.include.text('drop_title');
+      expect(zone).to.include.text('drop_hint');
+      const input = find<HTMLInputElement>('add-images-input')!;
+      expect(zone.contains(input)).to.be.true;
+      expect(input.multiple).to.be.true;
       expect(input.accept).to.equal('image/jpeg,image/png,image/gif,image/webp');
       const picked = new DataTransfer();
       picked.items.add(new File(['jpg'], 'tee-flat.jpg', { type: 'image/jpeg' }));
       picked.items.add(new File(['txt'], 'care-notes.txt', { type: 'text/plain' }));
       input.files = picked.files;
       input.dispatchEvent(new Event('change'));
+      expect(dialog.open, 'closes once files are picked').to.be.false;
 
       await waitUntil(() => uploaded.length === 2);
       await settle();
@@ -1539,77 +1855,148 @@ describe('ProductForm', () => {
       expect(control.renderRoot.querySelector('[role="alert"]')).to.include.text('error_upload');
     });
 
-    it('adds an image by its URL, without an upload link', async () => {
-      const { element, control, all, settle } = await withImages();
-      expect(all('add-images'), 'no upload without the link').to.have.length(0);
-      const toggle = all('images-by-url')[0];
-      expect(toggle).to.have.attribute('aria-pressed', 'false');
-      expect(toggle).to.have.attribute('aria-label', 'by_url');
-
-      toggle.click();
-      await control.requestUpdate();
-      await control.updateComplete;
-      const input = () => all('images-url-input')[0] as unknown as HTMLInputElement;
-      expect(all('images-by-url')[0]).to.have.attribute('aria-pressed', 'true');
-      expect(control.renderRoot.activeElement, 'focus moves into the field').to.equal(input());
-
-      const enter = (value: string) => {
-        input().value = value;
-        input().dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
-        );
+    it('uploads images dropped on the drop zone, and lights it up while files are over it', async () => {
+      const { element, control, settle } = await withImages(true);
+      const uploaded: string[] = [];
+      element.uploadImage = async (file: File) => {
+        uploaded.push(file.name);
+        return `https://images.example.test/${file.name}`;
       };
+
+      const { dialog, find } = await openAdd(control);
+      const zone = () => find('add-images')!;
+      const files = new DataTransfer();
+      files.items.add(new File(['png'], 'tee-tag.png', { type: 'image/png' }));
+      const drag = (type: string, dataTransfer = files) =>
+        new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer });
+
+      const text = new DataTransfer();
+      text.setData('text/plain', 'not a file');
+      const foreign = drag('dragenter', text);
+      zone().dispatchEvent(foreign);
+      expect(foreign.defaultPrevented, 'only files are taken').to.be.false;
+
+      const enter = drag('dragenter');
+      zone().dispatchEvent(enter);
+      expect(enter.defaultPrevented).to.be.true;
+      await control.requestUpdate();
+      await (dialog as unknown as ImagesControl).updateComplete;
+      expect(zone()).to.have.class('border-primary');
+      expect(getComputedStyle(zone()).borderTopWidth, 'a thin border').to.equal('1px');
+
+      zone().dispatchEvent(drag('drop'));
+      expect(dialog.open, 'closes once files are dropped').to.be.false;
+      await waitUntil(() => uploaded.length === 1);
+      await settle();
+      expect(uploaded).to.deep.equal(['tee-tag.png']);
+      expect(element.form.definition?.images?.[3]?.src).to.equal(
+        'https://images.example.test/tee-tag.png'
+      );
+    });
+
+    it('adds an image by its URL in a foxy-form-dialog alert, without an upload link', async () => {
+      const { element, control, all, settle } = await withImages();
+      const opener = all('images-add')[0];
+      expect(opener).to.include.text('add');
+      expect(opener.localName, 'the inline button Reorder uses too').to.equal(
+        'foxy-internal-button'
+      );
+      expect(opener).to.have.attribute('theme', 'tertiary-inline');
+      expect(opener).to.have.class('text-m');
+      expect(opener).to.have.attribute('aria-haspopup', 'dialog');
+      const closed = control.renderRoot.querySelector(
+        '[data-testid="images-add-dialog"]'
+      ) as AddDialog;
+      expect(closed.localName).to.equal('foxy-form-dialog');
+      expect(closed.open, 'closed until asked for').to.be.false;
+
+      const { dialog, find, typeUrl } = await openAdd(control);
+      expect(dialog.alert).to.be.true;
+      expect(dialog.closable).to.be.true;
+      expect(dialog.header).to.equal('add');
+      expect(find('add-images'), 'no upload without the link').to.not.exist;
+
+      const field = find('images-url-input')!;
+      expect(field.localName).to.equal('foxy-internal-text-control');
+      expect(field).to.have.attribute('layout', 'summary-item');
+      const summary = field.parentElement as HTMLElement & { label: string; helperText: string };
+      expect(summary.localName, 'a row of a summary').to.equal('foxy-internal-summary-control');
+      expect(summary.label, 'with no title').to.equal('');
+      expect(summary.helperText, 'or description').to.equal('');
+      const add = find<HTMLElement & { disabled: boolean }>('images-url-add')!;
+      expect(add).to.have.attribute('theme', 'primary');
+      expect(add).to.include.text('url_add');
+      expect(add.disabled, 'nothing to add yet').to.be.true;
 
       // The API takes https only, with a host.
       for (const refused of ['http://cdn.example.test/tee.jpg', 'https:///tee.jpg', 'tee.jpg']) {
-        enter(refused);
-        await control.requestUpdate();
-        expect(all('images-url-error')[0], refused).to.include.text('url_invalid');
+        await typeUrl(refused, true);
+        expect(find('images-url-error'), refused).to.include.text('url_invalid');
         expect(element.form.definition?.images).to.have.length(3);
       }
 
-      enter('https://cdn.example.test/products/tee-folded.jpg');
+      await typeUrl('https://cdn.example.test/products/tee-folded.jpg');
+      expect(find('images-url-error'), 'typing clears the error').to.not.exist;
+      expect(add.disabled).to.be.false;
+      await typeUrl('https://cdn.example.test/products/tee-folded.jpg', true);
       await settle();
-      await control.updateComplete;
       expect(element.form.definition?.images?.[3]).to.deep.equal({
         src: 'https://cdn.example.test/products/tee-folded.jpg',
         alt: element.form.definition?.name ? 'alt_default' : '',
       });
-      expect(all('images-url-input')).to.have.length(0);
-      expect(control.renderRoot.activeElement, 'focus goes back to the link').to.equal(
-        all('images-by-url')[0]
-      );
+      expect(dialog.open).to.be.false;
     });
 
-    it('takes an image URL with its Add button, and leaves the field on Escape', async () => {
-      const { element, control, all, settle } = await withImages(true);
-      all('images-by-url')[0].click();
-      await control.requestUpdate();
-      expect(all('add-images'), 'uploading stays offered beside the URL field').to.have.length(1);
+    it('takes an image URL with its Add button, below an "or", and starts clean each time', async () => {
+      const { element, control, settle } = await withImages(true);
 
-      const input = all('images-url-input')[0] as unknown as HTMLInputElement;
-      input.value = '  https://cdn.example.test/tee-tag.png ';
-      all('images-url-add')[0].click();
-      await settle();
-      expect(element.form.definition?.images?.map(image => image.src)).to.include(
-        'https://cdn.example.test/tee-tag.png'
+      let { find, dialog, typeUrl } = await openAdd(control);
+      expect(find('add-images'), 'uploading is offered in the same dialog').to.exist;
+      expect(find('images-or')).to.include.text('or');
+      await typeUrl('  https://cdn.example.test/tee-tag.png ');
+
+      // Alt text, in a summary of its own under the URL.
+      type Area = HTMLElement & {
+        layout: string;
+        label: string;
+        placeholder: string;
+        renderRoot: ShadowRoot;
+        updateComplete: Promise<unknown>;
+      };
+      const alt = find<Area>('images-alt-input')!;
+      expect(alt.localName).to.equal('foxy-internal-text-area-control');
+      expect(alt.layout).to.equal('summary-item');
+      expect(alt.label).to.equal('alt_label');
+      expect(alt.placeholder, 'the alt text it gets if left blank').to.equal(
+        element.form.definition?.name ? 'alt_default' : ''
       );
+      const altSummary = alt.parentElement as HTMLElement & { label: string; helperText: string };
+      expect(altSummary.localName).to.equal('foxy-internal-summary-control');
+      expect(altSummary).to.not.equal(find('images-url-input')!.parentElement);
+      expect(altSummary.label).to.equal('');
+      expect(altSummary.helperText).to.equal('');
+      await alt.updateComplete;
+      const area = alt.renderRoot.querySelector('textarea')!;
+      area.value = '  Swing tag, front  ';
+      area.dispatchEvent(new Event('input'));
+      await control.requestUpdate();
 
-      all('images-by-url')[0].click();
-      await control.requestUpdate();
-      const escape = new KeyboardEvent('keydown', {
-        key: 'Escape',
-        bubbles: true,
-        cancelable: true,
+      find('images-url-add')!.click();
+      await settle();
+      expect(element.form.definition?.images?.[3]).to.deep.equal({
+        src: 'https://cdn.example.test/tee-tag.png',
+        alt: 'Swing tag, front',
       });
-      let reachedOutside = false;
-      control.addEventListener('keydown', () => (reachedOutside = true), { once: true });
-      all('images-url-input')[0].dispatchEvent(escape);
-      await control.requestUpdate();
-      await control.updateComplete;
-      expect(all('images-url-input')).to.have.length(0);
-      expect(reachedOutside, 'a dialog around the form stays open').to.be.false;
-      expect(control.renderRoot.activeElement).to.equal(all('images-by-url')[0]);
+      expect(dialog.open).to.be.false;
+      await waitUntil(() => !find('images-url-input'), 'the dialog leaves');
+
+      ({ find, dialog, typeUrl } = await openAdd(control));
+      const field = find('images-url-input') as HTMLElement & { renderRoot: ShadowRoot };
+      await waitUntil(() => !!field.renderRoot.querySelector('input'));
+      expect(field.renderRoot.querySelector('input')!.value, 'an empty field').to.equal('');
+      const altField = find('images-alt-input') as HTMLElement & { renderRoot: ShadowRoot };
+      await waitUntil(() => !!altField.renderRoot.querySelector('textarea'));
+      expect(altField.renderRoot.querySelector('textarea')!.value).to.equal('');
     });
 
     it('offers an image URL on a new product, which has nothing to upload to', async () => {
@@ -1618,17 +2005,8 @@ describe('ProductForm', () => {
         'foxy-internal-product-form-images-control'
       ) as ImagesControl;
       await control.updateComplete;
-      const toggle = control.renderRoot.querySelector<HTMLButtonElement>(
-        '[data-testid="images-by-url"]'
-      )!;
-      expect(toggle.disabled).to.be.false;
-      toggle.click();
-      await control.requestUpdate();
-      const input = control.renderRoot.querySelector<HTMLInputElement>(
-        '[data-testid="images-url-input"]'
-      )!;
-      input.value = 'https://cdn.example.test/new-tee.jpg';
-      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+      const { typeUrl } = await openAdd(control);
+      await typeUrl('https://cdn.example.test/new-tee.jpg', true);
       expect(element.form.definition?.images).to.deep.equal([
         { src: 'https://cdn.example.test/new-tee.jpg', alt: '' },
       ]);
@@ -1688,6 +2066,16 @@ describe('ProductForm', () => {
     }
 
     // A control re-renders after the form does, so wait for both before querying it again.
+    type Panel = HTMLElement & {
+      open: boolean;
+      alert: boolean;
+      closable: boolean;
+      editable: boolean;
+      header: string;
+      renderRoot: ShadowRoot;
+      save: () => Promise<void>;
+    };
+
     async function settle(element: ProductForm, ctrl: Control) {
       await element.requestUpdate();
       await ctrl.requestUpdate?.();
@@ -2610,29 +2998,37 @@ describe('ProductForm', () => {
       expect(picker.searchFields).to.deep.equal(['sku']);
     });
 
-    it('moves focus into the variant panel, closes it on Escape and gives focus back', async () => {
+    it('opens the variant panel as a shared side dialog, cancels it on Escape and gives focus back', async () => {
       const { element } = await load(1);
       const variants = (await control(element, 'foxy-internal-product-form-variants-control'))!;
       const row = variants.renderRoot.querySelector('[data-sku="TSHIRT-BLUE-S"]')!;
       const opener = byTestId(row, 'variant-open')[0];
       const focused = () => (variants.renderRoot as ShadowRoot).activeElement;
+      const panel = byTestId(element.renderRoot, 'variant-panel')[0] as Panel;
+      expect(panel.localName).to.equal('foxy-internal-product-form-variant-panel');
+      expect(panel.open).to.be.false;
 
       opener.focus();
       opener.click();
-      await element.requestUpdate();
-      await element.updateComplete;
-
-      const panel = byTestId(element.renderRoot, 'variant-panel')[0];
-      expect(panel.matches('dialog:modal')).to.be.true;
-      expect(panel).to.have.attribute('aria-labelledby', 'variant-panel-title');
-      expect(panel.contains((element.renderRoot as ShadowRoot).activeElement)).to.be.true;
+      await waitUntil(() => panel.open, 'the panel opens');
+      expect(panel.alert, 'a side panel, not an alert').to.be.false;
+      expect(panel.closable).to.be.true;
+      expect(panel.editable, 'Cancel and Done in its header').to.be.true;
+      expect(panel.header).to.equal('variants.panel_header');
+      expect(panel.renderRoot.querySelector('[data-testid="panel-title"]')).to.include.text(
+        'TSHIRT-BLUE-S'
+      );
       expect(focused()).to.not.equal(opener);
 
-      // What the browser fires for Escape on a modal dialog.
-      panel.dispatchEvent(new Event('cancel', { cancelable: true }));
+      const sku = panel.renderRoot.querySelector<HTMLInputElement>('[data-testid="panel-sku"]')!;
+      sku.value = 'TSHIRT-BLU-S';
+      sku.dispatchEvent(new Event('input'));
+      expect(element.hasChanges).to.be.true;
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await waitUntil(() => !panel.open, 'the panel closes');
       await element.requestUpdate();
-      await element.updateComplete;
-      expect(byTestId(element.renderRoot, 'variant-panel')).to.have.length(0);
+      expect(element.hasChanges, 'Escape puts back what the panel changed').to.be.false;
       expect(focused()).to.equal(opener);
     });
 
@@ -2778,12 +3174,11 @@ describe('ProductForm', () => {
       const { element, router } = await load(1);
       const variants = (await control(element, 'foxy-internal-product-form-variants-control'))!;
       const row = variants.renderRoot.querySelector('[data-sku="TSHIRT-BLUE-S"]')!;
+      const panel = byTestId(element.renderRoot, 'variant-panel')[0] as Panel;
       byTestId(row, 'variant-open')[0].click();
-      await element.requestUpdate();
+      await waitUntil(() => panel.open, 'the panel opens');
 
-      const panel = byTestId(element.renderRoot, 'variant-panel')[0];
-      expect(panel.matches('dialog:modal'), 'is a modal dialog').to.be.true;
-      const sku = byTestId(panel, 'panel-sku')[0] as HTMLInputElement;
+      const sku = byTestId(panel.renderRoot, 'panel-sku')[0] as HTMLInputElement;
       expect(sku.value).to.equal('TSHIRT-BLUE-S');
       sku.value = 'TSHIRT-BLU-S';
       sku.dispatchEvent(new Event('input'));
@@ -2791,15 +3186,30 @@ describe('ProductForm', () => {
         'delete'
       );
 
-      // Cancel puts back what the panel changed.
-      byTestId(panel, 'panel-cancel')[0].click();
+      // Cancel, in the header, puts back what the panel changed.
+      panel.renderRoot.querySelector<HTMLElement>('#close-button')!.click();
+      await waitUntil(() => !panel.open, 'the panel closes');
       await element.requestUpdate();
       expect(element.hasChanges).to.be.false;
-      expect(byTestId(element.renderRoot, 'variant-panel')).to.have.length(0);
+
+      // Done keeps it.
+      byTestId(row, 'variant-more')[0].click();
+      await waitUntil(() => panel.open && byTestId(panel.renderRoot, 'panel-sku').length > 0);
+      const name = byTestId(panel.renderRoot, 'panel-name')[0] as HTMLInputElement;
+      name.value = 'Blue tee';
+      name.dispatchEvent(new Event('input'));
+      await panel.save();
+      await element.requestUpdate();
+      expect(element.variantEdits[element.variants[0]._links.self.href]).to.deep.equal({
+        name: 'Blue tee',
+      });
+      element.discard();
+      await element.requestUpdate();
 
       byTestId(row, 'variant-more')[0].click();
-      await element.requestUpdate();
-      byTestId(element.renderRoot, 'panel-delete')[0].click();
+      await waitUntil(() => panel.open && byTestId(panel.renderRoot, 'panel-delete').length > 0);
+      byTestId(panel.renderRoot, 'panel-delete')[0].click();
+      await waitUntil(() => !panel.open, 'deleting closes the panel');
       await settle(element, variants);
       expect(element.variantsToDelete.map(v => v.sku)).to.deep.equal(['TSHIRT-BLUE-S']);
       expect(byTestId(row, 'variant-undo')).to.have.length(1);
@@ -2824,10 +3234,12 @@ describe('ProductForm', () => {
       element.data = { ...element.data!, compiled_definition: element.data!.definition };
       await element.requestUpdate();
       const href = element.variants.find(v => v.sku === 'TSHIRT-BLUE-S')!._links.self.href;
+      const panelElement = byTestId(element.renderRoot, 'variant-panel')[0] as Panel;
       element.openVariantPanel(href);
-      await element.requestUpdate();
+      await waitUntil(() => !!panelElement.renderRoot.querySelector('.pd-panel-body'));
 
-      const panel = byTestId(element.renderRoot, 'variant-panel')[0];
+      // The panel draws outside the form; what is in it still finds the form.
+      const panel = panelElement.renderRoot;
       const body = panel.querySelector('.pd-panel-body')!;
       const order = Array.from(body.children).map(
         child =>
@@ -2856,16 +3268,31 @@ describe('ProductForm', () => {
 
       const images = byTestId(panel, 'panel-images')[0] as Control;
       await images.updateComplete;
-      expect(images.renderRoot.textContent, 'says it uses the product images').to.include(
-        'inherited'
+      const note = images.renderRoot.querySelector('[data-testid="images-note"]')!;
+      expect(note, 'says it uses the product images').to.include.text('inherited');
+      expect((images as Control & { nucleon: unknown }).nucleon).to.equal(element);
+
+      // Its add dialog opens over the panel, both shared dialogs.
+      const addDialog = images.renderRoot.querySelector(
+        '[data-testid="images-add-dialog"]'
+      ) as Panel;
+      (images.renderRoot.querySelector('[data-testid="images-add"]') as HTMLElement).click();
+      await waitUntil(
+        () => !!addDialog.renderRoot.querySelector('[data-testid="images-url-input"]')
       );
-      (images.renderRoot.querySelector('[data-testid="images-by-url"]') as HTMLElement).click();
-      await images.requestUpdate();
-      const url = images.renderRoot.querySelector(
+      expect(panelElement.open, 'the panel stays open under it').to.be.true;
+      const urlControl = addDialog.renderRoot.querySelector(
         '[data-testid="images-url-input"]'
-      ) as HTMLInputElement;
+      ) as Control;
+      await urlControl.updateComplete;
+      const url = urlControl.renderRoot.querySelector('input')!;
       url.value = 'https://cdn.example.test/products/tee-blue-front.jpg';
-      url.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      url.dispatchEvent(new Event('input'));
+      await images.requestUpdate();
+      url.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true })
+      );
+      expect(addDialog.open).to.be.false;
 
       const description = byTestId(panel, 'panel-description')[0] as Control & {
         placeholder: string;

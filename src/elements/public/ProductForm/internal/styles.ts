@@ -1,8 +1,7 @@
 import { css } from 'lit-element';
 
-/** The product form's buttons, side panel and dialog. */
+/** The product form's buttons and the variant panel's body. */
 export const sectionStyles = css`
-  .pd-button:focus-visible,
   .pd-icon-button:focus-visible {
     outline: 2px solid var(--lumo-primary-color-50pct);
     outline-offset: -2px;
@@ -51,29 +50,6 @@ export const sectionStyles = css`
     font-weight: 600;
   }
 
-  .pd-button {
-    height: 2.25rem;
-    padding: 0 0.875rem;
-    border-radius: var(--lumo-border-radius-s);
-    font-size: var(--lumo-font-size-s);
-    cursor: pointer;
-  }
-
-  .pd-button:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
-  .pd-button-primary {
-    background: var(--lumo-primary-color);
-    color: var(--lumo-primary-contrast-color);
-    font-weight: 600;
-  }
-
-  .pd-button-secondary {
-    background: var(--lumo-contrast-10pct);
-  }
-
   .pd-button-tertiary {
     background: var(--lumo-primary-color-10pct);
     color: var(--lumo-primary-text-color);
@@ -109,58 +85,6 @@ export const sectionStyles = css`
     overflow-wrap: anywhere;
   }
 
-  .pd-overlay {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    box-sizing: border-box;
-    width: 100%;
-    max-width: none;
-    height: 100%;
-    max-height: none;
-    margin: 0;
-    padding: 1rem;
-    border: 0;
-    background: rgba(26, 39, 55, 0.45);
-    color: inherit;
-  }
-
-  .pd-overlay[open] {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .pd-overlay::backdrop {
-    background: transparent;
-  }
-
-  .pd-overlay-side[open] {
-    justify-content: flex-end;
-    padding: 0;
-  }
-
-  .pd-overlay aside {
-    display: flex;
-    flex-direction: column;
-    box-sizing: border-box;
-    width: 32rem;
-    max-width: 100%;
-    height: 100%;
-    background: var(--lumo-base-color);
-    box-shadow: -8px 0 24px rgba(26, 39, 55, 0.18);
-  }
-
-  .pd-panel-header {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-    padding: 1.125rem 1.25rem;
-    border-bottom: 1px solid var(--lumo-contrast-10pct);
-  }
-
   .pd-panel-body {
     display: flex;
     flex-direction: column;
@@ -168,14 +92,6 @@ export const sectionStyles = css`
     gap: 1rem;
     padding: 1.125rem 1.25rem;
     overflow-y: auto;
-  }
-
-  .pd-panel-footer {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.875rem 1.25rem;
-    border-top: 1px solid var(--lumo-contrast-10pct);
   }
 
   .pd-field {
@@ -204,21 +120,6 @@ export const sectionStyles = css`
 
   .pd-field input[aria-invalid='true'] {
     border-color: var(--lumo-error-color);
-  }
-
-  .pd-dialog {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    box-sizing: border-box;
-    width: 30rem;
-    max-width: 100%;
-    max-height: 100%;
-    padding: 1.375rem;
-    overflow-y: auto;
-    border-radius: var(--lumo-border-radius-l);
-    background: var(--lumo-base-color);
-    box-shadow: 0 16px 40px rgba(26, 39, 55, 0.25);
   }
 
   .pd-delete-list {
@@ -453,5 +354,79 @@ export const rowStyles = css`
   .pd-icon-button[aria-pressed='true'] {
     background: var(--lumo-primary-color-10pct);
     color: var(--lumo-primary-text-color);
+  }
+`;
+
+/** A dialog in the middle of the page, and its buttons. */
+export const dialogStyles = css`
+  .pd-button:focus-visible {
+    outline: 2px solid var(--lumo-primary-color-50pct);
+    outline-offset: -2px;
+  }
+
+  .pd-button {
+    height: 2.25rem;
+    padding: 0 0.875rem;
+    border-radius: var(--lumo-border-radius-s);
+    font-size: var(--lumo-font-size-s);
+    cursor: pointer;
+  }
+
+  .pd-button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .pd-button-primary {
+    background: var(--lumo-primary-color);
+    color: var(--lumo-primary-contrast-color);
+    font-weight: 600;
+  }
+
+  .pd-button-secondary {
+    background: var(--lumo-contrast-10pct);
+  }
+
+  .pd-overlay {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 1rem;
+    border: 0;
+    background: rgba(26, 39, 55, 0.45);
+    color: inherit;
+  }
+
+  .pd-overlay[open] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .pd-overlay::backdrop {
+    background: transparent;
+  }
+
+  .pd-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    box-sizing: border-box;
+    width: 30rem;
+    max-width: 100%;
+    max-height: 100%;
+    padding: 1.375rem;
+    overflow-y: auto;
+    border-radius: var(--lumo-border-radius-l);
+    background: var(--lumo-base-color);
+    box-shadow: 0 16px 40px rgba(26, 39, 55, 0.25);
   }
 `;

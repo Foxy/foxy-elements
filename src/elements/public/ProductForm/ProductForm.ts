@@ -6,6 +6,8 @@ import type { Rels } from '@foxy.io/sdk/backend';
 import type { ListedCollection } from '../ProductList/listing';
 import type { DescriptionPreview } from './internal/InternalProductFormDescriptionPreviewControl/InternalProductFormDescriptionPreviewControl';
 import type { InternalSummaryControl } from '../../internal/InternalSummaryControl/InternalSummaryControl';
+import type { InternalProductFormVariantPanel } from './internal/InternalProductFormVariantPanel/InternalProductFormVariantPanel';
+import type { DialogHideEvent } from '../../private/Dialog/DialogHideEvent';
 import type {
   Data,
   ProductDefinition,
@@ -37,7 +39,7 @@ import {
   loadAllProducts,
   stockSummary,
 } from '../ProductList/listing';
-import { sectionStyles } from './internal/styles';
+import { dialogStyles, sectionStyles } from './internal/styles';
 
 const NS = 'product-form';
 const Base = TranslatableMixin(InternalForm, NS);
@@ -132,6 +134,7 @@ export class ProductForm extends Base<Data> {
   static get styles(): CSSResultArray {
     return [
       ...super.styles,
+      dialogStyles,
       sectionStyles,
       css`
         .pd-invalid {
@@ -246,6 +249,9 @@ export class ProductForm extends Base<Data> {
 
   /** What had focus when each dialog opened. */
   private __openers = new Map<string, HTMLElement | null>();
+
+  /** Whether the variant panel was asked to show, and hasn't closed since. */
+  private __panelShown = false;
 
   /** Whether a save was tried, after which the fields that stopped it stand out. */
   private __saveAttempted = false;
@@ -920,7 +926,7 @@ export class ProductForm extends Base<Data> {
 
   updated(changes: Map<keyof this, unknown>): void {
     super.updated(changes);
-    this.__showOrLeave('variant-panel');
+    this.__showOrHidePanel();
     this.__showOrLeave('delete-confirmation');
     this.__keepFromAutofill();
   }
@@ -985,6 +991,24 @@ export class ProductForm extends Base<Data> {
       const opener = this.__openers.get(testid);
       this.__openers.delete(testid);
       if (opener?.isConnected) opener.focus();
+    }
+  }
+
+  /** Shows the variant panel once one is opened, and hides it once it isn't. */
+  private __showOrHidePanel() {
+    const panel = this.renderRoot.querySelector<InternalProductFormVariantPanel>(
+      '[data-testid="variant-panel"]'
+    );
+    if (!panel) return;
+
+    if (this.__panel && !this.__panelShown) {
+      this.__panelShown = true;
+      let opener = document.activeElement;
+      while (opener?.shadowRoot?.activeElement) opener = opener.shadowRoot.activeElement;
+      panel.show(opener instanceof HTMLElement ? opener : undefined);
+    } else if (!this.__panel && this.__panelShown) {
+      this.__panelShown = false;
+      panel.hide();
     }
   }
 
@@ -1258,7 +1282,31 @@ export class ProductForm extends Base<Data> {
       )) as ProductModifier[];
   }
 
-  private __renderVariantPanel(): TemplateResult | string {
+  private __renderVariantPanel(): TemplateResult {
+    return html`
+      <foxy-internal-product-form-variant-panel
+        infer=""
+        data-testid="variant-panel"
+        .nucleon=${this}
+        .content=${() => this.__renderVariantPanelBody()}
+        @hide=${(evt: DialogHideEvent) => {
+          const panel = this.__panel;
+          this.__panelShown = false;
+          this.__panel = null;
+          // Cancel, Escape and the backdrop put back what the panel changed; Done keeps it.
+          if (!evt.detail.cancelled || !panel) return;
+          const edits = { ...this.variantEdits };
+          if (panel.before) edits[panel.href] = panel.before;
+          else delete edits[panel.href];
+          this.variantEdits = edits;
+          this.dispatchEvent(new CustomEvent('update'));
+        }}
+      >
+      </foxy-internal-product-form-variant-panel>
+    `;
+  }
+
+  private __renderVariantPanelBody(): TemplateResult | string {
     const panel = this.__panel;
     const variant = panel && this.variants.find(v => v._links.self.href === panel.href);
     if (!panel || !variant) return '';
@@ -1270,7 +1318,6 @@ export class ProductForm extends Base<Data> {
     const own = variant.definition ?? {};
     const page = this.getProductPageHref?.(href);
     const name = inherited?.name || this.data?.sku || '';
-    const close = () => (this.__panel = null);
     const field = (
       key: 'sku' | 'price' | 'stock' | 'weight' | 'name',
       value: string,
@@ -1304,149 +1351,83 @@ export class ProductForm extends Base<Data> {
     `;
 
     return html`
-      <dialog
-        class="pd-overlay pd-overlay-side"
-        data-testid="variant-panel"
-        aria-labelledby="variant-panel-title"
-        @click=${(evt: Event) => evt.target === evt.currentTarget && close()}
-        @cancel=${close}
-      >
-        <aside>
-          <div class="pd-panel-header">
-            <div class="grid gap-xs" style="flex-grow: 1">
-              <p class="text-xs font-semibold text-secondary uppercase tracking-wide">
-                ${this.t('variants.panel_eyebrow', { name })}
-              </p>
-              <h2 id="variant-panel-title" class="pd-mono text-l font-semibold">
-                ${edit.sku ?? variant.sku}
-              </h2>
-            </div>
-            <button
-              type="button"
-              class="pd-icon-button"
-              data-testid="panel-close"
-              aria-label=${this.t('variants.panel_close')}
-              @click=${close}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                aria-hidden="true"
-              >
-                <path d="M4 4l8 8M12 4l-8 8"></path>
-              </svg>
-            </button>
-          </div>
-
-          <div class="pd-panel-body">
-            <dl class="pd-option-values" data-testid="panel-option-values">
-              ${this.savedOptions.map(option => {
-                const stored = variant.option_values?.[option.name];
-                const value = option.values.find(
-                  v => v.value.toLowerCase() === stored?.toLowerCase()
-                );
-                return html`
-                  <div>
-                    <dt>${option.label || option.name}</dt>
-                    <dd>${value?.label || value?.value || stored || '—'}</dd>
-                  </div>
-                `;
-              })}
-            </dl>
-            ${field('name', own.name ?? '', inherited?.name ?? '')}
-            <foxy-internal-product-form-images-control
-              infer="images"
-              data-testid="panel-images"
-              .getImages=${() => edit.images ?? own.images ?? []}
-              .setImages=${(images: ProductDefinitionImage[]) => this.editVariant(href, { images })}
-            >
-            </foxy-internal-product-form-images-control>
-            <foxy-internal-product-form-description-control
-              infer="description"
-              data-testid="panel-description"
-              placeholder=${inherited?.description ?? ''}
-              .helperText=${this.t('variants.panel_description_help')}
-              .getValue=${() => edit.description ?? own.description ?? ''}
-              .setValue=${(description: string) => this.editVariant(href, { description })}
-            >
-            </foxy-internal-product-form-description-control>
-            ${field('sku', variant.sku, '')}
-            ${field(
-              'price',
-              String(variant.definition?.price ?? ''),
-              inherited?.price !== undefined && inherited?.price !== null
-                ? this.t('variants.price_inherited', { price: inherited.price })
-                : ''
-            )}
-            <div class="grid grid-cols-2 gap-s">
-              ${field(
-                'stock',
-                String(variant.stock_level ?? ''),
-                this.t('variants.stock_untracked')
-              )}
-              ${field(
-                'weight',
-                String(variant.definition?.weight ?? ''),
-                inherited?.weight !== undefined
-                  ? this.t('variants.weight_inherited', { weight: inherited.weight })
-                  : ''
-              )}
-            </div>
-            ${page
-              ? html`<a
-                  class="text-s text-primary font-medium"
-                  href=${page}
-                  data-testid="panel-page"
-                >
-                  ${this.t('variants.panel_open_page')}
-                </a>`
-              : ''}
-          </div>
-
-          <div class="pd-panel-footer">
-            <button
-              type="button"
-              class="pd-button pd-button-danger-text"
-              data-testid="panel-delete"
-              @click=${() => {
-                this.editVariant(href, { delete: true });
-                close();
-              }}
-            >
-              ${this.t('variants.panel_delete')}
-            </button>
-            <span style="flex-grow: 1"></span>
-            <button
-              type="button"
-              class="pd-button pd-button-secondary"
-              data-testid="panel-cancel"
-              @click=${() => {
-                const edits = { ...this.variantEdits };
-                if (panel.before) edits[href] = panel.before;
-                else delete edits[href];
-                this.variantEdits = edits;
-                this.dispatchEvent(new CustomEvent('update'));
-                close();
-              }}
-            >
-              ${this.t('variants.panel_cancel')}
-            </button>
-            <button
-              type="button"
-              class="pd-button pd-button-primary"
-              data-testid="panel-done"
-              @click=${close}
-            >
-              ${this.t('variants.panel_done')}
-            </button>
-          </div>
-        </aside>
-      </dialog>
+      <div class="grid gap-xs" style="margin-bottom: var(--lumo-space-m)">
+        <p class="text-xs font-semibold text-secondary uppercase tracking-wide">
+          ${this.t('variants.panel_eyebrow', { name })}
+        </p>
+        <h2 class="pd-mono text-l font-semibold" data-testid="panel-title">
+          ${edit.sku ?? variant.sku}
+        </h2>
+      </div>
+      <div class="pd-panel-body">
+        <dl class="pd-option-values" data-testid="panel-option-values">
+          ${this.savedOptions.map(option => {
+            const stored = variant.option_values?.[option.name];
+            const value = option.values.find(v => v.value.toLowerCase() === stored?.toLowerCase());
+            return html`
+              <div>
+                <dt>${option.label || option.name}</dt>
+                <dd>${value?.label || value?.value || stored || '—'}</dd>
+              </div>
+            `;
+          })}
+        </dl>
+        ${field('name', own.name ?? '', inherited?.name ?? '')}
+        <foxy-internal-product-form-images-control
+          infer="images"
+          data-testid="panel-images"
+          .getImages=${() => edit.images ?? own.images ?? []}
+          .setImages=${(images: ProductDefinitionImage[]) => this.editVariant(href, { images })}
+        >
+        </foxy-internal-product-form-images-control>
+        <foxy-internal-product-form-description-control
+          infer="description"
+          data-testid="panel-description"
+          placeholder=${inherited?.description ?? ''}
+          .helperText=${this.t('variants.panel_description_help')}
+          .getValue=${() => edit.description ?? own.description ?? ''}
+          .setValue=${(description: string) => this.editVariant(href, { description })}
+        >
+        </foxy-internal-product-form-description-control>
+        ${field('sku', variant.sku, '')}
+        ${field(
+          'price',
+          String(variant.definition?.price ?? ''),
+          inherited?.price !== undefined && inherited?.price !== null
+            ? this.t('variants.price_inherited', { price: inherited.price })
+            : ''
+        )}
+        <div class="grid grid-cols-2 gap-s">
+          ${field('stock', String(variant.stock_level ?? ''), this.t('variants.stock_untracked'))}
+          ${field(
+            'weight',
+            String(variant.definition?.weight ?? ''),
+            inherited?.weight !== undefined
+              ? this.t('variants.weight_inherited', { weight: inherited.weight })
+              : ''
+          )}
+        </div>
+        ${page
+          ? html`<a class="text-s text-primary font-medium" href=${page} data-testid="panel-page">
+              ${this.t('variants.panel_open_page')}
+            </a>`
+          : ''}
+        <button
+          type="button"
+          class="pd-button pd-button-danger-text"
+          style="justify-self: start"
+          data-testid="panel-delete"
+          @click=${() => {
+            this.editVariant(href, { delete: true });
+            // Closed by the dialog, so what it shows stays until it has left the screen.
+            this.renderRoot
+              .querySelector<InternalProductFormVariantPanel>('[data-testid="variant-panel"]')
+              ?.hide();
+          }}
+        >
+          ${this.t('variants.panel_delete')}
+        </button>
+      </div>
     `;
   }
 

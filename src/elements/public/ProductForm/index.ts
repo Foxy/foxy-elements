@@ -19,6 +19,7 @@ import './internal/InternalProductFormGenerateVariantsControl/index';
 import './internal/InternalProductFormCartLinkControl/index';
 import './internal/InternalProductFormStorefrontControl/index';
 import './internal/InternalProductFormVariantsControl/index';
+import './internal/InternalProductFormVariantPanel/index';
 
 import '../ProductStockRuleCard/index';
 import '../ProductStockRuleForm/index';
