@@ -2,11 +2,15 @@ import type { ProductModifier, ProductOption } from './types';
 
 import { expect } from '@open-wc/testing';
 import {
+  allCombinations,
   buildCartLink,
+  combinationKey,
   defaultSkuPattern,
   exampleSku,
   isReservedName,
   mergeModifiers,
+  skuForCombination,
+  skuPatternError,
   validateModifiers,
   validateOptions,
 } from './catalog';
@@ -175,5 +179,50 @@ describe('ProductForm catalog rules', () => {
     ).to.equal(
       'https://acme.foxycart.com/cart?sku=TEE%26ORG&color=Natural%20(undyed)&engraving=J%2BK%204ever%20%26%20100%25'
     );
+  });
+});
+
+describe('combinations', () => {
+  const colors: ProductOption = {
+    name: 'color',
+    values: [{ value: 'Blue', sku_code: 'BLU' }, { value: 'Red' }],
+  };
+  const sizes: ProductOption = { name: 'size', values: [{ value: 'S' }, { value: 'M' }] };
+  const options = [colors, sizes];
+
+  it('keys a combination by lowercased names and values, in any order', () => {
+    expect(combinationKey({ Size: 'M', color: 'Blue' })).to.equal(
+      combinationKey({ color: 'blue', size: 'm' })
+    );
+  });
+
+  it('lists every combination with the first option outermost', () => {
+    expect(allCombinations(options)).to.deep.equal([
+      { color: 'Blue', size: 'S' },
+      { color: 'Blue', size: 'M' },
+      { color: 'Red', size: 'S' },
+      { color: 'Red', size: 'M' },
+    ]);
+    expect(allCombinations([])).to.deep.equal([]);
+  });
+
+  it('fills a SKU pattern from the SKU codes, or the values without one', () => {
+    const pattern = '{parent}-{color}-{size}';
+    expect(skuForCombination(pattern, 'TSHIRT', options, { color: 'Blue', size: 'S' })).to.equal(
+      'TSHIRT-BLU-S'
+    );
+    const plain = { name: 'color', values: [{ value: 'Blue' }] };
+    expect(
+      skuForCombination(pattern, 'TSHIRT', [plain, sizes], { color: 'Blue', size: 'S' })
+    ).to.equal('TSHIRT-BLUE-S');
+  });
+
+  it('finds what is wrong with a SKU pattern', () => {
+    expect(skuPatternError('', options)).to.equal('v8n_pattern_required');
+    expect(skuPatternError('{parent}-{colour}-{size}', options)).to.equal(
+      'v8n_pattern_placeholder'
+    );
+    expect(skuPatternError('{parent}-{size}', options)).to.equal('v8n_pattern_ambiguous');
+    expect(skuPatternError(defaultSkuPattern(options), options)).to.equal(null);
   });
 });

@@ -290,16 +290,68 @@ export function defaultSkuPattern(options: ProductOption[]): string {
   return ['{parent}', ...options.map(option => `{${option.name}}`)].join('-');
 }
 
-/** The SKU a pattern gives the first value of every option, as an example. */
-export function exampleSku(pattern: string, parentSku: string, options: ProductOption[]): string {
+/** The SKU a pattern gives one combination: `{parent}` and each option's SKU code filled in. */
+export function skuForCombination(
+  pattern: string,
+  parentSku: string,
+  options: ProductOption[],
+  values: Combination
+): string {
   return options.reduce((sku, option) => {
-    const value = option.values[0];
-    const code = value?.sku_code || defaultSkuCode(value?.value ?? '');
+    const value = option.values.find(v => v.value === values[option.name]);
+    const code = value?.sku_code || defaultSkuCode(values[option.name] ?? '');
     return sku.split(`{${option.name}}`).join(code);
   }, pattern.split('{parent}').join(parentSku));
+}
+
+/** The SKU a pattern gives the first value of every option, as an example. */
+export function exampleSku(pattern: string, parentSku: string, options: ProductOption[]): string {
+  const first = Object.fromEntries(options.map(o => [o.name, o.values[0]?.value ?? '']));
+  return skuForCombination(pattern, parentSku, options, first);
+}
+
+/**
+ * What is wrong with a SKU pattern, as a translation key, or `null`. A pattern
+ * that leaves out an option's placeholder would give two combinations one SKU.
+ */
+export function skuPatternError(
+  pattern: string,
+  options: ProductOption[]
+): 'v8n_pattern_required' | 'v8n_pattern_placeholder' | 'v8n_pattern_ambiguous' | null {
+  if (!pattern.trim()) return 'v8n_pattern_required';
+  const known = new Set(['parent', ...options.map(option => option.name)]);
+  for (const [, name] of pattern.matchAll(/\{([^{}]*)\}/g)) {
+    if (!known.has(name)) return 'v8n_pattern_placeholder';
+  }
+  if (options.some(option => !pattern.includes(`{${option.name}}`))) return 'v8n_pattern_ambiguous';
+  return null;
 }
 
 /** How many variants every combination of the options makes. */
 export function combinationCount(options: ProductOption[]): number {
   return options.reduce((count, option) => count * (option.values?.length ?? 0), 1);
+}
+
+/** One value per option, by option name. */
+export type Combination = Record<string, string>;
+
+/** A stable key for a combination: names and values lowercased, sorted by name, percent-encoded. */
+export function combinationKey(values: Combination): string {
+  return Object.entries(values)
+    .map(([name, value]) => [name.toLowerCase(), value.toLowerCase()])
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`)
+    .join('&');
+}
+
+/** Every combination of the options' values, the first option outermost, values as declared. */
+export function allCombinations(options: ProductOption[]): Combination[] {
+  if (!options.length) return [];
+  return options.reduce<Combination[]>(
+    (combinations, option) =>
+      combinations.flatMap(combination =>
+        option.values.map(({ value }) => ({ ...combination, [option.name]: value }))
+      ),
+    [{}]
+  );
 }
