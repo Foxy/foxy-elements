@@ -2503,6 +2503,25 @@ export const createDataset: () => Dataset = () => ({
       date_created: '2026-02-01T11:05:00-0800',
       date_modified: '2026-02-01T11:05:00-0800',
     },
+    // The widget (the form's Playground) sells with two tees, so it takes from their stock.
+    {
+      id: 1,
+      store_id: 0,
+      source_product_id: 0,
+      target_product_id: 2,
+      multiplier: 1,
+      date_created: '2026-02-03T09:20:00-0800',
+      date_modified: '2026-02-03T09:20:00-0800',
+    },
+    {
+      id: 2,
+      store_id: 0,
+      source_product_id: 0,
+      target_product_id: 3,
+      multiplier: 2,
+      date_created: '2026-02-03T09:22:00-0800',
+      date_modified: '2026-02-03T09:22:00-0800',
+    },
   ],
 
   product_logs: [
