@@ -2495,6 +2495,59 @@ describe('ProductForm', () => {
       expect(byTestId(options.renderRoot, 'option-editor')).to.have.length(1);
     });
 
+    it('names an option with a mistake beside the combinations, and opens its editor from there', async () => {
+      const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
+      element.edit({
+        sku: 'TEE',
+        definition: {
+          name: 'Tee',
+          options: [
+            { name: 'size', values: [{ value: 'M' }] },
+            { name: 'quantity', label: 'Quantity', values: [{ value: 'M' }] },
+          ],
+        },
+      });
+      const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
+      await settle(element, options);
+      expect(options).to.have.attribute('layout', 'editor');
+      const section = element.renderRoot.querySelector('[data-testid="section-combinations"]')!;
+      expect(section.contains(options)).to.be.true;
+
+      const note = byTestId(options.renderRoot, 'options-error');
+      expect(note).to.have.length(1);
+      const rows = byTestId(note[0], 'option-error');
+      expect(rows).to.have.length(1);
+      expect(rows[0]).to.include.text('Quantity');
+      expect(rows[0]).to.include.text('v8n_name_reserved');
+      expect(byTestId(options.renderRoot, 'option'), 'no list rows').to.have.length(0);
+
+      byTestId(rows[0], 'manage-option')[0].click();
+      await settle(element, options);
+      const dialog = byTestId(options.renderRoot, 'option-dialog')[0] as HTMLElement & {
+        open: boolean;
+      };
+      await waitUntil(() => dialog.open, '', { timeout: 5000 });
+      const names = byTestId(editorRoot(options), 'option-name') as HTMLInputElement[];
+      expect(names.map(input => input.value)).to.deep.equal(['quantity']);
+    });
+
+    it('keeps a removed option in sight beside the combinations, with Undo', async () => {
+      const { element, options } = await withSwatches();
+      const saved = element.form.definition!.options!;
+      const actions = byTestId(options.renderRoot, 'option-actions')[0];
+      byTestId(actions, 'remove')[0].click();
+      await settle(element, options);
+      expect(element.form.definition!.options).to.have.length(0);
+
+      const removed = byTestId(options.renderRoot, 'removed-option');
+      expect(removed).to.have.length(1);
+      expect(removed[0]).to.include.text('Finish');
+      byTestId(removed[0], 'undo-option')[0].click();
+      await settle(element, options);
+      expect(element.form.definition!.options).to.deep.equal(saved);
+      expect(byTestId(options.renderRoot, 'removed-option')).to.have.length(0);
+    });
+
     it('adds an option in its editor, and drops it if the editor closes untouched', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;

@@ -192,7 +192,48 @@ export class InternalProductFormOptionsControl extends InternalControl {
       >
       </foxy-internal-product-form-dialog>
     `;
-    if (this.layout === 'editor') return dialog;
+    if (this.layout === 'editor') {
+      // Without the list, the note names each option with a mistake, and opens its editor.
+      const mistakes = options
+        .map((option, index) => {
+          const found = errors.find(e => e.path.startsWith(`options.${index}.`));
+          return { option, index, text: found && error(found.path) };
+        })
+        .filter(mistake => mistake.text);
+
+      return html`
+        ${error('options') || mistakes.length
+          ? html`
+              <div class="grid gap-xs text-s text-error" data-testid="options-error">
+                ${error('options') ? html`<p>${error('options')}</p>` : ''}
+                ${mistakes.map(({ option, index, text }) => {
+                  const name = option.label || option.name || this.t('new_option');
+                  return html`
+                    <p data-testid="option-error">
+                      ${locked
+                        ? html`<span class="font-medium">${name}</span>`
+                        : html`
+                            <button
+                              type="button"
+                              class="font-medium underline"
+                              data-testid="manage-option"
+                              aria-haspopup="dialog"
+                              @click=${(evt: Event) =>
+                                this.openEditor(index, evt.currentTarget as HTMLElement)}
+                            >
+                              ${name}
+                            </button>
+                          `}
+                      ${text}
+                    </p>
+                  `;
+                })}
+              </div>
+            `
+          : ''}
+        ${this.__renderRemovedOptions(options, locked)} ${dialog}
+      `;
+    }
 
     return html`
       <div class="leading-s mb-s">
