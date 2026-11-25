@@ -158,6 +158,11 @@ describe('ProductForm', () => {
         'foxy-internal-async-list-control[infer="stock-rules"]'
       ) as HTMLElement & { formProps: Record<string, unknown> };
       expect(list, 'collapsible').to.have.attribute('layout', 'details');
+      // A rule's dialog names it, so its form shows no header or dates of its own.
+      expect(element.hiddenSelector.matches('stock-rules:dialog:header', true)).to.be.true;
+      expect(element.hiddenSelector.matches('stock-rules:dialog:timestamps', true)).to.be.true;
+      expect(element.hiddenSelector.matches('stock-rules', true), 'the list itself shows').to.be
+        .false;
       expect(list).to.have.attribute('item', 'foxy-product-stock-rule-card');
       expect(list).to.have.attribute('form', 'foxy-product-stock-rule-form');
       expect(list.formProps).to.deep.equal({ products: 'https://demo.api/hapi/stores/0/products' });

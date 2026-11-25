@@ -432,6 +432,9 @@ export class ProductForm extends Base<Data> {
     // A template's stock is only where new products start, so nothing draws on it.
     if (type === 'template') alwaysMatch.unshift('stock-rules');
 
+    // A stock rule's dialog says which one it is; its form needs no header or dates of its own.
+    alwaysMatch.unshift('stock-rules:dialog:header', 'stock-rules:dialog:timestamps');
+
     // A template is never listed, so there's nothing to hide it from.
     if (this.form.product_type === 'template') alwaysMatch.unshift('general:hidden');
     if (type !== 'template') alwaysMatch.unshift('template-products');

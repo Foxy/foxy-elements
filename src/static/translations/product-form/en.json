@@ -511,8 +511,8 @@
     "dialog": {
       "close": "Close",
       "cancel": "Cancel",
-      "header_update": "Uses stock from",
-      "header_create": "Add a product",
+      "header_update": "Product",
+      "header_create": "Add product",
       "save": "Save",
       "undo_header": "Unsaved changes",
       "undo_message": "You haven’t saved your changes. What would you like to do with them?",
@@ -520,8 +520,8 @@
       "undo_confirm": "Discard",
       "product-stock-rule-form": {
         "header": {
-          "title_existing": "Uses stock from",
-          "title_new": "Add a product",
+          "title_existing": "Stock rule #{{id}}",
+          "title_new": "New stock rule",
           "subtitle": "",
           "copy-id": {
             "failed_to_copy": "Failed to copy",
@@ -540,10 +540,10 @@
           "label": "",
           "helper_text": "",
           "target": {
-            "label": "Takes stock from",
+            "label": "Product",
             "placeholder": "Choose a product",
-            "helper_text": "The product whose stock goes down when this one is bought. A template can't be chosen.",
-            "value": "{{name}} ({{sku}})",
+            "helper_text": "",
+            "value": "{{sku}}",
             "value_busy": "Loading…",
             "value_fail": "Unknown product",
             "select": "Select",
@@ -594,7 +594,7 @@
           "multiplier": {
             "label": "Units per purchase",
             "placeholder": "1",
-            "helper_text": "Units taken from the target product for each one bought. 0 counts against nothing.",
+            "helper_text": "",
             "v8n_invalid": "Must be a whole number, 0 or more."
           }
         },
