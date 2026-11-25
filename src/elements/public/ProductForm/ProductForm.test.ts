@@ -1796,22 +1796,137 @@ describe('ProductForm', () => {
       expect(order.indexOf('images')).to.be.greaterThan(order.indexOf('description'));
     });
 
-    it('asks for a new product to be saved in place of an uploader', async () => {
+    it('keeps files picked for a new product, and says its save uploads them', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const control = element.renderRoot.querySelector(
         'foxy-internal-product-form-images-control'
       ) as ImagesControl;
       await control.updateComplete;
+      const all = (testid: string) =>
+        Array.from(control.renderRoot.querySelectorAll<HTMLElement>(`[data-testid="${testid}"]`));
 
       const note = control.renderRoot.querySelector<HTMLElement>('[data-testid="images-note"]')!;
-      expect(note).to.include.text('save_first');
-      expect(note.hidden).to.be.false;
+      expect(note.hidden, 'no note').to.be.true;
 
       const { find } = await openAdd(control);
-      expect(find('save-first')).to.include.text('save_first');
-      expect(find('add-images'), 'nothing to upload to').to.not.exist;
-      expect(find('add-images-input')).to.not.exist;
-      expect(find('images-or'), 'nothing to choose between').to.not.exist;
+      expect(find('add-images'), 'the drop zone is there').to.exist;
+      expect(find('save-first')).to.not.exist;
+      const input = find<HTMLInputElement>('add-images-input')!;
+      const picked = new DataTransfer();
+      picked.items.add(new File(['jpg'], 'tee-flat.jpg', { type: 'image/jpeg' }));
+      picked.items.add(
+        new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'huge.png', { type: 'image/png' })
+      );
+      input.files = picked.files;
+      input.dispatchEvent(new Event('change'));
+      await element.requestUpdate();
+      await control.requestUpdate();
+
+      expect(element.queuedImages.map(image => image.file.name)).to.deep.equal(['tee-flat.jpg']);
+      expect(element.hasChanges, 'a queued file is a change').to.be.true;
+      expect(control.renderRoot.querySelector('[role="alert"]')).to.include.text('error_too_large');
+      const rows = all('image-queued');
+      expect(rows).to.have.length(1);
+      expect(rows[0].querySelector('[data-testid="image-queued-name"], .pd-alt')).to.include.text(
+        'tee-flat.jpg'
+      );
+      expect(rows[0]).to.include.text('upload_on_save');
+      expect(rows[0].querySelector('img')!.getAttribute('src')).to.match(/^blob:/);
+      expect(rows[0].parentElement!.localName, 'Delete behind it').to.equal('foxy-swipe-actions');
+
+      all('image-queued-remove')[0].click();
+      await element.requestUpdate();
+      await control.requestUpdate();
+      expect(element.queuedImages).to.have.length(0);
+      expect(all('image-queued')).to.have.length(0);
+      expect(element.hasChanges).to.be.false;
+    });
+
+    /** A new product's form on the demo API, and storage that answers with `status`. */
+    async function newProduct(storageStatus: number) {
+      const router = createRouter();
+      const requests: string[] = [];
+      const element = await fixture<ProductForm>(html`
+        <foxy-product-form
+          parent="https://demo.api/hapi/products"
+          @fetch=${(evt: FetchEvent) => {
+            requests.push(`${evt.request.method} ${new URL(evt.request.url).pathname}`);
+            router.handleEvent(evt);
+          }}
+        >
+        </foxy-product-form>
+      `);
+      const stored: FormData[] = [];
+      const originalFetch = window.fetch;
+      window.fetch = (async (_url: string, init?: RequestInit) => {
+        stored.push(init!.body as FormData);
+        return new Response(null, { status: storageStatus });
+      }) as typeof window.fetch;
+      const restore = () => (window.fetch = originalFetch);
+      return { element, router, requests, stored, restore };
+    }
+
+    it('creates a new product, then uploads its queued files and adds them, in one save', async () => {
+      const { element, router, requests, stored, restore } = await newProduct(204);
+      try {
+        element.edit({ sku: 'TEE-NEW', definition: { name: 'New tee' } });
+        element.queueImages([
+          new File(['jpg'], 'tee-flat.jpg', { type: 'image/jpeg' }),
+          new File(['jpg'], 'tee-fold.jpg', { type: 'image/jpeg' }),
+        ]);
+        element.submit();
+        await waitUntil(() => element.in({ idle: 'snapshot' }), '', { timeout: 5000 });
+
+        expect(requests.filter(r => !r.startsWith('GET'))).to.deep.equal([
+          'POST /hapi/products',
+          `POST ${new URL(element.href).pathname}/create_upload_url`,
+          `POST ${new URL(element.href).pathname}/create_upload_url`,
+          `PATCH ${new URL(element.href).pathname}`,
+        ]);
+        expect(stored.map(form => (form.get('file') as File).name)).to.deep.equal([
+          'tee-flat.jpg',
+          'tee-fold.jpg',
+        ]);
+        const images = element.data!.definition.images!;
+        expect(images).to.have.length(2);
+        for (const image of images) {
+          expect(image.src).to.match(/^https:\/\/picsum\.photos\/seed\//);
+          expect(image.alt, 'the starting alt text').to.be.a('string').and.not.be.empty;
+        }
+        const saved = await getTestData<Data>(element.href, router);
+        expect(saved.definition.images).to.deep.equal(images);
+        expect(element.queuedImages).to.have.length(0);
+        expect(element.failedImageUploads).to.deep.equal([]);
+        expect(element.hasChanges).to.be.false;
+      } finally {
+        restore();
+      }
+    });
+
+    it('creates a new product even when its queued files fail, and names them', async () => {
+      const { element, restore } = await newProduct(500);
+      try {
+        element.edit({ sku: 'TEE-FAIL', definition: { name: 'New tee' } });
+        element.queueImages([new File(['jpg'], 'tee-flat.jpg', { type: 'image/jpeg' })]);
+        element.submit();
+        await waitUntil(() => element.in({ idle: 'snapshot' }), '', { timeout: 5000 });
+
+        expect(element.data!.sku, 'created').to.equal('TEE-FAIL');
+        expect(element.data!.definition.images ?? []).to.have.length(0);
+        expect(element.failedImageUploads).to.deep.equal(['tee-flat.jpg']);
+        expect(element.queuedImages).to.have.length(0);
+
+        await element.requestUpdate();
+        const control = element.renderRoot.querySelector(
+          'foxy-internal-product-form-images-control'
+        ) as ImagesControl;
+        await control.requestUpdate();
+        expect(control.renderRoot.querySelector('[role="alert"]')).to.include.text(
+          'error_upload_after_save'
+        );
+      } finally {
+        restore();
+      }
     });
 
     it('adds the images picked to the end, with a starting alt text', async () => {
@@ -1852,6 +1967,57 @@ describe('ProductForm', () => {
         { src: 'https://images.example.test/tee-flat.jpg', alt: name ? 'alt_default' : '' },
       ]);
       await waitUntil(() => !!control.renderRoot.querySelector('[role="alert"]'));
+      expect(control.renderRoot.querySelector('[role="alert"]')).to.include.text('error_upload');
+    });
+
+    it('shows a row for each file while it uploads, one at a time, in the order picked', async () => {
+      const { element, control, all, settle } = await withImages(true, false);
+      const pending: { resolve: (src: string) => void; reject: (err: Error) => void }[] = [];
+      element.uploadImage = () =>
+        new Promise<string>((resolve, reject) => pending.push({ resolve, reject }));
+
+      const { find } = await openAdd(control);
+      const input = find<HTMLInputElement>('add-images-input')!;
+      const picked = new DataTransfer();
+      picked.items.add(new File(['jpg'], 'tee-flat.jpg', { type: 'image/jpeg' }));
+      picked.items.add(new File(['jpg'], 'tee-fold.jpg', { type: 'image/jpeg' }));
+      input.files = picked.files;
+      input.dispatchEvent(new Event('change'));
+      await waitUntil(() => pending.length === 1, 'the first upload starts');
+      await settle();
+
+      const rows = () => all('image-pending');
+      const state = () =>
+        rows().map(row => [
+          row.querySelector('[data-testid="image-pending-name"]')!.textContent!.trim(),
+          row.querySelector('[data-testid="image-pending-state"]')!.textContent!.trim(),
+        ]);
+      expect(state()).to.deep.equal([
+        ['tee-flat.jpg', 'uploading'],
+        ['tee-fold.jpg', 'waiting'],
+      ]);
+      expect(rows()[0]).to.have.attribute('role', 'status');
+      expect(rows()[0].querySelector('img')!.getAttribute('src'), 'a local preview').to.match(
+        /^blob:/
+      );
+      expect(all('image').length, 'after the images').to.equal(3);
+      const summary = control.renderRoot.querySelector('[data-testid="images"]')!;
+      const children = Array.from(summary.children);
+      expect(children.indexOf(rows()[0])).to.equal(3);
+      expect(all('images-add')[0], 'the button keeps its words').to.include.text('add');
+
+      pending[0].resolve('https://images.example.test/tee-flat.jpg');
+      await waitUntil(() => pending.length === 2, 'the second upload starts');
+      await settle();
+      expect(element.form.definition?.images?.[3]?.src).to.equal(
+        'https://images.example.test/tee-flat.jpg'
+      );
+      expect(state()).to.deep.equal([['tee-fold.jpg', 'uploading']]);
+
+      pending[1].reject(new Error('Storage is down.'));
+      await waitUntil(() => rows().length === 0, 'no rows left');
+      await settle();
+      expect(element.form.definition?.images).to.have.length(4);
       expect(control.renderRoot.querySelector('[role="alert"]')).to.include.text('error_upload');
     });
 

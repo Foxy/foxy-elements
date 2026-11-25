@@ -1,4 +1,4 @@
-import type { ProductDefinitionImage } from '../../types';
+import type { ProductDefinitionImage, QueuedImage } from '../../types';
 import type { ProductForm } from '../../ProductForm';
 import type { FormDialog } from '../../../FormDialog/FormDialog';
 import type { CSSResultArray, PropertyDeclarations, TemplateResult } from 'lit-element';
@@ -37,7 +37,7 @@ export class InternalProductFormImagesControl extends InternalControl {
   static get properties(): PropertyDeclarations {
     return {
       ...super.properties,
-      __uploading: { attribute: false },
+      __pending: { attribute: false },
       __dragFrom: { attribute: false },
       __dragOver: { attribute: false },
       __error: { attribute: false },
@@ -127,6 +127,42 @@ export class InternalProductFormImagesControl extends InternalControl {
           padding: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px);
         }
 
+        /* A file being uploaded: its preview faded, and a spinner while it is under way. */
+        .pd-pending .pd-open {
+          grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+        }
+
+        .pd-pending img {
+          opacity: 0.6;
+        }
+
+        .pd-spinner {
+          box-sizing: border-box;
+          width: 1em;
+          height: 1em;
+          border: 2px solid var(--lumo-contrast-20pct);
+          border-top-color: var(--lumo-primary-color);
+          border-radius: 50%;
+          animation: pd-spin 0.8s linear infinite;
+        }
+
+        .pd-spinner-waiting {
+          border-top-color: var(--lumo-contrast-20pct);
+          animation: none;
+        }
+
+        @keyframes pd-spin {
+          to {
+            transform: rotate(360deg);
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .pd-spinner {
+            animation: none;
+          }
+        }
+
         /* Out of reordering, the whole row opens the image's dialog. */
         .pd-image.pd-viewing {
           cursor: pointer;
@@ -203,7 +239,10 @@ export class InternalProductFormImagesControl extends InternalControl {
   /** Keeps the images that `getImages` reads. */
   setImages: ((images: ProductDefinitionImage[]) => void) | null = null;
 
-  private __uploading = 0;
+  /** Files being uploaded, in order: a local preview each, and whether it is under way. */
+  private __pending: { id: number; name: string; preview: string; uploading: boolean }[] = [];
+
+  private __nextPendingId = 0;
 
   private __error = '';
 
@@ -237,13 +276,18 @@ export class InternalProductFormImagesControl extends InternalControl {
     const images = this.__images;
     const inherited = form?.data?.compiled_definition?.images ?? [];
     const locked = this.disabled || this.readonly;
-    const canUpload = !!form?.data?._links['fx:create_upload_url'] && !locked;
+    // A product that isn't created yet keeps the files, and its save uploads them.
+    const isNew = !form?.data;
+    const canUpload = (isNew || !!form?.data?._links['fx:create_upload_url']) && !locked;
+    const failed = form?.failedImageUploads ?? [];
+    const error =
+      this.__error ||
+      (failed.length ? this.t('error_upload_after_save', { files: failed.join(', ') }) : '');
 
-    const note = !form?.data
-      ? this.t('save_first')
-      : images.length === 0 && inherited.length > 0
-      ? this.t('inherited', { count: inherited.length })
-      : '';
+    const note =
+      images.length === 0 && inherited.length > 0
+        ? this.t('inherited', { count: inherited.length })
+        : '';
 
     return html`
       <div class="leading-s mb-s">
@@ -287,6 +331,8 @@ export class InternalProductFormImagesControl extends InternalControl {
         }}
       >
         ${images.map((image, index) => this.__renderImage(image, index, images, locked))}
+        ${this.__pending.map(pending => this.__renderPending(pending))}
+        ${(form?.queuedImages ?? []).map(queued => this.__renderQueued(queued, locked))}
         ${locked
           ? ''
           : html`
@@ -298,12 +344,9 @@ export class InternalProductFormImagesControl extends InternalControl {
                   aria-haspopup="dialog"
                   @click=${(evt: Event) => this.__openAdd(evt.currentTarget as HTMLElement)}
                 >
-                  ${this.__uploading ? this.t('uploading') : this.t('add')}
-                  ${inlineIcon('add', 'images-add-icon')}
+                  ${this.t('add')} ${inlineIcon('add', 'images-add-icon')}
                 </foxy-internal-button>
-                ${this.__error
-                  ? html`<p class="text-s text-error w-full" role="alert">${this.__error}</p>`
-                  : ''}
+                ${error ? html`<p class="text-s text-error w-full" role="alert">${error}</p>` : ''}
               </div>
             `}
       </foxy-internal-summary-control>
@@ -407,7 +450,7 @@ export class InternalProductFormImagesControl extends InternalControl {
             `
           : html`
               <p class="text-m text-secondary text-center" data-testid="save-first">
-                ${this.t('save_first')}
+                ${this.t('no_upload')}
               </p>
             `}
         ${this.__renderImageFields(() => this.__addByUrl())}
@@ -626,6 +669,61 @@ export class InternalProductFormImagesControl extends InternalControl {
     `;
   }
 
+  /**
+   * A file kept for a product that isn't created yet: its local preview and its
+   * name. Delete sits behind it until the save that uploads it starts.
+   */
+  private __renderQueued(queued: QueuedImage, locked: boolean) {
+    const form = this.nucleon as ProductForm;
+    const saving = form.in('busy');
+    const row = this.__renderPending(
+      { name: queued.file.name, preview: queued.preview, uploading: saving },
+      saving ? 'uploading' : 'upload_on_save',
+      'image-queued'
+    );
+    if (saving || locked) return row;
+
+    return html`
+      <foxy-swipe-actions class="pd-swipe" data-testid="image-queued-swipe">
+        ${row}
+        <foxy-internal-button
+          slot="action"
+          theme="primary error"
+          class="h-full rounded-none"
+          data-testid="image-queued-remove"
+          @click=${() => form.unqueueImage(queued.id)}
+        >
+          ${this.t('delete')}
+        </foxy-internal-button>
+      </foxy-swipe-actions>
+    `;
+  }
+
+  /** A file being uploaded: its local preview, its name, and whether it is under way. */
+  private __renderPending(
+    pending: { name: string; preview: string; uploading: boolean },
+    state = pending.uploading ? 'uploading' : 'waiting',
+    testid = 'image-pending'
+  ) {
+    return html`
+      <div class="pd-image pd-pending" data-testid=${testid} role="status">
+        <div class="pd-open">
+          <img src=${pending.preview} alt="" @error=${previewFallback(pending.preview)} />
+          <span class="grid" style="min-width: 0; gap: 0.125rem">
+            <span class="pd-alt" data-testid="image-pending-name">${pending.name}</span>
+            <span class="pd-src text-xs text-secondary" data-testid="image-pending-state">
+              ${this.t(state)}
+            </span>
+          </span>
+          <span
+            class="pd-spinner ${pending.uploading ? '' : 'pd-spinner-waiting'}"
+            aria-hidden="true"
+          ></span>
+        </div>
+      </div>
+    `;
+  }
+
   updated(changes: Map<keyof this, unknown>): void {
     super.updated(changes);
     // Down to one image, reordering ends, so a second image doesn't come back to it.
@@ -744,11 +842,22 @@ export class InternalProductFormImagesControl extends InternalControl {
     form?.edit({ definition: { ...form.form.definition, images } });
   }
 
-  /** Uploads files picked or dropped in the add dialog, which closes. */
+  /**
+   * Uploads files picked or dropped in the add dialog, which closes. A product
+   * that isn't created yet keeps them for its save to upload.
+   */
   private __takeFiles(list: FileList | null | undefined) {
     const files = Array.from(list ?? []);
-    if (files.length === 0) return;
-    this.__upload(files);
+    const form = this.nucleon as ProductForm | null;
+    if (files.length === 0 || !form) return;
+
+    if (form.data) {
+      this.__upload(files);
+    } else {
+      const [tooLarge] = form.queueImages(files);
+      this.__error = tooLarge ? this.t('error_too_large', { file: tooLarge.name }) : '';
+    }
+
     this.__addDialog?.hide();
   }
 
@@ -757,9 +866,18 @@ export class InternalProductFormImagesControl extends InternalControl {
     if (!form) return;
 
     this.__error = '';
-    this.__uploading += files.length;
+    const entries = files.map(file => ({
+      id: this.__nextPendingId++,
+      name: file.name,
+      preview: URL.createObjectURL(file),
+      uploading: false,
+    }));
+    this.__pending = [...this.__pending, ...entries];
 
-    for (const file of files) {
+    // One at a time, so the rows finish in the order they were picked.
+    for (const [index, entry] of entries.entries()) {
+      const file = files[index];
+      this.__pending = this.__pending.map(p => (p.id === entry.id ? { ...p, uploading: true } : p));
       try {
         const src = await form.uploadImage(file);
         this.__changeImages([...this.__images, { src, alt: this.__defaultAlt }]);
@@ -767,7 +885,8 @@ export class InternalProductFormImagesControl extends InternalControl {
         const key = err instanceof ImageTooLargeError ? 'error_too_large' : 'error_upload';
         this.__error = this.t(key, { file: file.name });
       } finally {
-        this.__uploading -= 1;
+        URL.revokeObjectURL(entry.preview);
+        this.__pending = this.__pending.filter(p => p.id !== entry.id);
       }
     }
   }

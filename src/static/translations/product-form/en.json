@@ -251,7 +251,9 @@
     "url_add": "Add",
     "url_invalid": "Enter an https URL, such as https://example.com/tee.jpg.",
     "uploading": "Uploading…",
-    "save_first": "Save the product to upload images, or add one by its URL.",
+    "waiting": "Waiting to upload",
+    "upload_on_save": "Uploads when you save",
+    "no_upload": "This product can't take uploads. Add an image by its URL.",
     "inherited": "Uses {{count}} image(s) from the product it inherits from. Add images here to replace them.",
     "alt_label": "Alt text",
     "alt_helper_text": "Describe the image for people who can’t see it, such as “Black tee, front, on a hanger”.",
@@ -263,6 +265,7 @@
     "done": "Done",
     "no_alt": "No alt text",
     "error_upload": "Couldn’t upload {{file}}. Try again, or use a JPEG, PNG, GIF or WebP.",
+    "error_upload_after_save": "The product is saved, but {{files}} couldn't be uploaded. Add them again.",
     "drag": "Drag to reorder, or press the up and down arrow keys",
     "error_too_large": "{{file}} is too large. Images can be at most 10 MB."
   },

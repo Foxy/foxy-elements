@@ -14,6 +14,7 @@ import type {
   ProductDefinitionImage,
   ProductModifier,
   ProductOption,
+  QueuedImage,
 } from './types';
 
 import { getResourceId } from '@foxy.io/sdk/core';
@@ -128,6 +129,8 @@ export class ProductForm extends Base<Data> {
       __variants: { attribute: false },
       __panel: { attribute: false },
       __identifiersShown: { attribute: false },
+      __queuedImages: { attribute: false },
+      failedImageUploads: { attribute: false },
     };
   }
 
@@ -239,6 +242,13 @@ export class ProductForm extends Base<Data> {
 
   /** How many variants the last generate created, until the product is loaded afresh. */
   generatedCount: number | null = null;
+
+  /** The names of the queued files the save that created the product couldn't upload. */
+  failedImageUploads: string[] = [];
+
+  private __queuedImages: QueuedImage[] = [];
+
+  private __nextQueuedImageId = 0;
 
   private __identifiersShown = storedIdentifiersShown();
 
@@ -919,6 +929,7 @@ export class ProductForm extends Base<Data> {
     return (
       // The form's first update is sent while it is still being constructed.
       Object.keys(this.variantEdits ?? {}).length > 0 ||
+      (this.__queuedImages ?? []).length > 0 ||
       this.in({ idle: { snapshot: 'dirty' } }) ||
       this.in({ idle: { template: 'dirty' } })
     );
@@ -1010,6 +1021,46 @@ export class ProductForm extends Base<Data> {
       this.__panelShown = false;
       panel.hide();
     }
+  }
+
+  /** Files picked for a product that isn't created yet, in the order picked. */
+  get queuedImages(): readonly QueuedImage[] {
+    return this.__queuedImages;
+  }
+
+  /**
+   * Keeps files for a product that isn't created yet, and uploads them once a
+   * save creates it. Returns the files over the size limit, which it doesn't keep.
+   */
+  queueImages(files: File[]): File[] {
+    const tooLarge = files.filter(file => file.size > MAX_IMAGE_BYTES);
+    const queued = files
+      .filter(file => !tooLarge.includes(file))
+      .map(file => ({
+        id: this.__nextQueuedImageId++,
+        file,
+        preview: URL.createObjectURL(file),
+      }));
+    this.failedImageUploads = [];
+    this.__queuedImages = [...this.__queuedImages, ...queued];
+    this.dispatchEvent(new CustomEvent('update'));
+    return tooLarge;
+  }
+
+  /** Drops a queued file. */
+  unqueueImage(id: number): void {
+    const image = this.__queuedImages.find(queued => queued.id === id);
+    if (image) URL.revokeObjectURL(image.preview);
+    this.__queuedImages = this.__queuedImages.filter(queued => queued.id !== id);
+    this.dispatchEvent(new CustomEvent('update'));
+  }
+
+  /** Drops the unsaved changes, queued files included. */
+  undo(): void {
+    for (const image of this.__queuedImages ?? []) URL.revokeObjectURL(image.preview);
+    this.__queuedImages = [];
+    this.failedImageUploads = [];
+    super.undo();
   }
 
   /** Drops every unsaved change, the variants' included. */
@@ -1502,6 +1553,10 @@ export class ProductForm extends Base<Data> {
   async uploadImage(file: File): Promise<string> {
     const createUploadUrl = this.data?._links['fx:create_upload_url']?.href;
     if (!createUploadUrl) throw new Error('This product has no fx:create_upload_url link.');
+    return this.__uploadTo(createUploadUrl, file);
+  }
+
+  private async __uploadTo(createUploadUrl: string, file: File): Promise<string> {
     if (file.size > MAX_IMAGE_BYTES) throw new ImageTooLargeError();
 
     type Upload = {
@@ -1734,6 +1789,56 @@ export class ProductForm extends Base<Data> {
     this.__variants = await this.__loadVariants(product);
 
     return product;
+  }
+
+  /**
+   * Creates the product, then uploads the files queued for it and adds them to
+   * its images, all as one save: the form stays busy, and a dialog around it
+   * stays open, until they're in. The product is created whatever happens to
+   * them; the ones that couldn't be added are named in `failedImageUploads`.
+   */
+  protected async _sendPost(
+    edits: Partial<Data>,
+    options?: { mode: 'collection' | 'action' }
+  ): Promise<Data> {
+    const product = await super._sendPost(edits, options);
+    const queued = this.__queuedImages;
+    if (options?.mode === 'action' || queued.length === 0) return product;
+
+    const createUploadUrl = product._links['fx:create_upload_url']?.href;
+    const saved = product.definition?.images ?? [];
+    const name = product.definition?.name ?? '';
+    const alt = name ? this.t('images.alt_default', { name }) : '';
+    const added: ProductDefinitionImage[] = [];
+    const failed: string[] = [];
+
+    for (const image of queued) {
+      try {
+        if (!createUploadUrl) throw new Error('This product has no fx:create_upload_url link.');
+        added.push({ src: await this.__uploadTo(createUploadUrl, image.file), alt });
+      } catch {
+        failed.push(image.file.name);
+      } finally {
+        URL.revokeObjectURL(image.preview);
+        this.__queuedImages = this.__queuedImages.filter(({ id }) => id !== image.id);
+      }
+    }
+
+    if (added.length === 0) {
+      this.failedImageUploads = failed;
+      return product;
+    }
+
+    try {
+      const definition = { ...product.definition, images: [...saved, ...added] };
+      const result = await super._sendPatch({ definition } as Partial<Data>);
+      this.failedImageUploads = failed;
+      return result;
+    } catch {
+      // Not thrown: the product exists, and saving again would create another.
+      this.failedImageUploads = queued.map(image => image.file.name);
+      return product;
+    }
   }
 
   protected async _sendPatch(edits: Partial<Data>): Promise<Data> {

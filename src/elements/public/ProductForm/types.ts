@@ -18,6 +18,14 @@ export interface ProductDefinitionImage {
 }
 
 /** An option's value. Only `value` is required; `label` and `sku_code` fall back to it. */
+/** A file picked for a product that isn't created yet. A save that creates the product uploads it. */
+export interface QueuedImage {
+  id: number;
+  file: File;
+  /** A local URL showing the file until it's uploaded. */
+  preview: string;
+}
+
 export interface ProductOptionValue {
   /** What a form sends and the order records. */
   value: string;
