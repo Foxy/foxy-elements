@@ -1,6 +1,7 @@
 import { Router } from 'service-worker-router';
 import { createRouter as createBaseRouter } from '../router/createRouter';
 import { createGenerateVariantsHandler } from './createGenerateVariantsHandler';
+import { createProductPatchHandler } from './createProductPatchHandler';
 import { createDataset } from './createDataset';
 import { defaults } from './defaults';
 import { links } from './links';
@@ -13,6 +14,7 @@ export function createRouter(): Router {
     '/:prefix/products/:id/generate_variants',
     createGenerateVariantsHandler(router, dataset, defaults)
   );
+  router.patch('/:prefix/products/:id', createProductPatchHandler(router, dataset));
   // An image upload. Storage is the virtual empty route, which takes the form, waits 3s and
   // keeps nothing, so the image shown is a placeholder rather than the file picked.
   router.post('/:prefix/products/:id/create_upload_url', async ({ params }) => {

@@ -1139,7 +1139,7 @@ export const defaults: Defaults = {
     id: increment('products', dataset),
     store_id: parseInt(query.get('store_id') ?? '0'),
     sku: '',
-    product_type: 'standalone',
+    product_type: query.get('product_type') ?? 'standalone',
     inherit_from_id: query.get('inherit_from_id')
       ? parseInt(query.get('inherit_from_id') as string)
       : null,
