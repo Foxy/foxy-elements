@@ -23,8 +23,10 @@ import {
   LIMITS,
   MAX_IMAGE_BYTES,
   combinationKey,
+  defaultSkuPattern,
   isRemoval,
   mergeModifiers,
+  skuForCombination,
   validateModifiers,
   validateOptions,
 } from './catalog';
@@ -117,6 +119,8 @@ export class ProductForm extends Base<Data> {
       __marked: { attribute: false },
       skuPattern: { attribute: false },
       failedImageUploads: { attribute: false },
+      failedCombinations: { attribute: false },
+      __savingCombinations: { attribute: false },
     };
   }
 
@@ -159,6 +163,8 @@ export class ProductForm extends Base<Data> {
         const agreed = host.__variantsToDeleteBy(form).every(v => confirmed.includes(v.sku));
         return agreed || 'options:v8n_confirm_delete';
       },
+      (form, host: ProductForm) =>
+        host.__variantLimitLeftBy(form) >= 0 || 'combinations:v8n_too_many',
       (form, host: ProductForm) => {
         const def = form.definition as ProductDefinition | undefined;
         const optionNames = (
@@ -226,6 +232,9 @@ export class ProductForm extends Base<Data> {
   /** The names of the queued files the save that created the product couldn't upload. */
   failedImageUploads: string[] = [];
 
+  /** The combinations the last save couldn't make, such as `Midnight Navy, L`. They stay pending. */
+  failedCombinations: string[] = [];
+
   /**
    * The SKU pattern for the combinations made on save, such as `{parent}-{size}-{color}`.
    * Empty means the default for the edited options.
@@ -242,6 +251,9 @@ export class ProductForm extends Base<Data> {
 
   /** The `self` links of the variants marked for deletion on save. */
   private __marked: string[] = [];
+
+  /** Whether the save is deleting marked variants and making combinations. */
+  private __savingCombinations = false;
 
   private __nextQueuedImageId = 0;
 
@@ -991,11 +1003,22 @@ export class ProductForm extends Base<Data> {
 
   /** The combinations a save will make: the ticked ones, and those re-made from variants a change to the options deletes. */
   get pendingCombinations(): readonly PendingCombination[] {
-    const declined = this.__declined ?? [];
-    const remade = this.__remadeBy(this.form).filter(
-      ({ values }) => !declined.includes(combinationKey(values))
-    );
-    return [...remade, ...(this.__ticked ?? [])];
+    return this.__pendingBy(this.form);
+  }
+
+  /** Whether the save is deleting marked variants and making combinations. */
+  get combinationsSaving(): boolean {
+    return this.__savingCombinations;
+  }
+
+  get href(): string {
+    return super.href;
+  }
+
+  set href(value: string) {
+    // Pending changes belong to the product they were made on.
+    if (value !== super.href) this.__clearPending();
+    super.href = value;
   }
 
   /** The `self` links of the variants a save will delete because the merchant marked them. */
@@ -1005,8 +1028,41 @@ export class ProductForm extends Base<Data> {
 
   /** How many more variants the product can have after the save, which is the limit less those that stay and those to make. */
   get variantLimitLeft(): number {
-    const staying = this.variants.length - this.variantsToDelete.length;
-    return LIMITS.variants - staying - this.pendingCombinations.length;
+    return this.__variantLimitLeftBy(this.form);
+  }
+
+  // Validation runs inside the state machine, so these read only the form they're given and fields.
+  private __pendingBy(form: Partial<Data>): PendingCombination[] {
+    const declined = this.__declined ?? [];
+    const ticked = this.__ticked ?? [];
+    const tickedKeys = new Set(ticked.map(p => combinationKey(p.values)));
+    const remade = this.__remadeBy(form).filter(({ values }) => {
+      const key = combinationKey(values);
+      return !declined.includes(key) && !tickedKeys.has(key);
+    });
+    return [...remade, ...ticked];
+  }
+
+  private __variantLimitLeftBy(form: Partial<Data>): number {
+    const staying = this.variants.length - this.__variantsToDeleteBy(form).length;
+    return LIMITS.variants - staying - this.__pendingBy(form).length;
+  }
+
+  /** Tells listeners the pending changes changed, and checks the form again while it has edits. */
+  private __pendingChanged() {
+    // Validation reads the pending changes, and only runs on an edit.
+    if (this.in({ idle: { snapshot: 'dirty' } }) || this.in({ idle: { template: 'dirty' } })) {
+      this.edit({});
+    }
+    this.dispatchEvent(new CustomEvent('update'));
+  }
+
+  private __clearPending() {
+    this.__ticked = [];
+    this.__declined = [];
+    this.__marked = [];
+    this.skuPattern = '';
+    this.failedCombinations = [];
   }
 
   /** Makes a combination on save. Does nothing for one that has a variant, or past the limit. */
@@ -1035,7 +1091,7 @@ export class ProductForm extends Base<Data> {
       ...this.__ticked,
       ...[...wanted].filter(([key]) => !back.includes(key)).map(([, values]) => ({ values })),
     ];
-    this.dispatchEvent(new CustomEvent('update'));
+    this.__pendingChanged();
   }
 
   /** Stops making a combination on save. */
@@ -1044,7 +1100,7 @@ export class ProductForm extends Base<Data> {
     const remade = this.__remadeBy(this.form).some(p => combinationKey(p.values) === key);
     this.__ticked = this.__ticked.filter(p => combinationKey(p.values) !== key);
     if (remade && !this.__declined.includes(key)) this.__declined = [...this.__declined, key];
-    this.dispatchEvent(new CustomEvent('update'));
+    this.__pendingChanged();
   }
 
   /** Deletes a variant on save. */
@@ -1052,13 +1108,13 @@ export class ProductForm extends Base<Data> {
     const exists = this.variants.some(v => v._links.self.href === href);
     if (!exists || this.__marked.includes(href)) return;
     this.__marked = [...this.__marked, href];
-    this.dispatchEvent(new CustomEvent('update'));
+    this.__pendingChanged();
   }
 
   /** Keeps a variant marked for deletion. */
   unmarkVariantForDeletion(href: string): void {
     this.__marked = this.__marked.filter(marked => marked !== href);
-    this.dispatchEvent(new CustomEvent('update'));
+    this.__pendingChanged();
   }
 
   /** Applies an edit, then drops what it leaves pointing at values that are gone. */
@@ -1078,7 +1134,7 @@ export class ProductForm extends Base<Data> {
 
     this.__ticked = this.__ticked.flatMap(tick => {
       const values = this.__declared(options, tick.values);
-      return values ? [{ values }] : [];
+      return values ? [{ ...tick, values }] : [];
     });
     this.__declined = this.__declined.filter(key => remade.has(key));
     this.__marked = this.__marked.filter(href =>
@@ -1117,8 +1173,12 @@ export class ProductForm extends Base<Data> {
 
     const remade = new Map<string, PendingCombination>();
     const added = edited.some(e => !saved.some(s => s.name === e.name));
+    const marked = this.__marked ?? [];
 
     for (const variant of list) {
+      // A variant marked for deletion goes, and isn't made again.
+      if (marked.includes(variant._links.self.href)) continue;
+
       let combinations: Combination[] = [{}];
       let changed = added;
       let gone = false;
@@ -1228,10 +1288,7 @@ export class ProductForm extends Base<Data> {
   undo(): void {
     for (const image of this.__queuedImages ?? []) URL.revokeObjectURL(image.preview);
     this.__queuedImages = [];
-    this.__ticked = [];
-    this.__declined = [];
-    this.__marked = [];
-    this.skuPattern = '';
+    this.__clearPending();
     this.failedImageUploads = [];
     super.undo();
   }
@@ -1243,13 +1300,30 @@ export class ProductForm extends Base<Data> {
     this.dispatchEvent(new CustomEvent('update'));
   }
 
-  /** Saves the product. When that would delete variants, asks first, and saves once the merchant agrees. */
+  /**
+   * Saves the product. When that would delete variants, asks first, and saves once the merchant
+   * agrees. With only combinations to make or variants to delete left, saves just those.
+   */
   submit(reportValidity = true): void {
     this.__saveAttempted = true;
+    if (this.__savingCombinations) return;
+
+    // Past the limit, validation refuses the save, so there's nothing to ask about yet.
+    if (this.variantLimitLeft < 0) return super.submit(reportValidity);
 
     const skus = this.variantsToDelete.map(variant => variant.sku).join(' ');
     if (skus && this.__deleteConfirmed !== skus) {
       this.__confirming = true;
+      return;
+    }
+
+    const pending = this.pendingCombinations;
+    if (
+      this.data &&
+      this.in({ idle: { snapshot: 'clean' } }) &&
+      (pending.length || this.__marked.length)
+    ) {
+      this.__savePending(this.data, pending, this.__marked);
       return;
     }
 
@@ -1286,8 +1360,8 @@ export class ProductForm extends Base<Data> {
   }
 
   /** Tells the variants list to load them again, after this form changed them. */
-  private __shareVariantsChanged() {
-    const href = this.data?._links['fx:product_variants']?.href;
+  private __shareVariantsChanged(product = this.data) {
+    const href = product?._links['fx:product_variants']?.href;
     if (!href) return;
     this.__sharingVariants = true;
     try {
@@ -1640,13 +1714,19 @@ export class ProductForm extends Base<Data> {
 
     const lost = this.__lostBy(form);
     const marked = this.__marked ?? [];
-    const saved = this.__variants?.options ?? [];
     // Adding an option re-makes every variant, which deletes the old one.
-    const adding = (form.definition?.options ?? []).some(e => !saved.some(s => s.name === e.name));
+    const adding = this.__addsOptionBy(form);
 
     return list.filter(
       variant => adding || lost.includes(variant) || marked.includes(variant._links.self.href)
     );
+  }
+
+  /** Whether the edited options add one to a product with variants. */
+  private __addsOptionBy(form: Partial<Data>): boolean {
+    const saved = this.__variants?.options ?? [];
+    if (!this.__variants?.list.length) return false;
+    return (form.definition?.options ?? []).some(e => !saved.some(s => s.name === e.name));
   }
 
   /** The parent's or template's name and SKU, or the SKU alone if it has no name. */
@@ -1810,9 +1890,22 @@ export class ProductForm extends Base<Data> {
     edits: Partial<Data>,
     options?: { mode: 'collection' | 'action' }
   ): Promise<Data> {
+    const pending = this.pendingCombinations;
     const product = await super._sendPost(edits, options);
+    if (options?.mode === 'action') return product;
+
+    const result = await this.__addQueuedImages(product);
+    await this.__savePending(result, pending, []);
+    return result;
+  }
+
+  /**
+   * Uploads the files queued for a product just created and adds them to its images. Never
+   * throws: the ones that couldn't be added are named in `failedImageUploads`.
+   */
+  private async __addQueuedImages(product: Data): Promise<Data> {
     const queued = this.__queuedImages;
-    if (options?.mode === 'action' || queued.length === 0) return product;
+    if (queued.length === 0) return product;
 
     const createUploadUrl = product._links['fx:create_upload_url']?.href;
     const saved = product.definition?.images ?? [];
@@ -1850,15 +1943,110 @@ export class ProductForm extends Base<Data> {
     }
   }
 
+  /**
+   * Saves the product's changes, and the variants to delete and combinations to make with them.
+   * Adding an option to a product with variants deletes them all first, since the API refuses
+   * it otherwise; the combinations they grow into are made after the product is saved.
+   */
   protected async _sendPatch(edits: Partial<Data>): Promise<Data> {
-    const product = await super._sendPatch(edits);
-    // Removing an option value deletes the variants that use it.
-    if (edits.definition) {
-      this.__variants = await this.__loadVariants(product);
-      this.__deleteConfirmed = '';
-      this.__shareVariantsChanged();
+    // Read before the save, which changes the options these come from.
+    const pending = this.pendingCombinations;
+    const marked = this.__marked;
+    const live = this.__addsOptionBy(this.form) ? this.variants : [];
+    // Re-made combinations go when their variants do, so ticks keep them and what they carry.
+    this.__ticked = [...pending];
+
+    const deleted: string[] = [];
+    let product: Data;
+
+    try {
+      for (const variant of live) {
+        await this._fetch(variant._links.self.href, { method: 'DELETE' });
+        deleted.push(variant._links.self.href);
+      }
+      // Confirming a deletion is an empty edit, which leaves nothing of the product's to save.
+      product = Object.keys(edits).length ? await super._sendPatch(edits) : this.data!;
+    } catch (err) {
+      // Nothing is saved yet, so the save fails, with the variants that are left to make again.
+      if (deleted.length) {
+        await this.__reloadVariants();
+        this.__marked = this.__marked.filter(href => !deleted.includes(href));
+        this.__deleteConfirmed = '';
+        this.__shareVariantsChanged();
+      }
+      throw err;
     }
+
+    // Removing an option value deletes the variants that use it.
+    const reload = !!edits.definition || deleted.length > 0;
+    const left = marked.filter(href => !deleted.includes(href));
+    await this.__savePending(product, pending, left, reload);
     return product;
+  }
+
+  /**
+   * Deletes the marked variants and makes the pending combinations on a saved product, then
+   * reloads its variants. Never throws, since the product is saved: what fails stays pending,
+   * and the combinations that couldn't be made are named in `failedCombinations`.
+   */
+  private async __savePending(
+    product: Data,
+    pending: readonly PendingCombination[],
+    marked: readonly string[],
+    reload = false
+  ): Promise<void> {
+    if (!reload && !pending.length && !marked.length) {
+      this.__declined = [];
+      this.failedCombinations = [];
+      return;
+    }
+
+    const failedDeletes: string[] = [];
+    const failed: PendingCombination[] = [];
+    const href = product._links['fx:product_variants']?.href;
+    const options = product.definition?.options ?? [];
+    const pattern = this.skuPattern || defaultSkuPattern(options);
+    this.__savingCombinations = true;
+
+    try {
+      for (const variant of marked) {
+        try {
+          await this._fetch(variant, { method: 'DELETE' });
+        } catch {
+          failedDeletes.push(variant);
+        }
+      }
+
+      for (const combination of pending) {
+        try {
+          if (!href) throw new Error('This product has no fx:product_variants link.');
+          const body = {
+            sku: skuForCombination(pattern, product.sku, options, combination.values),
+            option_values: combination.values,
+            ...(combination.carry ? { definition: combination.carry } : {}),
+          };
+          await this._fetch(href, { method: 'POST', body: JSON.stringify(body) });
+        } catch {
+          failed.push(combination);
+        }
+      }
+
+      this.__variants = await this.__loadVariants(product);
+    } finally {
+      this.__savingCombinations = false;
+    }
+
+    this.__ticked = failed;
+    this.__declined = [];
+    this.__marked = failedDeletes.filter(h => this.variants.some(v => v._links.self.href === h));
+    this.__deleteConfirmed = '';
+    this.failedCombinations = failed.map(({ values }) =>
+      options
+        .map(o => o.values.find(v => v.value === values[o.name])?.label || values[o.name])
+        .join(', ')
+    );
+    this.__shareVariantsChanged(product);
+    this.dispatchEvent(new CustomEvent('update'));
   }
 
   /** Every active variant of a product with options, to tell which ones a change deletes. */

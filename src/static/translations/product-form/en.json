@@ -735,6 +735,9 @@
     "pattern_toggle": "SKU pattern",
     "button_plural": "Create {{count}} variants"
   },
+  "combinations": {
+    "v8n_too_many": "A product can have up to 250 variants. Untick some combinations or delete some variants to save."
+  },
   "variants": {
     "label": "Variants",
     "helper_text": "",

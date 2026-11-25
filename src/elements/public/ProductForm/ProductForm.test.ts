@@ -2,7 +2,7 @@ import './index';
 
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { ProductForm } from './ProductForm';
-import { ImageTooLargeError } from './catalog';
+import { ImageTooLargeError, LIMITS, defaultSkuPattern, skuForCombination } from './catalog';
 import { Data } from './types';
 import type { FetchEvent } from '../NucleonElement/FetchEvent';
 import type { LitElement } from 'lit-element';
@@ -3550,6 +3550,37 @@ describe('ProductForm', () => {
       const variantBySku = (element: ProductForm, sku: string) =>
         element.variants.find(v => v.sku === sku)!;
 
+      /** Records what the form sends, reads aside, and answers the requests `fail` picks with 500. */
+      function record(element: ProductForm, fail: (request: Request) => boolean = () => false) {
+        const sent: Request[] = [];
+        // Captured on the form itself, so this runs before the demo router answers.
+        element.addEventListener(
+          'fetch',
+          evt => {
+            const { request } = evt as FetchEvent;
+            if (request.method === 'GET') return;
+            sent.push(request.clone());
+            if (fail(request)) {
+              (evt as FetchEvent).respondWith(Promise.resolve(new Response('{}', { status: 500 })));
+            }
+          },
+          { capture: true }
+        );
+        return sent;
+      }
+
+      const line = (request: Request) => `${request.method} ${new URL(request.url).pathname}`;
+
+      /** Saves, agreeing to the deletions if asked, and waits until all of it is done. */
+      async function save(element: ProductForm) {
+        element.submit();
+        await element.requestUpdate();
+        byTestId(element.renderRoot, 'delete-confirm')[0]?.click();
+        await waitUntil(() => element.in({ idle: 'snapshot' }) && !element.combinationsSaving, '', {
+          timeout: 5000,
+        });
+      }
+
       it('ticks and unticks a combination, and counts it as a change', async () => {
         const { element } = await load(1);
         expect(element.hasChanges).to.be.false;
@@ -3625,6 +3656,70 @@ describe('ProductForm', () => {
             'TSHIRT-BLUE-S',
             'TSHIRT-RED-L',
           ]);
+        });
+
+        it("doesn't make a variant marked for deletion again", async () => {
+          const { element } = await load(1);
+          element.markVariantForDeletion(variantBySku(element, 'TSHIRT-RED-L')._links.self.href);
+          addMaterial(element);
+
+          const pending = element.pendingCombinations;
+          expect(pending).to.have.length(2);
+          expect(pending.every(p => p.values.color === 'Blue')).to.be.true;
+          expect(element.variantsToDelete).to.have.length(2);
+        });
+
+        it('deletes every variant before adding an option, then re-makes them with their fields', async () => {
+          const { element } = await load(1);
+          const sent = record(element);
+          const blueS = variantBySku(element, 'TSHIRT-BLUE-S');
+          blueS.definition = { ...blueS.definition, price: '30.00' };
+
+          addMaterial(element);
+          await save(element);
+
+          expect(sent.slice(0, 2).map(line).sort()).to.deep.equal([
+            'DELETE /hapi/products/2',
+            'DELETE /hapi/products/3',
+          ]);
+          expect(sent.slice(2).map(line)).to.deep.equal([
+            'PATCH /hapi/products/1',
+            ...Array(4).fill('POST /hapi/products'),
+          ]);
+
+          const bodies = await Promise.all(sent.slice(3).map(request => request.json()));
+          const blue = bodies.filter(body => body.option_values.color === 'Blue');
+          expect(blue).to.have.length(2);
+          expect(blue.every(body => body.definition?.price === '30.00')).to.be.true;
+          expect(bodies.every(body => !('stock_level' in body))).to.be.true;
+
+          expect(element.variants).to.have.length(4);
+          expect(element.variants.every(v => v.stock_level === null)).to.be.true;
+          expect(element.pendingCombinations).to.be.empty;
+        });
+
+        it('refuses to save past the variant limit', async () => {
+          const { element } = await load(1);
+          const limit = LIMITS.variants;
+          // Validation runs on the edit, so the limit is lowered before it.
+          LIMITS.variants = 3;
+
+          try {
+            const sent = record(element);
+            addMaterial(element);
+            expect(element.variantLimitLeft).to.equal(-1);
+            expect(element.errors).to.include('combinations:v8n_too_many');
+
+            element.submit();
+            await element.requestUpdate();
+            await new Promise(resolve => setTimeout(resolve, 100));
+
+            expect(byTestId(element.renderRoot, 'delete-confirmation'), 'not asked').to.be.empty;
+            expect(sent).to.be.empty;
+            expect(element.in({ idle: { snapshot: 'dirty' } })).to.be.true;
+          } finally {
+            LIMITS.variants = limit;
+          }
         });
 
         it('leaves nothing pending once the option is removed again', async () => {
@@ -3703,6 +3798,146 @@ describe('ProductForm', () => {
           expect(element.pendingCombinations).to.be.empty;
           expect(element.variantsToDelete).to.be.empty;
         });
+      });
+
+      it('counts the variants left under the limit', async () => {
+        const { element } = await load(1);
+        expect(element.variantLimitLeft).to.equal(248);
+
+        element.tickCombination(naturalM);
+        expect(element.variantLimitLeft).to.equal(247);
+
+        element.markVariantForDeletion(variantBySku(element, 'TSHIRT-RED-L')._links.self.href);
+        expect(element.variantLimitLeft).to.equal(248);
+
+        const limit = LIMITS.variants;
+        LIMITS.variants = 4;
+        try {
+          const fresh = (await load(1)).element;
+          expect(fresh.variantLimitLeft).to.equal(2);
+          fresh.tickCombinations([
+            naturalM,
+            { color: 'Natural', size: 'L' },
+            { color: 'Red', size: 'S' },
+          ]);
+          expect(fresh.pendingCombinations, 'all or none').to.be.empty;
+        } finally {
+          LIMITS.variants = limit;
+        }
+      });
+
+      it('makes ticked combinations and deletes crossed ones after the product saves', async () => {
+        const { element } = await load(1);
+        const sent = record(element);
+        const options = optionsOf(element);
+
+        element.tickCombination(naturalM);
+        element.markVariantForDeletion(variantBySku(element, 'TSHIRT-RED-L')._links.self.href);
+        element.edit({ definition: { ...element.form.definition, name: 'Foxy Tee 2' } });
+        await save(element);
+
+        expect(sent.map(line)).to.deep.equal([
+          'PATCH /hapi/products/1',
+          'DELETE /hapi/products/3',
+          'POST /hapi/products',
+        ]);
+        const query = new URL(sent[2].url).searchParams;
+        expect(query.get('inherit_from_id')).to.equal('1');
+        expect(query.get('product_type')).to.equal('variant');
+
+        const body = await sent[2].json();
+        const sku = skuForCombination(defaultSkuPattern(options), 'TSHIRT', options, naturalM);
+        expect(body).to.deep.equal({ sku, option_values: naturalM });
+        expect(element.pendingCombinations).to.be.empty;
+        expect(element.variantsMarkedForDeletion).to.be.empty;
+        expect(element.variants.map(v => v.sku).sort()).to.deep.equal(
+          [sku, 'TSHIRT-BLUE-S'].sort()
+        );
+      });
+
+      it('uses the edited SKU pattern', async () => {
+        const { element } = await load(1);
+        const sent = record(element);
+        element.skuPattern = '{parent}/{size}/{color}';
+        element.tickCombination(naturalM);
+        await save(element);
+
+        expect(sent.map(line)).to.deep.equal(['POST /hapi/products']);
+        expect((await sent[0].json()).sku).to.equal('TSHIRT/M/NAT');
+      });
+
+      it('makes ticked combinations on a new product in the save that creates it', async () => {
+        const router = createRouter();
+        const element = await fixture<ProductForm>(html`
+          <foxy-product-form
+            parent="https://demo.api/hapi/products"
+            @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
+          >
+          </foxy-product-form>
+        `);
+        const sent = record(element);
+        const options = [{ name: 'color', values: [{ value: 'Red' }, { value: 'Blue' }] }];
+        element.edit({ sku: 'MUG', definition: { name: 'Mug', options } });
+        element.tickCombination({ color: 'Red' });
+        expect(element.pendingCombinations).to.have.length(1);
+
+        element.submit();
+        await waitUntil(() => element.in({ idle: 'snapshot' }) && !element.combinationsSaving, '', {
+          timeout: 5000,
+        });
+
+        expect(sent.map(line)).to.deep.equal(['POST /hapi/products', 'POST /hapi/products']);
+        const id = new URL(element.href).pathname.split('/').pop();
+        expect(new URL(sent[1].url).searchParams.get('inherit_from_id')).to.equal(id);
+        const sku = skuForCombination(defaultSkuPattern(options), 'MUG', options, { color: 'Red' });
+        expect((await sent[1].json()).sku).to.equal(sku);
+        expect(element.variants.map(v => v.sku)).to.deep.equal([sku]);
+        expect(element.pendingCombinations).to.be.empty;
+      });
+
+      it("keeps a combination it couldn't make pending, and makes only that on the next save", async () => {
+        const { element } = await load(1);
+        let failing = true;
+        let posts = 0;
+        const sent = record(element, request => {
+          if (request.method !== 'POST') return false;
+          posts++;
+          return failing && posts === 2;
+        });
+        const naturalL = { color: 'Natural', size: 'L' };
+
+        element.tickCombinations([naturalM, naturalL]);
+        element.edit({ definition: { ...element.form.definition, name: 'Foxy Tee 2' } });
+        await save(element);
+
+        expect(element.in({ idle: { snapshot: 'clean' } }), 'saved').to.be.true;
+        expect(element.data!.definition.name).to.equal('Foxy Tee 2');
+        expect(element.failedCombinations).to.deep.equal(['Natural (undyed), L']);
+        expect(element.pendingCombinations).to.deep.equal([{ values: naturalL }]);
+        expect(element.variants).to.have.length(3);
+
+        failing = false;
+        sent.length = 0;
+        await save(element);
+
+        expect(sent.map(line)).to.deep.equal(['POST /hapi/products']);
+        expect((await sent[0].json()).option_values).to.deep.equal(naturalL);
+        expect(element.failedCombinations).to.be.empty;
+        expect(element.pendingCombinations).to.be.empty;
+        expect(element.variants).to.have.length(4);
+      });
+
+      it('drops pending changes and the SKU pattern when another product loads', async () => {
+        const { element } = await load(1);
+        element.tickCombination(naturalM);
+        element.markVariantForDeletion(variantBySku(element, 'TSHIRT-RED-L')._links.self.href);
+        element.skuPattern = '{parent}-{color}-{size}';
+
+        element.href = 'https://demo.api/hapi/products/0';
+
+        expect(element.pendingCombinations).to.be.empty;
+        expect(element.variantsMarkedForDeletion).to.be.empty;
+        expect(element.skuPattern).to.equal('');
       });
 
       it('clears pending changes and the SKU pattern on undo and discard', async () => {
