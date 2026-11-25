@@ -1164,7 +1164,7 @@ export class ProductForm extends Base<Data> {
    * one per value of an option added to the saved ones, and one under the new value of a value
    * renamed at the same position. Each carries the fields its variant sets.
    */
-  private __remadeBy(form: Partial<Data>): PendingCombination[] {
+  private __remadeBy(form: Partial<Data>, sources?: Map<Data, string[]>): PendingCombination[] {
     const saved = this.__variants?.options ?? [];
     const list = this.__variants?.list ?? [];
     const edited = form.definition?.options ?? [];
@@ -1224,6 +1224,7 @@ export class ProductForm extends Base<Data> {
 
       for (const values of combinations) {
         const key = combinationKey(values);
+        sources?.set(variant, [...(sources.get(variant) ?? []), key]);
         if (remade.has(key)) continue;
         remade.set(key, {
           values,
@@ -1574,8 +1575,16 @@ export class ProductForm extends Base<Data> {
 
   private __renderDeleteConfirmation(): TemplateResult | string {
     if (!this.__confirming) return '';
-    const deleting = this.variantsToDelete;
-    const count = deleting.length;
+    const all = this.variantsToDelete;
+    const count = all.length;
+    const sources = new Map<Data, string[]>();
+    this.__remadeBy(this.form, sources);
+    const pending = this.pendingCombinations;
+    const pendingKeys = new Set(pending.map(p => combinationKey(p.values)));
+    // A variant is re-made when a combination that replaces it is still going to be made.
+    const remadeFrom = all.filter(v => sources.get(v)?.some(key => pendingKeys.has(key)));
+    const deleting = all.filter(v => !remadeFrom.includes(v));
+    const remadeTo = pending.filter(p => p.remade).length;
     const cancel = () => (this.__confirming = false);
 
     return html`
@@ -1590,7 +1599,16 @@ export class ProductForm extends Base<Data> {
           <h2 id="delete-confirmation-title" class="text-l font-semibold">
             ${this.t('variants.confirm_title', { count })}
           </h2>
-          <p class="text-s">${this.t('variants.confirm_message')}</p>
+          ${remadeFrom.length
+            ? html`
+                <p class="text-s" data-testid="confirm-remade">
+                  ${this.t('variants.confirm_remade', { from: remadeFrom.length, to: remadeTo })}
+                </p>
+              `
+            : ''}
+          ${deleting.length
+            ? html`<p class="text-s">${this.t('variants.confirm_message')}</p>`
+            : ''}
           <ul class="pd-delete-list">
             ${deleting.map(
               variant => html`
@@ -1620,7 +1638,7 @@ export class ProductForm extends Base<Data> {
               class="pd-button pd-button-danger"
               data-testid="delete-confirm"
               @click=${() => {
-                this.__deleteConfirmed = deleting.map(variant => variant.sku).join(' ');
+                this.__deleteConfirmed = all.map(variant => variant.sku).join(' ');
                 this.__confirming = false;
                 // Validation reads the agreement, and only runs on an edit.
                 this.edit({});

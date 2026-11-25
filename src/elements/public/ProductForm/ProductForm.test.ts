@@ -3669,6 +3669,41 @@ describe('ProductForm', () => {
           expect(element.variantsToDelete).to.have.length(2);
         });
 
+        it('says how many variants the save re-makes, and lists none as deleted', async () => {
+          const { element } = await load(1);
+          // Tests run without translations, so show the options each string is given.
+          Object.defineProperty(element, 't', {
+            value: (key: string, options?: unknown) => key + JSON.stringify(options ?? {}),
+          });
+          addMaterial(element);
+          element.submit();
+          await element.requestUpdate();
+
+          const dialog = byTestId(element.renderRoot, 'delete-confirmation')[0];
+          const remade = byTestId(dialog, 'confirm-remade');
+          expect(remade).to.have.length(1);
+          expect(remade[0].textContent).to.contain('variants.confirm_remade');
+          expect(remade[0].textContent).to.contain('"from":2');
+          expect(remade[0].textContent).to.contain('"to":4');
+          expect(byTestId(dialog, 'deleting')).to.be.empty;
+        });
+
+        it('lists a marked variant as deleted next to the re-made ones', async () => {
+          const { element } = await load(1);
+          Object.defineProperty(element, 't', {
+            value: (key: string, options?: unknown) => key + JSON.stringify(options ?? {}),
+          });
+          element.markVariantForDeletion(variantBySku(element, 'TSHIRT-RED-L')._links.self.href);
+          addMaterial(element);
+          element.submit();
+          await element.requestUpdate();
+
+          const dialog = byTestId(element.renderRoot, 'delete-confirmation')[0];
+          expect(byTestId(dialog, 'deleting').map(li => li.textContent)).to.have.length(1);
+          expect(byTestId(dialog, 'deleting')[0].textContent).to.contain('TSHIRT-RED-L');
+          expect(byTestId(dialog, 'confirm-remade')[0].textContent).to.contain('"from":1');
+        });
+
         it('deletes every variant before adding an option, then re-makes them with their fields', async () => {
           const { element } = await load(1);
           const sent = record(element);
