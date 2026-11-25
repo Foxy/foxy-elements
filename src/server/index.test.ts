@@ -57,6 +57,16 @@ describe('server', () => {
       expect(body.inherit_from_id).to.equal(1);
     });
 
+    it('patches a product with the changes it is sent', async () => {
+      const router = createRouter();
+      const run = (u: string, init?: RequestInit) =>
+        (router.handleRequest(new Request(u, init)) as HandleResult).handlerPromise;
+
+      const patched = await run(`${url}/1`, json('PATCH', { sku: 'X' }));
+      expect(patched.status).to.equal(200);
+      expect((await (await run(`${url}/1`)).json()).sku).to.equal('X');
+    });
+
     it('deletes the variants that use a removed option value', async () => {
       const router = createRouter();
       const run = (u: string, init?: RequestInit) =>

@@ -32,6 +32,9 @@ export function createProductPatchHandler(
         .catch(() => ({}))) ?? {};
     const next = body.definition?.options as Option[] | undefined;
 
+    let deleted: typeof products = [];
+    let remaining = 0;
+
     if (parent && next) {
       const previous = ((parent.definition as { options?: Option[] })?.options ?? []) as Option[];
       const active = products.filter(p => p.inherit_from_id === parent.id && !p.deleted_at);
@@ -41,7 +44,7 @@ export function createProductPatchHandler(
       }
 
       const removedOption = previous.some(p => !next.some(o => same(p.name, o.name)));
-      const deleted = active.filter(variant => {
+      deleted = active.filter(variant => {
         if (removedOption) return true;
         const values = (variant.option_values ?? {}) as Record<string, string>;
         return next.some(option => {
@@ -56,11 +59,18 @@ export function createProductPatchHandler(
         });
       });
 
-      const now = new Date().toISOString();
-      deleted.forEach(variant => (variant.deleted_at = now));
-      if (deleted.length) parent.variant_count = active.length - deleted.length;
+      remaining = active.length - deleted.length;
     }
 
-    return patch(context);
+    // The variants go only once the base handler has accepted the change.
+    const response = await patch({ ...context, params: { ...params, collection: 'products' } });
+
+    if (parent && response.ok && deleted.length) {
+      const now = new Date().toISOString();
+      deleted.forEach(variant => (variant.deleted_at = now));
+      parent.variant_count = remaining;
+    }
+
+    return response;
   };
 }
