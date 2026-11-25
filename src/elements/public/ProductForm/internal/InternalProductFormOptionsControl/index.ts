@@ -3,6 +3,9 @@ import '@vaadin/vaadin-checkbox';
 import '@vaadin/vaadin-button';
 import '../../../../internal/InternalColorPicker/index';
 import '../../../../internal/InternalControl/index';
+import '../../../../internal/InternalSummaryControl/index';
+import '../../../../internal/InternalButton/index';
+import '../InternalProductFormDialog/index';
 
 import { InternalProductFormOptionsControl } from './InternalProductFormOptionsControl';
 

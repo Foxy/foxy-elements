@@ -1,8 +1,8 @@
 import type { TextFieldElement } from '@vaadin/vaadin-text-field';
-import type { TemplateResult } from 'lit-html';
+import type { SVGTemplateResult, TemplateResult } from 'lit-html';
 
 import { ifDefined } from 'lit-html/directives/if-defined';
-import { html } from 'lit-html';
+import { html, svg } from 'lit-html';
 
 export interface FieldParams {
   label: string;
@@ -376,4 +376,19 @@ export function parseWeight(value: string): number | string | undefined {
   if (value === '') return undefined;
   const number = Number(value);
   return Number.isFinite(number) ? number : value;
+}
+
+/** Plus, up and down arrows, and a check, drawn on the 16px grid the form's icons use. */
+export const INLINE_ICONS = {
+  add: 'M8 3v10M3 8h10',
+  reorder: 'M5 13V3M2.5 5.5 5 3l2.5 2.5M11 3v10M8.5 10.5 11 13l2.5-2.5',
+  done: 'M3 8.5 6.5 12 13 4.5',
+};
+
+/**
+ * An icon after the words of an inline button: as tall as the letters, so the
+ * line keeps its height, and stroked to match the button's medium weight.
+ */
+export function inlineIcon(name: keyof typeof INLINE_ICONS, testid: string): SVGTemplateResult {
+  return svg`<svg class="pd-inline-icon" data-testid=${testid} viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${INLINE_ICONS[name]}></path></svg>`;
 }

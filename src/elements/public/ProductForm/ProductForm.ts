@@ -6,8 +6,6 @@ import type { Rels } from '@foxy.io/sdk/backend';
 import type { ListedCollection } from '../ProductList/listing';
 import type { DescriptionPreview } from './internal/InternalProductFormDescriptionPreviewControl/InternalProductFormDescriptionPreviewControl';
 import type { InternalSummaryControl } from '../../internal/InternalSummaryControl/InternalSummaryControl';
-import type { InternalProductFormVariantPanel } from './internal/InternalProductFormVariantPanel/InternalProductFormVariantPanel';
-import type { DialogHideEvent } from '../../private/Dialog/DialogHideEvent';
 import type {
   Data,
   ProductDefinition,
@@ -45,26 +43,12 @@ import { dialogStyles, sectionStyles } from './internal/styles';
 const NS = 'product-form';
 const Base = TranslatableMixin(InternalForm, NS);
 
-/**
- * Unsaved changes to one variant, as typed. An emptied name, description or image list
- * goes back to the parent's. `delete` marks it for deletion on save.
- */
-export interface VariantEdit {
-  sku?: string;
-  price?: string;
-  stock?: string;
-  weight?: string;
-  name?: string;
-  description?: string;
-  images?: ProductDefinitionImage[];
-  delete?: boolean;
-}
-
 type SectionKey =
   | 'general'
   | 'inventory'
   | 'stock-rules'
   | 'options'
+  | 'variants'
   | 'modifiers'
   | 'properties'
   | 'storefront';
@@ -86,16 +70,6 @@ function storedIdentifiersShown(): boolean | null {
 
 /** The label each item category weight unit goes by. */
 const WEIGHT_UNITS: Record<string, string> = { LBS: 'lb', KGS: 'kg' };
-
-const isAmount = (text: string) => text.trim() === '' || /^\d+(\.\d+)?$/.test(text.trim());
-
-const isCount = (text: string) => text.trim() === '' || /^\d{1,9}$/.test(text.trim());
-
-async function apiMessage(error: unknown): Promise<string> {
-  if (!(error instanceof Response)) return '';
-  const body = await error.json().catch(() => null);
-  return body?._embedded?.['fx:errors']?.[0]?.message ?? '';
-}
 
 /**
  * Form element for creating or editing a Foxy Product (`fx:product`).
@@ -127,14 +101,11 @@ export class ProductForm extends Base<Data> {
       storefrontScript: { attribute: 'storefront-script' },
       inventoryHref: { attribute: 'inventory-href' },
       parentProduct: { attribute: false },
-      variantEdits: { attribute: false },
-      variantError: { attribute: false },
       generatedCount: { attribute: false },
       __deleteConfirmed: { attribute: false },
       __saveAttempted: { attribute: false },
       __confirming: { attribute: false },
       __variants: { attribute: false },
-      __panel: { attribute: false },
       __identifiersShown: { attribute: false },
       __queuedImages: { attribute: false },
       failedImageUploads: { attribute: false },
@@ -241,12 +212,6 @@ export class ProductForm extends Base<Data> {
   /** The store's low-stock number, which a product without its own uses. */
   lowStockThreshold = DEFAULT_LOW_STOCK_THRESHOLD;
 
-  /** Unsaved changes to this product's variants, by the variant's `self` link. Saved by `submit()`. */
-  variantEdits: Record<string, VariantEdit> = {};
-
-  /** Why the last save of the variants' changes stopped, if it did. */
-  variantError = '';
-
   /** How many variants the last generate created, until the product is loaded afresh. */
   generatedCount: number | null = null;
 
@@ -259,16 +224,10 @@ export class ProductForm extends Base<Data> {
 
   private __identifiersShown = storedIdentifiersShown();
 
-  /** The `self` link of the variant in the side panel, and its edits when the panel opened. */
-  private __panel: { href: string; before: VariantEdit | undefined } | null = null;
-
   private __confirming = false;
 
   /** What had focus when each dialog opened. */
   private __openers = new Map<string, HTMLElement | null>();
-
-  /** Whether the variant panel was asked to show, and hasn't closed since. */
-  private __panelShown = false;
 
   /** Whether a save was tried, after which the fields that stopped it stand out. */
   private __saveAttempted = false;
@@ -277,6 +236,12 @@ export class ProductForm extends Base<Data> {
 
   /** The active variants of a product that has any, with the options they were loaded for. */
   private __variants: { options: ProductOption[]; list: Data[] } | null = null;
+
+  /** Stops following changes to the variants made in their own dialogs. */
+  private __untrackVariants: (() => void) | null = null;
+
+  /** Whether this form is telling the variants list to reload, which it needn't hear itself. */
+  private __sharingVariants = false;
 
   /** The SKUs the merchant agreed to delete, so a further removal asks again. */
   private __deleteConfirmed = '';
@@ -741,12 +706,6 @@ export class ProductForm extends Base<Data> {
       ${this.__renderSection(
         'inventory',
         html`
-          ${this.variants.length
-            ? html`<p class="text-s text-secondary" data-testid="inventory-variants-note">
-                ${this.t('sections.inventory.variants_note')}
-              </p>`
-            : ''}
-
           <foxy-internal-summary-control infer="stock" .label=${''} .helperText=${''}>
             <foxy-internal-switch-control
               infer="track-stock"
@@ -800,58 +759,47 @@ export class ProductForm extends Base<Data> {
               >
               </foxy-internal-product-form-options-control>
 
-              ${hasVariantsSection
+              ${hasVariantsSection && this.data?._links['fx:generate_variants'] && missing !== 0
                 ? html`
-                    ${this.data?._links['fx:generate_variants'] && missing !== 0
-                      ? html`
-                          <foxy-internal-product-form-generate-variants-control
-                            infer="generate-variants"
-                            .missing=${missing}
-                          >
-                          </foxy-internal-product-form-generate-variants-control>
-                        `
-                      : ''}
-
-                    <foxy-internal-product-form-variants-control infer="variants">
-                    </foxy-internal-product-form-variants-control>
-
-                    ${this.savedOptions.length
-                      ? html`
-                          <div>
-                            <button
-                              type="button"
-                              class="pd-button pd-button-tertiary"
-                              data-testid="add-variant"
-                              @click=${(evt: Event) => {
-                                const dialog = this.renderRoot.querySelector('#variant-dialog') as
-                                  | (HTMLElement & { show: (t: HTMLElement) => void })
-                                  | null;
-                                dialog?.show(evt.currentTarget as HTMLElement);
-                              }}
-                            >
-                              ${this.t('variants.add')}
-                            </button>
-                          </div>
-                          <foxy-form-dialog
-                            parent=${ifDefined(this.data?._links['fx:product_variants']?.href)}
-                            infer="variant-dialog"
-                            form="foxy-product-form"
-                            id="variant-dialog"
-                            wide
-                            .props=${{
-                              // The new variant's form reads this form's own text.
-                              'ns': NS,
-                              '.parentProduct': this.data,
-                              '.itemCategories': this.itemCategories,
-                            }}
-                            @hide=${() => this.__reloadVariants()}
-                          >
-                          </foxy-form-dialog>
-                        `
-                      : ''}
+                    <foxy-internal-product-form-generate-variants-control
+                      infer="generate-variants"
+                      .missing=${missing}
+                    >
+                    </foxy-internal-product-form-generate-variants-control>
                   `
                 : ''}
-            `
+            `,
+            false
+          )}
+      ${!hasVariantsSection
+        ? ''
+        : this.__renderSection(
+            'variants',
+            // The list draws its own title, count and Add button, as the section's header. A
+            // variant opens in its own form, and saves on its own. One needs options to vary by.
+            html`
+              <foxy-internal-async-list-control
+                infer="variants"
+                first=${ifDefined(this.data?._links['fx:product_variants']?.href)}
+                item="foxy-product-card"
+                form="foxy-product-form"
+                ?hide-create-button=${!this.savedOptions.length}
+                .itemProps=${{
+                  '.currencyCode': this.currencyCode,
+                  '.lowStockThreshold': this.lowStockThreshold,
+                }}
+                .formProps=${{
+                  // A variant's form reads this form's own text.
+                  'ns': NS,
+                  '.parentProduct': this.data,
+                  '.itemCategories': this.itemCategories,
+                  '.currencyCode': this.currencyCode,
+                }}
+                wide
+              >
+              </foxy-internal-async-list-control>
+            `,
+            false
           )}
       ${this.__renderSection(
         'modifiers',
@@ -918,7 +866,7 @@ export class ProductForm extends Base<Data> {
       >
       </foxy-internal-async-list-control>
 
-      ${super.renderBody()} ${this.__renderVariantPanel()} ${this.__renderDeleteConfirmation()}
+      ${super.renderBody()} ${this.__renderDeleteConfirmation()}
     `;
   }
 
@@ -932,23 +880,15 @@ export class ProductForm extends Base<Data> {
     return this.data?.compiled_definition?.options ?? this.data?.definition?.options ?? [];
   }
 
-  /**
-   * The variants a save will delete: those using an option or a value that
-   * the edited options no longer have, and those marked for deletion.
-   */
+  /** The variants a save will delete: those using an option or a value the edited options no longer have. */
   get variantsToDelete(): Data[] {
-    const byOptions = this.__variantsToDeleteBy(this.form);
-    const marked = this.variants.filter(
-      variant => this.variantEdits[variant._links.self.href]?.delete && !byOptions.includes(variant)
-    );
-    return [...byOptions, ...marked];
+    return this.__variantsToDeleteBy(this.form);
   }
 
-  /** Whether the product or any of its variants has changes that aren't saved. */
+  /** Whether the product has changes that aren't saved, queued images included. */
   get hasChanges(): boolean {
     return (
       // The form's first update is sent while it is still being constructed.
-      Object.keys(this.variantEdits ?? {}).length > 0 ||
       (this.__queuedImages ?? []).length > 0 ||
       this.in({ idle: { snapshot: 'dirty' } }) ||
       this.in({ idle: { template: 'dirty' } })
@@ -957,7 +897,6 @@ export class ProductForm extends Base<Data> {
 
   updated(changes: Map<keyof this, unknown>): void {
     super.updated(changes);
-    this.__showOrHidePanel();
     this.__showOrLeave('delete-confirmation');
     this.__keepFromAutofill();
   }
@@ -1025,24 +964,6 @@ export class ProductForm extends Base<Data> {
     }
   }
 
-  /** Shows the variant panel once one is opened, and hides it once it isn't. */
-  private __showOrHidePanel() {
-    const panel = this.renderRoot.querySelector<InternalProductFormVariantPanel>(
-      '[data-testid="variant-panel"]'
-    );
-    if (!panel) return;
-
-    if (this.__panel && !this.__panelShown) {
-      this.__panelShown = true;
-      let opener = document.activeElement;
-      while (opener?.shadowRoot?.activeElement) opener = opener.shadowRoot.activeElement;
-      panel.show(opener instanceof HTMLElement ? opener : undefined);
-    } else if (!this.__panel && this.__panelShown) {
-      this.__panelShown = false;
-      panel.hide();
-    }
-  }
-
   /** Files picked for a product that isn't created yet, in the order picked. */
   get queuedImages(): readonly QueuedImage[] {
     return this.__queuedImages;
@@ -1083,69 +1004,14 @@ export class ProductForm extends Base<Data> {
     super.undo();
   }
 
-  /** Drops every unsaved change, the variants' included. */
+  /** Drops every unsaved change. */
   discard(): void {
-    this.variantEdits = {};
-    this.variantError = '';
     this.__deleteConfirmed = '';
-    this.__panel = null;
     this.undo();
     this.dispatchEvent(new CustomEvent('update'));
   }
 
-  /** Changes a variant's unsaved values. A value equal to the saved one is no change. */
-  editVariant(href: string, changes: VariantEdit): void {
-    const variant = this.variants.find(v => v._links.self.href === href);
-    if (!variant) return;
-
-    const definition = variant.definition ?? {};
-    const saved: Record<string, unknown> = {
-      sku: variant.sku,
-      price: String(definition.price ?? ''),
-      stock: String(variant.stock_level ?? ''),
-      weight: String(definition.weight ?? ''),
-      name: definition.name ?? '',
-      description: definition.description ?? '',
-      images: definition.images ?? [],
-    };
-    const edit = { ...this.variantEdits[href], ...changes } as Record<string, unknown>;
-    for (const key of Object.keys(edit)) {
-      const unchanged = JSON.stringify(edit[key]) === JSON.stringify(saved[key]);
-      if (edit[key] === undefined || edit[key] === false || unchanged) delete edit[key];
-    }
-
-    const edits = { ...this.variantEdits };
-    if (Object.keys(edit).length) edits[href] = edit as VariantEdit;
-    else delete edits[href];
-
-    this.variantEdits = edits;
-    this.variantError = '';
-    this.dispatchEvent(new CustomEvent('update'));
-  }
-
-  /** Which of a variant's unsaved values can't be saved as they are. */
-  variantEditErrors(variant: Data): Partial<Record<'sku' | 'price' | 'stock' | 'weight', true>> {
-    const edit = this.variantEdits[variant._links.self.href];
-    const errors: Partial<Record<'sku' | 'price' | 'stock' | 'weight', true>> = {};
-    if (!edit || edit.delete) return errors;
-    if (edit.sku !== undefined && (!edit.sku.trim() || edit.sku.trim().length > 255)) {
-      errors.sku = true;
-    }
-    if (edit.price !== undefined && !isAmount(edit.price)) errors.price = true;
-    if (edit.weight !== undefined && !isAmount(edit.weight)) errors.weight = true;
-    if (edit.stock !== undefined && !isCount(edit.stock)) errors.stock = true;
-    return errors;
-  }
-
-  /** Opens the side panel with the rest of a variant's values. */
-  openVariantPanel(href: string): void {
-    this.__panel = { href, before: this.variantEdits[href] };
-  }
-
-  /**
-   * Saves the variants' changes, then the product's. When that would delete
-   * variants, asks first, and saves once the merchant agrees.
-   */
+  /** Saves the product. When that would delete variants, asks first, and saves once the merchant agrees. */
   submit(reportValidity = true): void {
     this.__saveAttempted = true;
 
@@ -1155,82 +1021,49 @@ export class ProductForm extends Base<Data> {
       return;
     }
 
-    if (!Object.keys(this.variantEdits).length) return super.submit(reportValidity);
-
-    if (this.variants.some(variant => Object.keys(this.variantEditErrors(variant)).length)) {
-      this.variantError = this.t('variants.v8n_invalid');
-      return;
-    }
-
-    const isDirty =
-      this.in({ idle: { snapshot: 'dirty' } }) || this.in({ idle: { template: 'dirty' } });
-    this.__saveVariantEdits().then(saved => {
-      if (saved && isDirty) super.submit(reportValidity);
-    });
-  }
-
-  private async __saveVariantEdits(): Promise<boolean> {
-    const byOptions = this.__variantsToDeleteBy(this.form);
-    const edits = { ...this.variantEdits };
-    let failed = '';
-    let deleted = false;
-
-    for (const [href, edit] of Object.entries(this.variantEdits)) {
-      const variant = this.variants.find(v => v._links.self.href === href);
-      // The API deletes a variant that uses a removed value when the product is saved.
-      if (!variant || byOptions.includes(variant)) {
-        delete edits[href];
-        continue;
-      }
-
-      try {
-        if (edit.delete) {
-          const response = await new ProductForm.API(this).fetch(href, { method: 'DELETE' });
-          if (!response.ok) throw response;
-          deleted = true;
-        } else {
-          const body: Record<string, unknown> = {};
-          if (edit.sku !== undefined) body.sku = edit.sku.trim();
-          if (edit.stock !== undefined) {
-            body.stock_level = edit.stock.trim() === '' ? null : Number(edit.stock);
-          }
-          const { price, weight, name, description, images } = edit;
-          if ([price, weight, name, description, images].some(value => value !== undefined)) {
-            // A definition is replaced whole, so an emptied value is left out of it.
-            const definition = { ...variant.definition } as Record<string, unknown>;
-            const put = (key: string, value: unknown, empty: boolean) => {
-              if (empty) delete definition[key];
-              else definition[key] = value;
-            };
-            if (price !== undefined) put('price', price.trim(), !price.trim());
-            if (weight !== undefined) put('weight', Number(weight), !weight.trim());
-            if (name !== undefined) put('name', name.trim(), !name.trim());
-            if (description !== undefined) put('description', description, !description.trim());
-            if (images !== undefined) put('images', images, !images.length);
-            body.definition = definition;
-          }
-          await this._fetch(href, { method: 'PATCH', body: JSON.stringify(body) });
-        }
-        delete edits[href];
-      } catch (err) {
-        const message = await apiMessage(err);
-        failed = this.t('variants.save_failed', { sku: variant.sku }) + (message && ` ${message}`);
-        break;
-      }
-    }
-
-    this.variantEdits = edits;
-    this.variantError = failed;
-    if (this.data) this.__variants = await this.__loadVariants(this.data);
-    if (!this.variantsToDelete.length) this.__deleteConfirmed = '';
-    // The parent's variant count, and whether it is still a parent, follow its variants.
-    if (deleted && !failed && this.in({ idle: { snapshot: 'clean' } })) this.refresh();
-    this.dispatchEvent(new CustomEvent('update'));
-    return !failed;
+    super.submit(reportValidity);
   }
 
   private async __reloadVariants() {
     if (this.data) this.__variants = await this.__loadVariants(this.data);
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    // A variant changed, added or deleted in its own dialog changes what the
+    // options here can remove, and what's still missing.
+    this.__untrackVariants = ProductForm.Rumour(this.group).track(update => {
+      const href = this.data?._links['fx:product_variants']?.href;
+      if (!href || !this.__variants || this.__sharingVariants) return;
+      const page = {
+        _links: { self: { href } },
+        _embedded: { 'fx:products': this.__variants.list },
+      };
+      try {
+        if (update(page) !== page) this.__reloadVariants();
+      } catch {
+        this.__reloadVariants();
+      }
+    });
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.__untrackVariants?.();
+    this.__untrackVariants = null;
+  }
+
+  /** Tells the variants list to load them again, after this form changed them. */
+  private __shareVariantsChanged() {
+    const href = this.data?._links['fx:product_variants']?.href;
+    if (!href) return;
+    this.__sharingVariants = true;
+    try {
+      const source = 'https://nucleon.element/void';
+      ProductForm.Rumour(this.group).share({ source, data: null, related: [href] });
+    } finally {
+      this.__sharingVariants = false;
+    }
   }
 
   /** A "?" after a field's label, which says what `key` translates to. */
@@ -1425,155 +1258,6 @@ export class ProductForm extends Base<Data> {
       )) as ProductModifier[];
   }
 
-  private __renderVariantPanel(): TemplateResult {
-    return html`
-      <foxy-internal-product-form-variant-panel
-        infer=""
-        data-testid="variant-panel"
-        .nucleon=${this}
-        .content=${() => this.__renderVariantPanelBody()}
-        @hide=${(evt: DialogHideEvent) => {
-          const panel = this.__panel;
-          this.__panelShown = false;
-          this.__panel = null;
-          // Cancel, Escape and the backdrop put back what the panel changed; Done keeps it.
-          if (!evt.detail.cancelled || !panel) return;
-          const edits = { ...this.variantEdits };
-          if (panel.before) edits[panel.href] = panel.before;
-          else delete edits[panel.href];
-          this.variantEdits = edits;
-          this.dispatchEvent(new CustomEvent('update'));
-        }}
-      >
-      </foxy-internal-product-form-variant-panel>
-    `;
-  }
-
-  private __renderVariantPanelBody(): TemplateResult | string {
-    const panel = this.__panel;
-    const variant = panel && this.variants.find(v => v._links.self.href === panel.href);
-    if (!panel || !variant) return '';
-
-    const href = panel.href;
-    const edit = this.variantEdits[href] ?? {};
-    const errors = this.variantEditErrors(variant);
-    const inherited = this.data?.compiled_definition;
-    const own = variant.definition ?? {};
-    const page = this.getProductPageHref?.(href);
-    const name = inherited?.name || this.data?.sku || '';
-    const field = (
-      key: 'sku' | 'price' | 'stock' | 'weight' | 'name',
-      value: string,
-      placeholder: string
-    ) => html`
-      <div class="pd-field">
-        <label for="variant-${key}">${this.t(`variants.panel_${key}`)}</label>
-        <input
-          id="variant-${key}"
-          data-testid="panel-${key}"
-          class=${key === 'sku' ? 'pd-mono' : ''}
-          inputmode=${key === 'stock'
-            ? 'numeric'
-            : key === 'price' || key === 'weight'
-            ? 'decimal'
-            : 'text'}
-          aria-invalid=${key !== 'name' && errors[key] ? 'true' : 'false'}
-          placeholder=${placeholder}
-          .value=${edit[key] ?? value}
-          @input=${(evt: Event) =>
-            this.editVariant(href, { [key]: (evt.currentTarget as HTMLInputElement).value })}
-        />
-        ${key !== 'name' && errors[key]
-          ? html`<span class="text-xs text-error">${this.t(`variants.v8n_${key}`)}</span>`
-          : key === 'price' || key === 'name'
-          ? html`<span class="text-xs text-secondary"
-              >${this.t(`variants.panel_${key}_help`)}</span
-            >`
-          : ''}
-      </div>
-    `;
-
-    return html`
-      <div class="grid gap-xs" style="margin-bottom: var(--lumo-space-m)">
-        <p class="text-xs font-semibold text-secondary uppercase tracking-wide">
-          ${this.t('variants.panel_eyebrow', { name })}
-        </p>
-        <h2 class="pd-mono text-l font-semibold" data-testid="panel-title">
-          ${edit.sku ?? variant.sku}
-        </h2>
-      </div>
-      <div class="pd-panel-body">
-        <dl class="pd-option-values" data-testid="panel-option-values">
-          ${this.savedOptions.map(option => {
-            const stored = variant.option_values?.[option.name];
-            const value = option.values.find(v => v.value.toLowerCase() === stored?.toLowerCase());
-            return html`
-              <div>
-                <dt>${option.label || option.name}</dt>
-                <dd>${value?.label || value?.value || stored || '—'}</dd>
-              </div>
-            `;
-          })}
-        </dl>
-        ${field('name', own.name ?? '', inherited?.name ?? '')}
-        <foxy-internal-product-form-images-control
-          infer="images"
-          data-testid="panel-images"
-          .getImages=${() => edit.images ?? own.images ?? []}
-          .setImages=${(images: ProductDefinitionImage[]) => this.editVariant(href, { images })}
-        >
-        </foxy-internal-product-form-images-control>
-        <foxy-internal-product-form-description-control
-          infer="description"
-          data-testid="panel-description"
-          placeholder=${inherited?.description ?? ''}
-          .helperText=${this.t('variants.panel_description_help')}
-          .getValue=${() => edit.description ?? own.description ?? ''}
-          .setValue=${(description: string) => this.editVariant(href, { description })}
-        >
-        </foxy-internal-product-form-description-control>
-        ${field('sku', variant.sku, '')}
-        ${field(
-          'price',
-          String(variant.definition?.price ?? ''),
-          inherited?.price !== undefined && inherited?.price !== null
-            ? this.t('variants.price_inherited', { price: inherited.price })
-            : ''
-        )}
-        <div class="grid grid-cols-2 gap-s">
-          ${field('stock', String(variant.stock_level ?? ''), this.t('variants.stock_untracked'))}
-          ${field(
-            'weight',
-            String(variant.definition?.weight ?? ''),
-            inherited?.weight !== undefined
-              ? this.t('variants.weight_inherited', { weight: inherited.weight })
-              : ''
-          )}
-        </div>
-        ${page
-          ? html`<a class="text-s text-primary font-medium" href=${page} data-testid="panel-page">
-              ${this.t('variants.panel_open_page')}
-            </a>`
-          : ''}
-        <button
-          type="button"
-          class="pd-button pd-button-danger-text"
-          style="justify-self: start"
-          data-testid="panel-delete"
-          @click=${() => {
-            this.editVariant(href, { delete: true });
-            // Closed by the dialog, so what it shows stays until it has left the screen.
-            this.renderRoot
-              .querySelector<InternalProductFormVariantPanel>('[data-testid="variant-panel"]')
-              ?.hide();
-          }}
-        >
-          ${this.t('variants.panel_delete')}
-        </button>
-      </div>
-    `;
-  }
-
   private __renderDeleteConfirmation(): TemplateResult | string {
     if (!this.__confirming) return '';
     const deleting = this.variantsToDelete;
@@ -1711,6 +1395,7 @@ export class ProductForm extends Base<Data> {
 
     // A standalone becomes a parent, and its variant count changes.
     this.refresh();
+    this.__shareVariantsChanged();
 
     this.generatedCount = result._embedded?.['fx:products']?.length ?? 0;
     return this.generatedCount;
@@ -1939,6 +1624,7 @@ export class ProductForm extends Base<Data> {
     if (edits.definition) {
       this.__variants = await this.__loadVariants(product);
       this.__deleteConfirmed = '';
+      this.__shareVariantsChanged();
     }
     return product;
   }

@@ -5,25 +5,17 @@ import type { CSSResultArray, PropertyDeclarations, TemplateResult } from 'lit-e
 
 import { InternalControl } from '../../../../internal/InternalControl/InternalControl';
 import { ImageTooLargeError, isImageUrl } from '../../catalog';
-import { ACCEPTED_IMAGE_TYPES, icon, move, previewFallback, previewSrc } from '../fields';
+import {
+  ACCEPTED_IMAGE_TYPES,
+  icon,
+  inlineIcon,
+  move,
+  previewFallback,
+  previewSrc,
+} from '../fields';
 import { rowStyles } from '../styles';
 import { classMap } from '../../../../../utils/class-map';
-import { css, html, svg } from 'lit-element';
-
-/** Plus, up and down arrows, and a check, drawn on the 16px grid the form's icons use. */
-const INLINE_ICONS = {
-  add: 'M8 3v10M3 8h10',
-  reorder: 'M5 13V3M2.5 5.5 5 3l2.5 2.5M11 3v10M8.5 10.5 11 13l2.5-2.5',
-  done: 'M3 8.5 6.5 12 13 4.5',
-};
-
-/**
- * An icon after the words of an inline button: as tall as the letters, so the
- * line keeps its height, and stroked to match the button's medium weight.
- */
-function inlineIcon(name: keyof typeof INLINE_ICONS, testid: string) {
-  return svg`<svg class="pd-inline-icon" data-testid=${testid} viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${INLINE_ICONS[name]}></path></svg>`;
-}
+import { css, html } from 'lit-element';
 
 /**
  * A product's images, a row each in an Images summary: upload, alt text,
@@ -219,15 +211,6 @@ export class InternalProductFormImagesControl extends InternalControl {
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
-        }
-
-        /* In the button's label, not its suffix: the suffix hangs past the button's edge. */
-        .pd-inline-icon {
-          display: inline-block;
-          width: 1em;
-          height: 1em;
-          margin-left: 0.25em;
-          vertical-align: -0.125em;
         }
       `,
     ];

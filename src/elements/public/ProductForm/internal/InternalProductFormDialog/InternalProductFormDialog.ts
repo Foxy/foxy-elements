@@ -1,19 +1,20 @@
 import type { CSSResultArray, PropertyDeclarations, TemplateResult } from 'lit-element';
 import type { NucleonElement } from '../../../NucleonElement/NucleonElement';
 
-import { dialogStyles, sectionStyles } from '../styles';
+import { labelStyles, rowStyles } from '../styles';
 import { Dialog } from '../../../../private/Dialog/Dialog';
-import { css, html } from 'lit-element';
+import { html } from 'lit-element';
 
 /**
- * The side panel with the rest of a variant's values: the shared dialog, with
- * Cancel and Done in its header and what `content` returns in its body. The
- * dialog draws outside the form, so the controls in it find the form through
- * `nucleon`, which the panel hands to the window it draws in.
+ * The shared dialog, with what `content` returns in its body and the product
+ * form's row styles, such as an option's editor. The dialog draws outside the
+ * form, so the controls in it find the form through `nucleon`, which it hands
+ * to the window it draws in. Set `header`, `closable`, `editable`, `alert` and
+ * `wide` as on any dialog.
  *
- * @element foxy-internal-product-form-variant-panel
+ * @element foxy-internal-product-form-dialog
  */
-export class InternalProductFormVariantPanel extends Dialog {
+export class InternalProductFormDialog extends Dialog {
   static get properties(): PropertyDeclarations {
     return {
       ...super.properties,
@@ -23,18 +24,7 @@ export class InternalProductFormVariantPanel extends Dialog {
   }
 
   static get styles(): CSSResultArray {
-    return [
-      super.styles,
-      dialogStyles,
-      sectionStyles,
-      css`
-        /* The dialog pads and scrolls its body already. */
-        .pd-panel-body {
-          padding: 0;
-          overflow: visible;
-        }
-      `,
-    ];
+    return [super.styles, rowStyles, labelStyles];
   }
 
   /** Renders the panel's body. */
@@ -42,12 +32,6 @@ export class InternalProductFormVariantPanel extends Dialog {
 
   /** The form the controls in the panel belong to. */
   nucleon: NucleonElement<any> | null = null;
-
-  closable = true;
-
-  editable = true;
-
-  header = 'variants.panel_header';
 
   render(): TemplateResult {
     return super.render(() => this.content?.() ?? html``);

@@ -1,6 +1,6 @@
 import { css } from 'lit-element';
 
-/** The product form's buttons and the variant panel's body. */
+/** The product form's description layout, buttons and icon buttons. */
 export const sectionStyles = css`
   .pd-icon-button:focus-visible {
     outline: 2px solid var(--lumo-primary-color-50pct);
@@ -30,40 +30,10 @@ export const sectionStyles = css`
     }
   }
 
-  .pd-option-values {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1.5rem;
-    margin: 0;
-    padding: 0.625rem 0.75rem;
-    border-radius: var(--lumo-border-radius-m);
-    background: var(--lumo-contrast-5pct);
-  }
-
-  .pd-option-values dt {
-    font-size: var(--lumo-font-size-xs);
-    color: var(--lumo-secondary-text-color);
-  }
-
-  .pd-option-values dd {
-    margin: 0;
-    font-weight: 600;
-  }
-
-  .pd-button-tertiary {
-    background: var(--lumo-primary-color-10pct);
-    color: var(--lumo-primary-text-color);
-  }
-
   .pd-button-danger {
     background: var(--lumo-error-color);
     color: var(--lumo-error-contrast-color);
     font-weight: 600;
-  }
-
-  .pd-button-danger-text {
-    padding: 0 0.625rem;
-    color: var(--lumo-error-text-color);
   }
 
   .pd-icon-button {
@@ -83,43 +53,6 @@ export const sectionStyles = css`
   .pd-mono {
     font-family: ui-monospace, Menlo, monospace;
     overflow-wrap: anywhere;
-  }
-
-  .pd-panel-body {
-    display: flex;
-    flex-direction: column;
-    flex-grow: 1;
-    gap: 1rem;
-    padding: 1.125rem 1.25rem;
-    overflow-y: auto;
-  }
-
-  .pd-field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    min-width: 0;
-  }
-
-  .pd-field label {
-    font-size: var(--lumo-font-size-s);
-    font-weight: 500;
-  }
-
-  .pd-field input {
-    box-sizing: border-box;
-    width: 100%;
-    height: 2.375rem;
-    padding: 0 0.625rem;
-    border: 1px solid var(--lumo-contrast-30pct);
-    border-radius: var(--lumo-border-radius-s);
-    background: var(--lumo-base-color);
-    color: inherit;
-    font-size: var(--lumo-font-size-s);
-  }
-
-  .pd-field input[aria-invalid='true'] {
-    border-color: var(--lumo-error-color);
   }
 
   .pd-delete-list {
@@ -354,6 +287,15 @@ export const rowStyles = css`
   .pd-icon-button[aria-pressed='true'] {
     background: var(--lumo-primary-color-10pct);
     color: var(--lumo-primary-text-color);
+  }
+
+  /* After an inline button's words, not in its suffix: the suffix hangs past the button's edge. */
+  .pd-inline-icon {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-left: 0.25em;
+    vertical-align: -0.125em;
   }
 `;
 
