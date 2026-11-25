@@ -120,6 +120,7 @@ export class ProductForm extends Base<Data> {
       skuPattern: { attribute: false },
       failedImageUploads: { attribute: false },
       failedCombinations: { attribute: false },
+      failedDeletions: { attribute: false },
       __savingCombinations: { attribute: false },
     };
   }
@@ -234,6 +235,9 @@ export class ProductForm extends Base<Data> {
 
   /** The combinations the last save couldn't make, such as `Midnight Navy, L`. They stay pending. */
   failedCombinations: string[] = [];
+
+  /** The SKUs of the variants the last save couldn't delete. They stay marked. */
+  failedDeletions: string[] = [];
 
   /**
    * The SKU pattern for the combinations made on save, such as `{parent}-{size}-{color}`.
@@ -1063,6 +1067,7 @@ export class ProductForm extends Base<Data> {
     this.__marked = [];
     this.skuPattern = '';
     this.failedCombinations = [];
+    this.failedDeletions = [];
   }
 
   /** Makes a combination on save. Does nothing for one that has a variant, or past the limit. */
@@ -2012,7 +2017,8 @@ export class ProductForm extends Base<Data> {
   /**
    * Deletes the marked variants and makes the pending combinations on a saved product, then
    * reloads its variants. Never throws, since the product is saved: what fails stays pending,
-   * and the combinations that couldn't be made are named in `failedCombinations`.
+   * the combinations that couldn't be made are named in `failedCombinations`, and the variants
+   * that couldn't be deleted in `failedDeletions`.
    */
   private async __savePending(
     product: Data,
@@ -2023,6 +2029,7 @@ export class ProductForm extends Base<Data> {
     if (!reload && !pending.length && !marked.length) {
       this.__declined = [];
       this.failedCombinations = [];
+      this.failedDeletions = [];
       return;
     }
 
@@ -2032,6 +2039,7 @@ export class ProductForm extends Base<Data> {
     const options = product.definition?.options ?? [];
     const pattern = this.skuPattern || defaultSkuPattern(options);
     this.__savingCombinations = true;
+    this.dispatchEvent(new CustomEvent('update'));
 
     try {
       for (const variant of marked) {
@@ -2064,6 +2072,9 @@ export class ProductForm extends Base<Data> {
     this.__ticked = failed;
     this.__declined = [];
     this.__marked = failedDeletes.filter(h => this.variants.some(v => v._links.self.href === h));
+    this.failedDeletions = this.variants
+      .filter(v => this.__marked.includes(v._links.self.href))
+      .map(v => v.sku);
     this.__deleteConfirmed = '';
     this.failedCombinations = failed.map(({ values }) =>
       options

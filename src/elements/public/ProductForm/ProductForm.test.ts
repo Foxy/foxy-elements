@@ -2,7 +2,13 @@ import './index';
 
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { ProductForm } from './ProductForm';
-import { ImageTooLargeError, LIMITS, defaultSkuPattern, skuForCombination } from './catalog';
+import {
+  ImageTooLargeError,
+  LIMITS,
+  combinationKey,
+  defaultSkuPattern,
+  skuForCombination,
+} from './catalog';
 import { Data } from './types';
 import type { FetchEvent } from '../NucleonElement/FetchEvent';
 import type { LitElement } from 'lit-element';
@@ -3962,6 +3968,25 @@ describe('ProductForm', () => {
         expect(element.variants).to.have.length(4);
       });
 
+      it("keeps a variant it couldn't delete marked, and names it in failedDeletions", async () => {
+        const { element } = await load(1);
+        const href = variantBySku(element, 'TSHIRT-RED-L')._links.self.href;
+        let failing = true;
+        record(element, request => failing && request.method === 'DELETE');
+
+        element.markVariantForDeletion(href);
+        await save(element);
+
+        expect(element.failedDeletions).to.deep.equal(['TSHIRT-RED-L']);
+        expect(element.variantsMarkedForDeletion).to.deep.equal([href]);
+
+        failing = false;
+        await save(element);
+
+        expect(element.failedDeletions).to.be.empty;
+        expect(element.variantsMarkedForDeletion).to.be.empty;
+      });
+
       it('forgets a mark when its variant is deleted elsewhere', async () => {
         const { element, router } = await load(1);
         const href = variantBySku(element, 'TSHIRT-RED-L')._links.self.href;
@@ -4007,6 +4032,396 @@ describe('ProductForm', () => {
           expect(element.skuPattern).to.equal('');
           expect(element.hasChanges).to.be.false;
         }
+      });
+    });
+
+    describe('combinations control', () => {
+      const naturalM = { color: 'Natural', size: 'M' };
+      const blueS = { color: 'Blue', size: 'S' };
+      const optionsOf = (element: ProductForm) => element.form.definition!.options!;
+      const material = {
+        name: 'material',
+        label: 'Material',
+        values: [{ value: 'Cotton' }, { value: 'Linen' }],
+      };
+
+      async function mount(element: ProductForm) {
+        const ctrl = await fixture<Control>(html`
+          <foxy-internal-product-form-combinations-control infer="combinations" .nucleon=${element}>
+          </foxy-internal-product-form-combinations-control>
+        `);
+        await ctrl.updateComplete;
+        return ctrl;
+      }
+
+      async function rerender(ctrl: Control) {
+        await ctrl.requestUpdate();
+        await ctrl.updateComplete;
+      }
+
+      /** Tests run without translations, so show the options each string is given. */
+      const showOptions = (ctrl: Control) =>
+        Object.defineProperty(ctrl, 't', {
+          configurable: true,
+          value: (key: string, options?: unknown) =>
+            options ? key + JSON.stringify(options) : key,
+        });
+
+      const chips = (ctrl: Control) =>
+        byTestId(ctrl.renderRoot, 'combination') as HTMLButtonElement[];
+      const chip = (ctrl: Control, values: Record<string, string>) =>
+        chips(ctrl).find(c => c.dataset.key === combinationKey(values))!;
+      const groups = (ctrl: Control) => byTestId(ctrl.renderRoot, 'combinations-group');
+      const group = (ctrl: Control, value: string) =>
+        groups(ctrl).find(g => g.dataset.value === value)!;
+
+      function listen(ctrl: Control, type: string) {
+        const events: CustomEvent[] = [];
+        ctrl.addEventListener(type, evt => events.push(evt as CustomEvent));
+        return events;
+      }
+
+      it('shows only the intro and Add an option without options', async () => {
+        const { element } = await load(0);
+        const ctrl = await mount(element);
+        const root = ctrl.renderRoot;
+
+        expect(byTestId(root, 'combinations-title')).to.have.length(1);
+        expect(byTestId(root, 'combinations-intro')).to.have.length(1);
+        expect(byTestId(root, 'combinations-add-option')).to.have.length(1);
+        for (const id of [
+          'combinations-summary',
+          'combinations-sku-pattern',
+          'combinations-group',
+        ]) {
+          expect(byTestId(root, id), id).to.be.empty;
+        }
+      });
+
+      it('shows one option as one row of chips without a header', async () => {
+        const { element } = await load(1);
+        element.edit({
+          definition: { ...element.form.definition, options: [optionsOf(element)[1]] },
+        });
+        const ctrl = await mount(element);
+
+        expect(groups(ctrl)).to.have.length(1);
+        expect(byTestId(groups(ctrl)[0], 'combinations-group-header')).to.be.empty;
+        expect(byTestId(groups(ctrl)[0], 'combination')).to.have.length(4);
+      });
+
+      it('groups two options by the first, with each chip in its state', async () => {
+        const { element } = await load(1);
+        const ctrl = await mount(element);
+
+        expect(groups(ctrl).map(g => g.dataset.value)).to.deep.equal(['Blue', 'Red', 'Natural']);
+        for (const g of groups(ctrl)) {
+          expect(byTestId(g, 'combinations-group-header')).to.have.length(1);
+          expect(byTestId(g, 'combination')).to.have.length(4);
+        }
+        expect(chip(ctrl, blueS).dataset.state).to.equal('sold');
+        expect(chip(ctrl, blueS).hasAttribute('aria-pressed')).to.be.false;
+        expect(chip(ctrl, naturalM).dataset.state).to.equal('off');
+        expect(chip(ctrl, naturalM).getAttribute('aria-pressed')).to.equal('false');
+      });
+
+      it('groups three options by the first, each chip naming the other two', async () => {
+        const { element } = await load(1);
+        element.edit({
+          definition: { ...element.form.definition, options: [material, ...optionsOf(element)] },
+        });
+        const ctrl = await mount(element);
+
+        expect(groups(ctrl).map(g => g.dataset.value)).to.deep.equal(['Cotton', 'Linen']);
+        for (const g of groups(ctrl)) expect(byTestId(g, 'combination')).to.have.length(12);
+        const cottonBlueS = chip(ctrl, { material: 'Cotton', ...blueS });
+        expect(cottonBlueS.textContent!.replace(/\s+/g, ' ')).to.contain('Blue, S');
+      });
+
+      it('ticks, unticks, marks and restores combinations from their chips', async () => {
+        const { element } = await load(1);
+        const ctrl = await mount(element);
+
+        chip(ctrl, naturalM).click();
+        await rerender(ctrl);
+        expect(element.pendingCombinations).to.deep.equal([{ values: naturalM }]);
+        expect(chip(ctrl, naturalM).dataset.state).to.equal('new');
+        expect(chip(ctrl, naturalM).getAttribute('aria-pressed')).to.equal('true');
+
+        chip(ctrl, naturalM).click();
+        await rerender(ctrl);
+        expect(element.pendingCombinations).to.be.empty;
+        expect(chip(ctrl, naturalM).dataset.state).to.equal('off');
+
+        byTestId(chip(ctrl, blueS).parentElement!, 'combination-remove')[0].click();
+        await rerender(ctrl);
+        expect(element.variantsMarkedForDeletion).to.have.length(1);
+        expect(chip(ctrl, blueS).dataset.state).to.equal('deleted');
+
+        byTestId(chip(ctrl, blueS).parentElement!, 'combination-undo')[0].click();
+        await rerender(ctrl);
+        expect(element.variantsMarkedForDeletion).to.be.empty;
+        expect(chip(ctrl, blueS).dataset.state).to.equal('sold');
+      });
+
+      it("asks to open a sold chip's variant", async () => {
+        const { element } = await load(1);
+        const ctrl = await mount(element);
+        const events = listen(ctrl, 'combinations-open-variant');
+        const href = element.variants.find(v => v.sku === 'TSHIRT-BLUE-S')!._links.self.href;
+
+        const sold = chip(ctrl, blueS);
+        sold.click();
+
+        expect(events).to.have.length(1);
+        expect(events[0].bubbles && events[0].composed).to.be.true;
+        expect(events[0].detail).to.deep.equal({ href, opener: sold });
+      });
+
+      it("ticks a group's not-sold chips with Tick all, and unticks them with Untick all", async () => {
+        const { element } = await load(1);
+        const ctrl = await mount(element);
+        const tickAll = (value: string) =>
+          byTestId(group(ctrl, value), 'combinations-tick-all')[0] as HTMLButtonElement;
+
+        expect(tickAll('Natural').textContent!.trim()).to.equal('tick_all');
+        tickAll('Natural').click();
+        await rerender(ctrl);
+        expect(element.pendingCombinations).to.have.length(4);
+
+        expect(tickAll('Natural').textContent!.trim()).to.equal('untick_all');
+        tickAll('Natural').click();
+        await rerender(ctrl);
+        expect(element.pendingCombinations).to.be.empty;
+
+        // Sold chips stay as they are.
+        tickAll('Blue').click();
+        await rerender(ctrl);
+        expect(element.pendingCombinations).to.have.length(3);
+        expect(tickAll('Blue').textContent!.trim()).to.equal('untick_all');
+        tickAll('Blue').click();
+        await rerender(ctrl);
+        expect(element.pendingCombinations).to.be.empty;
+        expect(chip(ctrl, blueS).dataset.state).to.equal('sold');
+      });
+
+      it('refuses Tick all past the limit, and disables not-sold chips at it', async () => {
+        const { element } = await load(1);
+        element.tickCombination({ color: 'Blue', size: 'M' });
+        let left = 1;
+        Object.defineProperty(element, 'variantLimitLeft', { configurable: true, get: () => left });
+        const ctrl = await mount(element);
+        expect(byTestId(ctrl.renderRoot, 'combinations-limit')).to.have.length(1);
+
+        // Blue has two not-sold chips left, and the limit leaves room for one.
+        byTestId(group(ctrl, 'Blue'), 'combinations-tick-all')[0].click();
+        await rerender(ctrl);
+        expect(element.pendingCombinations).to.have.length(1);
+        expect(chip(ctrl, naturalM).disabled).to.be.false;
+
+        left = 0;
+        await rerender(ctrl);
+        const off = chips(ctrl).filter(c => c.dataset.state === 'off');
+        expect(off).to.not.be.empty;
+        expect(off.every(c => c.disabled)).to.be.true;
+        expect(byTestId(ctrl.renderRoot, 'combinations-limit')).to.have.length(1);
+      });
+
+      it('sums up the options, what is sold and what the save changes', async () => {
+        const { element } = await load(1);
+        const ctrl = await mount(element);
+        showOptions(ctrl);
+        await rerender(ctrl);
+        const summary = () => byTestId(ctrl.renderRoot, 'combinations-summary')[0];
+
+        // The option names in the line are links, which bring their own whitespace.
+        const text = summary().textContent!.replace(/\s+/g, ' ');
+        expect(text).to.contain('summary');
+        expect(text).to.match(/"options":" ?Colour and Size ?"/);
+        expect(text).to.contain('"sold":2');
+        expect(text).to.contain('"total":12');
+        expect(text).to.not.contain('pending');
+
+        const links = byTestId(summary(), 'combinations-option-link');
+        expect(links.map(link => link.textContent!.trim())).to.deep.equal(['Colour', 'Size']);
+        const events = listen(ctrl, 'combinations-edit-option');
+        links[1].click();
+        expect(events[0].detail).to.deep.equal({ index: 1, newValue: false, opener: links[1] });
+
+        element.tickCombination(naturalM);
+        const redL = element.variants.find(v => v.sku === 'TSHIRT-RED-L')!;
+        element.markVariantForDeletion(redL._links.self.href);
+        await rerender(ctrl);
+        expect(summary().textContent).to.contain('pending{"made":1,"deleted":1}');
+      });
+
+      it('edits the SKU pattern, showing a SKU it gives or what is wrong with it', async () => {
+        const { element } = await load(1);
+        const ctrl = await mount(element);
+        showOptions(ctrl);
+        await rerender(ctrl);
+        const options = optionsOf(element);
+        const blueM = { color: 'Blue', size: 'M' };
+        const example = () =>
+          byTestId(ctrl.renderRoot, 'combinations-sku-example')[0]?.textContent ?? '';
+
+        const sku = skuForCombination(defaultSkuPattern(options), 'TSHIRT', options, blueM);
+        expect(example()).to.contain(JSON.stringify({ sku }));
+
+        const field = byTestId(ctrl.renderRoot, 'combinations-sku-pattern')[0] as Control;
+        await field.updateComplete;
+        const input = field.renderRoot.querySelector('input')!;
+        const type = async (value: string) => {
+          input.value = value;
+          input.dispatchEvent(new InputEvent('input'));
+          await rerender(ctrl);
+        };
+
+        await type('{parent}/{size}/{color}');
+        expect(element.skuPattern).to.equal('{parent}/{size}/{color}');
+        expect(example()).to.contain('"sku":"TSHIRT/M/BLU"');
+
+        await type('{parent}-{size}');
+        const error = byTestId(ctrl.renderRoot, 'combinations-sku-pattern-error')[0];
+        expect(error.textContent).to.contain('v8n_pattern_ambiguous');
+        expect(example()).to.equal('');
+      });
+
+      it('offers Make with details on not-sold chips of a saved product with saved values', async () => {
+        const { element } = await load(1);
+        const ctrl = await mount(element);
+        const details = () => byTestId(ctrl.renderRoot, 'combination-details');
+
+        expect(details()).to.have.length(10);
+        for (const button of details()) {
+          expect(byTestId(button.parentElement!, 'combination')[0].dataset.state).to.equal('off');
+        }
+
+        const events = listen(ctrl, 'combinations-make-with-details');
+        const naturalMDetails = byTestId(
+          chip(ctrl, naturalM).parentElement!,
+          'combination-details'
+        );
+        naturalMDetails[0].click();
+        expect(events[0].detail).to.deep.equal({ values: naturalM, opener: naturalMDetails[0] });
+
+        // A value added since the last save isn't on the product yet.
+        const [color, size] = optionsOf(element);
+        const values = [...size.values, { value: '3XL' }];
+        element.edit({
+          definition: { ...element.form.definition, options: [color, { ...size, values }] },
+        });
+        await rerender(ctrl);
+        const blue3XL = chip(ctrl, { color: 'Blue', size: '3XL' });
+        expect(blue3XL.dataset.state).to.equal('off');
+        expect(byTestId(blue3XL.parentElement!, 'combination-details')).to.be.empty;
+        expect(details()).to.have.length(10);
+
+        // A new product has nowhere to make it yet.
+        const fresh = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
+        fresh.edit({
+          sku: 'MUG',
+          definition: { name: 'Mug', options: [{ name: 'color', values: [{ value: 'Red' }] }] },
+        });
+        const freshCtrl = await mount(fresh);
+        expect(chips(freshCtrl)).to.have.length(1);
+        expect(byTestId(freshCtrl.renderRoot, 'combination-details')).to.be.empty;
+      });
+
+      it('names what the last save failed to do, and warns while carried fields wait', async () => {
+        const { element } = await load(1);
+        const ctrl = await mount(element);
+        showOptions(ctrl);
+        await rerender(ctrl);
+        const root = ctrl.renderRoot;
+        expect(byTestId(root, 'combinations-failed')).to.be.empty;
+
+        element.failedCombinations = ['Natural (undyed), L'];
+        element.failedDeletions = ['TSHIRT-RED-L'];
+        await rerender(ctrl);
+        expect(byTestId(root, 'combinations-failed')[0].textContent).to.contain(
+          '"list":"Natural (undyed), L; TSHIRT-RED-L"'
+        );
+
+        expect(byTestId(root, 'combinations-carry-warning')).to.be.empty;
+        const blue = element.variants.find(v => v.sku === 'TSHIRT-BLUE-S')!;
+        blue.definition = { ...blue.definition, price: '30.00' };
+        element.edit({
+          definition: { ...element.form.definition, options: [...optionsOf(element), material] },
+        });
+        await rerender(ctrl);
+        expect(byTestId(root, 'combinations-carry-warning')).to.have.length(1);
+      });
+
+      it("asks for a new value of the chips' option from each group", async () => {
+        const { element } = await load(1);
+        const ctrl = await mount(element);
+        showOptions(ctrl);
+        await rerender(ctrl);
+        const events = listen(ctrl, 'combinations-edit-option');
+
+        const add = byTestId(groups(ctrl)[0], 'combinations-add-value')[0];
+        expect(add.textContent).to.contain('add_value{"option":"Size"}');
+        add.click();
+        expect(events[0].detail).to.deep.equal({ index: 1, newValue: true, opener: add });
+
+        element.edit({
+          definition: { ...element.form.definition, options: [material, ...optionsOf(element)] },
+        });
+        await rerender(ctrl);
+        const mixed = () => byTestId(groups(ctrl)[0], 'combinations-add-value')[0];
+        expect(mixed().textContent).to.contain('add_value_mixed{"first":"Colour","second":"Size"}');
+
+        for (const index of [1, 2]) {
+          mixed().click();
+          await rerender(ctrl);
+          expect(events).to.have.length(index);
+          const choices = byTestId(groups(ctrl)[0], 'combinations-add-value-option');
+          expect(choices).to.have.length(2);
+          choices[index - 1].click();
+          await rerender(ctrl);
+          expect(events[index].detail).to.deep.equal({
+            index,
+            newValue: true,
+            opener: choices[index - 1],
+          });
+        }
+      });
+
+      it('disables every chip and action while the save makes combinations', async () => {
+        const { element } = await load(1);
+        const ctrl = await mount(element);
+        let release: () => void = () => undefined;
+        const held = new Promise<void>(resolve => (release = resolve));
+        element.addEventListener(
+          'fetch',
+          evt => {
+            const { request } = evt as FetchEvent;
+            if (request.method !== 'POST') return;
+            (evt as FetchEvent).respondWith(held.then(() => new Response('{}', { status: 500 })));
+          },
+          { capture: true }
+        );
+
+        element.tickCombination(naturalM);
+        element.submit();
+
+        // The form tells its controls when the save starts.
+        await waitUntil(() => chips(ctrl).every(c => c.disabled), '', { timeout: 5000 });
+        const root = ctrl.renderRoot;
+        const actions = [
+          'combination-remove',
+          'combination-details',
+          'combinations-tick-all',
+          'combinations-add-value',
+          'combinations-option-link',
+          'combinations-add-option',
+        ].flatMap(id => byTestId(root, id));
+        expect(actions).to.not.be.empty;
+        expect(actions.every(a => a.hasAttribute('disabled'))).to.be.true;
+
+        release();
+        await waitUntil(() => !element.combinationsSaving, '', { timeout: 5000 });
       });
     });
   });

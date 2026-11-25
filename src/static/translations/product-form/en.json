@@ -736,6 +736,33 @@
     "button_plural": "Create {{count}} variants"
   },
   "combinations": {
+    "title": "Combinations",
+    "intro": "Sell this product in sizes, colours and the like. Each combination becomes a variant with its own SKU, price and stock.",
+    "summary": "By {{- options}} · {{sold}} of {{total}} sold",
+    "pending": "on save: {{made}} made, {{deleted}} deleted",
+    "sku_pattern": {
+      "label": "New SKUs",
+      "example": "Such as {{- sku}}"
+    },
+    "v8n_pattern_required": "Enter a pattern, such as {parent}-{size}.",
+    "v8n_pattern_placeholder": "Use only {parent} and the options' names in braces.",
+    "v8n_pattern_ambiguous": "Include every option's name in braces, so that each combination gets its own SKU.",
+    "tick_all": "Tick all",
+    "untick_all": "Untick all",
+    "group_count": "{{sold}} of {{total}}",
+    "remove": "Delete {{- combination}} on save",
+    "undo": "Undo",
+    "undo_label": "Keep {{- combination}}",
+    "make_with_details": "Make with details…",
+    "make_with_details_label": "Make {{- combination}} with details…",
+    "add_value": "Add a {{- option}}",
+    "add_value_mixed": "Add a {{- first}} or {{- second}}",
+    "add_option": "Add an option",
+    "options_left": "{{count}} of 3 left",
+    "options_full": "At the limit of 3",
+    "limit": "A product can have up to 250 variants.",
+    "failed": "Some changes couldn't be saved: {{- list}}. Save to try again.",
+    "carry_warning": "Some variants are waiting to be made again with their prices, names and images. Save before you leave, or those fields are lost.",
     "v8n_too_many": "A product can have up to 250 variants. Untick some combinations or delete some variants to save."
   },
   "variants": {
