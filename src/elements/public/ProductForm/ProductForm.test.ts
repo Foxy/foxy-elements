@@ -2473,7 +2473,7 @@ describe('ProductForm', () => {
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
       const before = element.form.definition!.options![1].values.length;
 
-      void options.openEditor(1, opener(), true);
+      await options.openEditor(1, opener(), true);
       await settle(element, options);
       const values = element.form.definition!.options![1].values;
       expect(values).to.have.length(before + 1);

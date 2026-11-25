@@ -827,7 +827,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
   async openEditor(index: number, opener: HTMLElement, focusNewValue = false): Promise<void> {
     this.__commitField();
     this.__editing = index;
-    this.__dialog?.show(opener);
+    await this.__dialog?.show(opener);
     if (focusNewValue) await this.__addValue(index);
   }
 
