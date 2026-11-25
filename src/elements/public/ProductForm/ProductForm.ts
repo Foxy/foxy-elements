@@ -60,7 +60,14 @@ export interface VariantEdit {
   delete?: boolean;
 }
 
-type SectionKey = 'general' | 'inventory' | 'options' | 'modifiers' | 'properties' | 'storefront';
+type SectionKey =
+  | 'general'
+  | 'inventory'
+  | 'stock-rules'
+  | 'options'
+  | 'modifiers'
+  | 'properties'
+  | 'storefront';
 
 /** Codes that identify the product in feeds and search, shown on asking. */
 const IDENTIFIERS = ['brand', 'gtin', 'mpn'] as const;
@@ -450,7 +457,20 @@ export class ProductForm extends Base<Data> {
     return { ...options, name, sku, context };
   }
 
+  /** The kind of product, then its stock when there's any to tell, such as "Standalone product · 12 in stock". */
   get headerSubtitleKey(): string {
+    return this.__inventorySummary ? 'subtitle_with_stock' : this.__subtitleTypeKey;
+  }
+
+  get headerSubtitleOptions(): Record<string, unknown> {
+    return {
+      ...super.headerSubtitleOptions,
+      type: this.t(`header.${this.__subtitleTypeKey}`),
+      stock: this.__inventorySummary,
+    };
+  }
+
+  private get __subtitleTypeKey(): string {
     return `subtitle_${this.data?.product_type ?? 'standalone'}`;
   }
 
@@ -718,9 +738,6 @@ export class ProductForm extends Base<Data> {
       ${this.__renderSection(
         'inventory',
         html`
-          ${this.__inventorySummary
-            ? html`<p class="text-s" data-testid="section-summary">${this.__inventorySummary}</p>`
-            : ''}
           ${this.variants.length
             ? html`<p class="text-s text-secondary" data-testid="inventory-variants-note">
                 ${this.t('sections.inventory.variants_note')}
@@ -728,45 +745,44 @@ export class ProductForm extends Base<Data> {
             : ''}
 
           <foxy-internal-summary-control infer="stock" .label=${''} .helperText=${''}>
-            <foxy-internal-number-control
-              layout="summary-item"
-              infer=${isTemplate ? 'stock-level-template' : 'stock-level'}
-              step="1"
-              property="stock_level"
+            <foxy-internal-switch-control
+              infer="track-stock"
+              .getValue=${() => this.__tracksStock}
+              .setValue=${(on: boolean) =>
+                // Back on, the saved count if there is one.
+                this.edit({ stock_level: on ? this.data?.stock_level ?? 0 : null })}
             >
-            </foxy-internal-number-control>
-
-            <foxy-internal-number-control
-              layout="summary-item"
-              infer="low-stock-threshold"
-              step="1"
-              min="0"
-              placeholder=${String(inherited?.low_stock_threshold ?? this.lowStockThreshold)}
-              .getValue=${() => this.form.definition?.low_stock_threshold ?? undefined}
-              .setValue=${(value: number) =>
-                this.__setDefinitionNumber('low_stock_threshold', value)}
-            >
-            </foxy-internal-number-control>
+            </foxy-internal-switch-control>
+            ${this.__tracksStock ? this.__renderStockLevel(isTemplate) : ''}
           </foxy-internal-summary-control>
-
+          ${this.__tracksStock ? this.__renderLowStockAlert(inherited) : ''}
           ${this.inventoryHref
             ? html`<a class="text-s text-primary font-medium" href=${this.inventoryHref}>
                 ${this.t('sections.inventory.open_inventory')}
               </a>`
             : ''}
-
-          <foxy-internal-async-list-control
-            layout="details"
-            infer="stock-rules"
-            first=${ifDefined(this.data?._links['fx:product_stock_rules']?.href)}
-            item="foxy-product-stock-rule-card"
-            form="foxy-product-stock-rule-form"
-            .formProps=${{ products: this.__productsHref }}
-            alert
-          >
-          </foxy-internal-async-list-control>
-        `
+        `,
+        true,
+        false
       )}
+      ${this.hiddenSelector.matches('stock-rules', true)
+        ? ''
+        : this.__renderSection(
+            'stock-rules',
+            // The list draws its own title, description and Add button, as a section's header.
+            html`
+              <foxy-internal-async-list-control
+                infer="stock-rules"
+                first=${ifDefined(this.data?._links['fx:product_stock_rules']?.href)}
+                item="foxy-product-stock-rule-card"
+                form="foxy-product-stock-rule-form"
+                .formProps=${{ products: this.__productsHref }}
+                alert
+              >
+              </foxy-internal-async-list-control>
+            `,
+            false
+          )}
       ${isVariant || isTemplate
         ? ''
         : this.__renderSection(
@@ -1260,8 +1276,82 @@ export class ProductForm extends Base<Data> {
     this.edit({ definition });
   }
 
+  /** Whether the product tracks its stock: it has a count, 0 included. */
+  private get __tracksStock(): boolean {
+    const level = this.form.stock_level;
+    return level !== null && level !== undefined;
+  }
+
+  /** The stock count, shown while stock is tracked. */
+  private __renderStockLevel(isTemplate: boolean) {
+    return html`
+      <foxy-internal-number-control
+        layout="summary-item"
+        infer=${isTemplate ? 'stock-level-template' : 'stock-level'}
+        step="1"
+        .getValue=${() => this.form.stock_level ?? undefined}
+        .setValue=${(value: number | null | undefined) =>
+          // Emptied, it counts none rather than switching tracking off under the cursor.
+          this.edit({ stock_level: typeof value === 'number' && !isNaN(value) ? value : 0 })}
+      >
+      </foxy-internal-number-control>
+    `;
+  }
+
+  /**
+   * The low-stock alert, in a summary of its own: a switch, and the count it
+   * goes off at while on. Off is a threshold of 0, which the API takes as never
+   * low; on, a blank count uses the one inherited or the store's.
+   */
+  private __renderLowStockAlert(inherited: ProductDefinition | undefined) {
+    const threshold = this.form.definition?.low_stock_threshold;
+    const on = threshold !== 0;
+
+    return html`
+      <foxy-internal-summary-control
+        infer="stock"
+        data-testid="low-stock-alert"
+        .label=${''}
+        .helperText=${''}
+      >
+        <foxy-internal-switch-control
+          infer="low-stock-alert"
+          .getValue=${() => on}
+          .setValue=${(value: boolean) => {
+            // Back on, the saved count if it had one, else the inherited or the store's.
+            const saved = (this.data?.definition as ProductDefinition | undefined)
+              ?.low_stock_threshold;
+            const back = typeof saved === 'number' && saved > 0 ? saved : NaN;
+            this.__setDefinitionNumber('low_stock_threshold', value ? back : 0);
+          }}
+        >
+        </foxy-internal-switch-control>
+        ${on
+          ? html`
+              <foxy-internal-number-control
+                layout="summary-item"
+                infer="low-stock-threshold"
+                step="1"
+                min="1"
+                placeholder=${String(inherited?.low_stock_threshold ?? this.lowStockThreshold)}
+                .getValue=${() => this.form.definition?.low_stock_threshold ?? undefined}
+                .setValue=${(value: number) =>
+                  this.__setDefinitionNumber('low_stock_threshold', value)}
+              >
+              </foxy-internal-number-control>
+            `
+          : ''}
+      </foxy-internal-summary-control>
+    `;
+  }
+
   /** The general section goes without a title: it is the product itself. */
-  private __renderSection(key: SectionKey, body: TemplateResult, titled = true) {
+  private __renderSection(
+    key: SectionKey,
+    body: TemplateResult,
+    titled = true,
+    described = titled
+  ) {
     return html`
       <foxy-internal-summary-control
         infer=""
@@ -1269,7 +1359,7 @@ export class ProductForm extends Base<Data> {
         class="space-y-m"
         data-testid="section-${key}"
         label=${titled ? this.t(`sections.${key}.title`) : ''}
-        helper-text=${titled ? this.t(`sections.${key}.description`) : ''}
+        helper-text=${described ? this.t(`sections.${key}.description`) : ''}
       >
         ${body}
       </foxy-internal-summary-control>
@@ -1286,14 +1376,13 @@ export class ProductForm extends Base<Data> {
     return this.t(key, { currency });
   }
 
+  /** The stock to tell in the subtitle, such as "12 in stock · 1 low"; untracked, nothing. */
   private get __inventorySummary(): string {
     const data = this.data;
     if (!data || data.product_type === 'template' || data.product_type === 'variant') {
       const level = this.form.stock_level;
       const isTemplate = this.form.product_type === 'template';
-      if (level === null || level === undefined) {
-        return isTemplate ? '' : this.t('sections.inventory.untracked');
-      }
+      if (level === null || level === undefined) return '';
       return this.t(`sections.inventory.${isTemplate ? 'starting_stock' : 'in_stock'}`, {
         count: level,
       });
@@ -1301,9 +1390,8 @@ export class ProductForm extends Base<Data> {
 
     const group = groupProducts([data, ...this.variants])[0];
     const stock = group && stockSummary(group, this.lowStockThreshold);
-    if (!stock || stock.state === 'untracked') return this.t('sections.inventory.untracked');
+    if (!stock || stock.state === 'untracked') return '';
     return [
-      this.t('sections.inventory.tracked'),
       this.t('sections.inventory.in_stock', { count: stock.units }),
       stock.out ? this.t('sections.inventory.out', { count: stock.out }) : '',
       stock.low ? this.t('sections.inventory.low', { count: stock.low }) : '',

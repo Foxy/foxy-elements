@@ -136,14 +136,28 @@ describe('ProductForm', () => {
     // triggering real sub-collection fetches from the internal async-list
     // and resource-picker controls.
 
-    it('renders a list of stock rules, giving its form the products to pick from', async () => {
+    it('renders stock rules as a section of their own after Inventory, giving the form the products to pick from', async () => {
       const element = await fixture<ProductForm>(html`
         <foxy-product-form parent="https://demo.api/hapi/stores/0/products"></foxy-product-form>
       `);
-      const list = element.renderRoot.querySelector(
+      expect(
+        element.renderRoot.querySelector('[data-testid="section-stock-rules"]'),
+        'none for a product not yet created'
+      ).to.not.exist;
+
+      element.data = await getTestData<Data>('https://demo.api/hapi/products/0', createRouter());
+      await element.requestUpdate();
+      const section = element.renderRoot.querySelector('[data-testid="section-stock-rules"]')!;
+      const inventory = element.renderRoot.querySelector('[data-testid="section-inventory"]')!;
+      expect(section.parentElement, 'a top-level section').to.equal(inventory.parentElement);
+      expect(inventory.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).to.be
+        .ok;
+      expect(inventory.querySelector('[infer="stock-rules"]'), 'not in Inventory').to.not.exist;
+
+      const list = section.querySelector(
         'foxy-internal-async-list-control[infer="stock-rules"]'
       ) as HTMLElement & { formProps: Record<string, unknown> };
-
+      expect(list, 'not collapsible').to.not.have.attribute('layout');
       expect(list).to.have.attribute('item', 'foxy-product-stock-rule-card');
       expect(list).to.have.attribute('form', 'foxy-product-stock-rule-form');
       expect(list.formProps).to.deep.equal({ products: 'https://demo.api/hapi/stores/0/products' });
@@ -3008,20 +3022,138 @@ describe('ProductForm', () => {
         .not.exist;
     });
 
-    it("summarises a template's stock as what its products start with", async () => {
+    it('tracks stock behind a switch, and shows the count and low-stock alert only while on', async () => {
+      const { element } = await load(2);
+      element.edit({ stock_level: 7 });
+      await element.requestUpdate();
+
+      const stock = () =>
+        element.renderRoot.querySelector(
+          'foxy-internal-summary-control[infer="stock"]:not([data-testid])'
+        )!;
+      const alert = () => element.renderRoot.querySelector('[data-testid="low-stock-alert"]');
+      const fields = () => Array.from(stock().children).map(child => child.getAttribute('infer'));
+      const toggle = () =>
+        stock().querySelector(
+          'foxy-internal-switch-control[infer="track-stock"]'
+        ) as HTMLElement & {
+          getValue: () => boolean;
+          setValue: (on: boolean) => void;
+        };
+
+      expect(fields(), 'the switch first').to.deep.equal(['track-stock', 'stock-level']);
+      expect(alert(), 'the low-stock alert in a summary of its own').to.exist;
+      expect(toggle().getValue()).to.be.true;
+
+      toggle().setValue(false);
+      await element.requestUpdate();
+      expect(element.form.stock_level, 'not tracked').to.be.null;
+      expect(fields()).to.deep.equal(['track-stock']);
+      expect(alert(), 'no alert without stock').to.not.exist;
+
+      toggle().setValue(true);
+      await element.requestUpdate();
+      expect(element.form.stock_level, 'back to the saved count').to.equal(
+        element.data!.stock_level ?? 0
+      );
+      expect(fields()).to.have.length(2);
+      expect(alert()).to.exist;
+
+      // Emptying the count keeps tracking on, at none.
+      const level = stock().querySelector(
+        'foxy-internal-number-control[infer="stock-level"]'
+      ) as HTMLElement & { setValue: (value: number | undefined) => void };
+      level.setValue(undefined);
+      await element.requestUpdate();
+      expect(element.form.stock_level).to.equal(0);
+      expect(toggle().getValue()).to.be.true;
+    });
+
+    it('turns the low-stock alert on and off with a switch above its count', async () => {
+      const { element } = await load(2);
+      element.edit({ stock_level: 7 });
+      await element.requestUpdate();
+
+      const section = () =>
+        element.renderRoot.querySelector('[data-testid="low-stock-alert"]') as HTMLElement & {
+          label: string;
+          helperText: string;
+        };
+      const rows = () => Array.from(section().children).map(child => child.getAttribute('infer'));
+      const toggle = () =>
+        section().querySelector('[infer="low-stock-alert"]') as HTMLElement & {
+          getValue: () => boolean;
+          setValue: (on: boolean) => void;
+        };
+      const threshold = () => element.form.definition?.low_stock_threshold;
+
+      expect(section().label, 'untitled').to.equal('');
+      expect(section().helperText).to.equal('');
+      expect(rows()).to.deep.equal(['low-stock-alert', 'low-stock-threshold']);
+      expect(toggle().getValue()).to.be.true;
+
+      // Off is a threshold of 0, which counts as never low.
+      toggle().setValue(false);
+      await element.requestUpdate();
+      expect(threshold()).to.equal(0);
+      expect(rows()).to.deep.equal(['low-stock-alert']);
+
+      // On with nothing saved, it uses the inherited or the store's count.
+      toggle().setValue(true);
+      await element.requestUpdate();
+      expect(threshold()).to.be.undefined;
+      expect(rows()).to.deep.equal(['low-stock-alert', 'low-stock-threshold']);
+      const count = section().querySelector('[infer="low-stock-threshold"]')!;
+      expect(count).to.have.attribute('min', '1');
+    });
+
+    it('starts a new product with stock not tracked', async () => {
+      const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
+      const stock = element.renderRoot.querySelector(
+        'foxy-internal-summary-control[infer="stock"]'
+      )!;
+      expect(Array.from(stock.children).map(child => child.getAttribute('infer'))).to.deep.equal([
+        'track-stock',
+      ]);
+      expect(element.renderRoot.querySelector('[data-testid="low-stock-alert"]')).to.not.exist;
+    });
+
+    it("tells a template's stock in the subtitle, as what its products start with", async () => {
       const { element } = await load(4);
-      const summary = () =>
-        element.renderRoot
-          .querySelector('[data-testid="section-inventory"] [data-testid="section-summary"]')
-          ?.textContent!.trim() ?? '';
+      const inventory = element.renderRoot.querySelector('[data-testid="section-inventory"]') as
+        | (HTMLElement & { label: string; helperText: string })
+        | null;
+      expect(inventory!.label, 'titled').to.equal('sections.inventory.title');
+      expect(inventory!.helperText, 'with no description').to.equal('');
+      expect(inventory!.querySelector('[data-testid="section-summary"]')).to.not.exist;
 
       element.edit({ stock_level: 10 });
       await element.requestUpdate();
-      expect(summary()).to.equal('sections.inventory.starting_stock');
+      expect(element.headerSubtitleKey).to.equal('subtitle_with_stock');
+      expect(element.headerSubtitleOptions).to.include({
+        type: 'header.subtitle_template',
+        stock: 'sections.inventory.starting_stock',
+      });
+
+      // No stock to tell: the kind of product alone.
+      element.edit({ stock_level: null });
+      await element.requestUpdate();
+      expect(element.headerSubtitleKey).to.equal('subtitle_template');
+    });
+
+    it("tells a variant's stock in the subtitle when it's tracked, and only its kind when not", async () => {
+      const { element } = await load(2);
+      element.edit({ stock_level: 12 });
+      await element.requestUpdate();
+      expect(element.headerSubtitleKey).to.equal('subtitle_with_stock');
+      const options = element.headerSubtitleOptions as { type: string; stock: string };
+      expect(options.type).to.equal('header.subtitle_variant');
+      expect(options.stock, 'no "Tracked" before it').to.equal('sections.inventory.in_stock');
 
       element.edit({ stock_level: null });
       await element.requestUpdate();
-      expect(summary()).to.equal('');
+      expect(element.headerSubtitleKey, 'untracked').to.equal('subtitle_variant');
+      expect((element.headerSubtitleOptions as { stock: string }).stock).to.equal('');
     });
 
     it('builds a link once every required modifier is filled in', async () => {

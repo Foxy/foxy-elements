@@ -12,6 +12,7 @@
     "subtitle_parent": "Parent product with variants",
     "subtitle_variant": "Variant",
     "subtitle_template": "Template (not listed in catalog)",
+    "subtitle_with_stock": "{{type}} · {{stock}}",
     "copy-id": {
       "failed_to_copy": "Failed to copy",
       "click_to_copy": "Copy ID",
@@ -455,20 +456,28 @@
   "stock": {
     "label": "Stock",
     "helper_text": "Inventory tracking.",
+    "track-stock": {
+      "label": "Track stock",
+      "helper_text": ""
+    },
     "stock-level": {
       "label": "Stock level",
-      "placeholder": "Leave blank to skip stock tracking",
-      "helper_text": "0 = out of stock. Blank = not tracked."
+      "placeholder": "0",
+      "helper_text": ""
     },
     "stock-level-template": {
       "label": "Starting stock",
-      "placeholder": "Leave blank for products that don't track stock",
-      "helper_text": "Each product made from this template starts with this many. Nothing draws on the template's own stock."
+      "placeholder": "0",
+      "helper_text": ""
+    },
+    "low-stock-alert": {
+      "label": "Low-stock alert",
+      "helper_text": ""
     },
     "low-stock-threshold": {
-      "label": "Low-stock alert at",
+      "label": "Alert at",
       "placeholder": "",
-      "helper_text": "This product counts as low at this many or fewer. Blank uses the number it inherits or your store's, shown here. 0 means it's never low."
+      "helper_text": ""
     }
   },
   "stock-rules": {
@@ -848,9 +857,6 @@
   "sections": {
     "inventory": {
       "title": "Inventory",
-      "description": "How many you have, and when that counts as low. Change many products at once in Inventory.",
-      "untracked": "Not tracked",
-      "tracked": "Tracked",
       "in_stock": "{{count}} in stock",
       "starting_stock": "Starting stock: {{count}}",
       "out": "{{count}} out",
