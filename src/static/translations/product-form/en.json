@@ -745,6 +745,7 @@
     "make_with_details_label": "Make {{- combination}} with details…",
     "add_value": "Add a {{- option}}",
     "add_value_mixed": "Add a {{- first}} or {{- second}}",
+    "add_value_cancel": "Cancel",
     "add_option": "Add an option",
     "options_left": "{{count}} of 3 left",
     "options_full": "At the limit of 3",

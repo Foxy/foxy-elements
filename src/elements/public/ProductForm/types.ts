@@ -31,8 +31,9 @@ export interface QueuedImage {
 export interface PendingCombination {
   /** Each option's name and the value as declared. */
   values: Combination;
-  /** The fields to give the variant, from the variant it grew from. */
-  carry?: Pick<ProductDefinition, 'price' | 'weight' | 'name' | 'description' | 'images'>;
+  /** The fields to give the variant, from the variant it grew from. `hidden` goes beside `definition`, the rest in it. */
+  carry?: Pick<ProductDefinition, 'price' | 'weight' | 'name' | 'description' | 'images'> &
+    Pick<Data, 'hidden'>;
   /** Whether it grew from a variant the save deletes, rather than being ticked. */
   remade?: boolean;
 }

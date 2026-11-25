@@ -29,6 +29,7 @@ import {
   isRemoval,
   mergeModifiers,
   skuForCombination,
+  skuPatternError,
   validateModifiers,
   validateOptions,
 } from './catalog';
@@ -167,6 +168,13 @@ export class ProductForm extends Base<Data> {
       },
       (form, host: ProductForm) =>
         host.__variantLimitLeftBy(form) >= 0 || 'combinations:v8n_too_many',
+      // Checked against the edited options, so a pattern an added option outgrew stops the save too.
+      (form, host: ProductForm) => {
+        if (!host.__pendingBy(form).length) return true;
+        const options = (form.definition as ProductDefinition | undefined)?.options ?? [];
+        const error = skuPatternError(host.skuPattern || defaultSkuPattern(options), options);
+        return !error || `combinations:${error}`;
+      },
       (form, host: ProductForm) => {
         const def = form.definition as ProductDefinition | undefined;
         const optionNames = (
@@ -265,6 +273,9 @@ export class ProductForm extends Base<Data> {
   private __identifiersShown = storedIdentifiersShown();
 
   private __confirming = false;
+
+  /** Whether the form's only edit is the empty one that makes pending changes count as an edit. */
+  private __pendingEdit = false;
 
   /** What had focus when each dialog opened. */
   private __openers = new Map<string, HTMLElement | null>();
@@ -956,6 +967,11 @@ export class ProductForm extends Base<Data> {
 
   updated(changes: Map<keyof this, unknown>): void {
     super.updated(changes);
+    // A save leaves what it couldn't do pending on a clean form, and the pattern is checked with them.
+    const pending = this.__ticked.length > 0 || this.__marked.length > 0;
+    if ((pending && this.in({ idle: { snapshot: 'clean' } })) || changes.has('skuPattern')) {
+      this.__syncPendingEdit();
+    }
     this.__showOrLeave('delete-confirmation');
     this.__keepFromAutofill();
   }
@@ -1043,6 +1059,22 @@ export class ProductForm extends Base<Data> {
     super.href = value;
   }
 
+  get data(): Data | null {
+    return super.data;
+  }
+
+  set data(value: Data | null) {
+    // Pending changes belong to the product they were made on, and so do the variants they use.
+    const before = super.data?._links?.self?.href ?? null;
+    const changed = (value?._links?.self?.href ?? null) !== before;
+    if (changed) {
+      this.__clearPending();
+      this.__variants = null;
+    }
+    super.data = value;
+    if (changed && before && value) void this.__reloadVariants();
+  }
+
   /** The `self` links of the variants a save will delete because the merchant marked them. */
   get variantsMarkedForDeletion(): readonly string[] {
     return this.__marked ?? [];
@@ -1070,16 +1102,29 @@ export class ProductForm extends Base<Data> {
     return LIMITS.variants - staying - this.__pendingBy(form).length;
   }
 
-  /** Tells listeners the pending changes changed, and checks the form again while it has edits. */
+  /** Tells listeners the pending changes changed, and checks the form again. */
   private __pendingChanged() {
-    // Validation reads the pending changes, and only runs on an edit.
-    if (this.in({ idle: { snapshot: 'dirty' } }) || this.in({ idle: { template: 'dirty' } })) {
-      this.edit({});
-    }
+    this.__syncPendingEdit();
     this.dispatchEvent(new CustomEvent('update'));
   }
 
+  /**
+   * Makes pending changes an edit, which is what checks them and offers Save and Undo, and takes
+   * that empty edit back once nothing is pending.
+   */
+  private __syncPendingEdit() {
+    const pending = this.__ticked.length > 0 || this.__marked.length > 0;
+    if (!pending && this.__pendingEdit && this.in({ idle: { snapshot: 'dirty' } })) {
+      this.__pendingEdit = false;
+      super.undo();
+    } else if (this.hasChanges) {
+      if (this.in({ idle: { snapshot: 'clean' } })) this.__pendingEdit = true;
+      this.edit({});
+    }
+  }
+
   private __clearPending() {
+    this.__pendingEdit = false;
     this.__ticked = [];
     this.__declined = [];
     this.__marked = [];
@@ -1142,6 +1187,7 @@ export class ProductForm extends Base<Data> {
 
   /** Applies an edit, then drops what it leaves pointing at values that are gone. */
   edit(changes: Partial<Data>): void {
+    if (Object.keys(changes).length) this.__pendingEdit = false;
     super.edit(changes);
     this.__reconcile();
   }
@@ -1244,6 +1290,7 @@ export class ProductForm extends Base<Data> {
           own === undefined || own === null || own === '' || (Array.isArray(own) && !own.length);
         if (!empty) carry[key] = own;
       }
+      if (variant.hidden) carry.hidden = true;
 
       for (const values of combinations) {
         const key = combinationKey(values);
@@ -1331,6 +1378,8 @@ export class ProductForm extends Base<Data> {
   submit(reportValidity = true): void {
     this.__saveAttempted = true;
     if (this.__savingCombinations) return;
+    // The SKU pattern isn't an edit, so it's checked again here.
+    this.__syncPendingEdit();
 
     // Past the limit, validation refuses the save, so there's nothing to ask about yet.
     if (this.variantLimitLeft < 0) return super.submit(reportValidity);
@@ -1338,16 +1387,6 @@ export class ProductForm extends Base<Data> {
     const skus = this.variantsToDelete.map(variant => variant.sku).join(' ');
     if (skus && this.__deleteConfirmed !== skus) {
       this.__confirming = true;
-      return;
-    }
-
-    const pending = this.pendingCombinations;
-    if (
-      this.data &&
-      this.in({ idle: { snapshot: 'clean' } }) &&
-      (pending.length || this.__marked.length)
-    ) {
-      this.__savePending(this.data, pending, this.__marked);
       return;
     }
 
@@ -1363,7 +1402,7 @@ export class ProductForm extends Base<Data> {
     );
     if (marked.length === this.__marked.length) return;
     this.__marked = marked;
-    this.dispatchEvent(new CustomEvent('update'));
+    this.__pendingChanged();
   }
 
   connectedCallback(): void {
@@ -2059,9 +2098,11 @@ export class ProductForm extends Base<Data> {
       for (const combination of pending) {
         try {
           if (!href) throw new Error('This product has no fx:product_variants link.');
+          const { hidden, ...definition } = combination.carry ?? {};
           const body = {
             ...this.__newVariant(product, combination.values),
-            ...(combination.carry ? { definition: combination.carry } : {}),
+            ...(Object.keys(definition).length ? { definition } : {}),
+            ...(hidden ? { hidden } : {}),
           };
           await this._fetch(href, { method: 'POST', body: JSON.stringify(body) });
         } catch {

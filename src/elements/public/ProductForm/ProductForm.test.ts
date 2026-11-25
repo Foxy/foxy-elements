@@ -3905,11 +3905,17 @@ describe('ProductForm', () => {
           expect(element.pendingCombinations).to.deep.equal([
             {
               values: { color: 'Crimson', size: 'L' },
-              carry: { price: '25.00', name: 'Red tee' },
+              carry: { price: '25.00', name: 'Red tee', hidden: true },
               remade: true,
             },
           ]);
           expect(element.variantsToDelete.map(v => v.sku)).to.deep.equal(['TSHIRT-RED-L']);
+
+          const sent = record(element);
+          await save(element);
+          const body = await sent.find(request => request.method === 'POST')!.json();
+          expect(body.hidden).to.be.true;
+          expect(body.definition).to.deep.equal({ price: '25.00', name: 'Red tee' });
         });
 
         it('does nothing for a change of case alone', async () => {
@@ -3971,6 +3977,8 @@ describe('ProductForm', () => {
         expect(body).to.deep.equal({ sku, option_values: naturalM });
         expect(element.pendingCombinations).to.be.empty;
         expect(element.variantsMarkedForDeletion).to.be.empty;
+        await element.updateComplete;
+        expect(element.in({ idle: { snapshot: 'clean' } }), 'nothing left to save').to.be.true;
         expect(element.variants.map(v => v.sku).sort()).to.deep.equal(
           [sku, 'TSHIRT-BLUE-S'].sort()
         );
@@ -4031,8 +4039,10 @@ describe('ProductForm', () => {
         element.edit({ definition: { ...element.form.definition, name: 'Foxy Tee 2' } });
         await save(element);
 
-        expect(element.in({ idle: { snapshot: 'clean' } }), 'saved').to.be.true;
         expect(element.data!.definition.name).to.equal('Foxy Tee 2');
+        await element.updateComplete;
+        expect(element.in({ idle: { snapshot: 'dirty' } }), 'Save to try again').to.be.true;
+        expect(element.hiddenSelector.matches('submit', true)).to.be.false;
         expect(element.failedCombinations).to.deep.equal(['Natural (undyed), L']);
         expect(element.pendingCombinations).to.deep.equal([{ values: naturalL }]);
         expect(element.variants).to.have.length(3);
@@ -4082,6 +4092,48 @@ describe('ProductForm', () => {
         });
         expect(element.variants.map(v => v.sku)).to.deep.equal(['TSHIRT-BLUE-S']);
         expect(element.hasChanges).to.be.false;
+      });
+
+      it('offers Save and Undo for a tick alone', async () => {
+        const { element } = await load(1);
+        expect(element.hiddenSelector.matches('submit', true)).to.be.true;
+
+        element.tickCombination(naturalM);
+        expect(element.in({ idle: { snapshot: 'dirty' } })).to.be.true;
+        expect(element.hiddenSelector.matches('submit', true)).to.be.false;
+        expect(element.hiddenSelector.matches('undo', true)).to.be.false;
+
+        element.untickCombination(naturalM);
+        expect(element.in({ idle: { snapshot: 'clean' } }), 'nothing left to save').to.be.true;
+
+        element.tickCombination(naturalM);
+        element.undo();
+        expect(element.pendingCombinations).to.be.empty;
+        expect(element.in({ idle: { snapshot: 'clean' } })).to.be.true;
+      });
+
+      it("won't save combinations with a SKU pattern that doesn't fit the options", async () => {
+        const { element } = await load(1);
+        const sent = record(element);
+        element.tickCombination(naturalM);
+        element.skuPattern = '{nope}';
+        element.submit();
+        await element.requestUpdate();
+
+        expect(element.errors).to.include('combinations:v8n_pattern_placeholder');
+        expect(element.in('busy')).to.be.false;
+        expect(sent).to.be.empty;
+      });
+
+      it('drops pending changes when the data of another product is set', async () => {
+        const { element, router } = await load(1);
+        element.tickCombination(naturalM);
+        element.markVariantForDeletion(variantBySku(element, 'TSHIRT-RED-L')._links.self.href);
+
+        element.data = await getTestData<Data>('https://demo.api/hapi/products/0', router);
+
+        expect(element.pendingCombinations).to.be.empty;
+        expect(element.variantsMarkedForDeletion).to.be.empty;
       });
 
       it('drops pending changes and the SKU pattern when another product loads', async () => {
@@ -4544,6 +4596,42 @@ describe('ProductForm', () => {
         }
       });
 
+      it('moves focus into the choices of a mixed add button, and back on Escape or Cancel', async () => {
+        const { element } = await load(1);
+        const ctrl = await mount(element);
+        element.edit({
+          definition: { ...element.form.definition, options: [material, ...optionsOf(element)] },
+        });
+        await rerender(ctrl);
+        const toggle = () => byTestId(groups(ctrl)[0], 'combinations-add-value')[0];
+        const choices = () => byTestId(groups(ctrl)[0], 'combinations-add-value-option');
+        const focused = () => {
+          let active = document.activeElement;
+          while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+          return active;
+        };
+        expect(toggle().getAttribute('aria-expanded')).to.equal('false');
+
+        toggle().click();
+        await waitUntil(() => choices().length > 0 && focused() === choices()[0], '', {
+          timeout: 5000,
+        });
+        expect(toggle().getAttribute('aria-expanded')).to.equal('true');
+
+        choices()[0].dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true })
+        );
+        await waitUntil(() => focused() === toggle(), '', { timeout: 5000 });
+        expect(choices()).to.be.empty;
+        expect(toggle().getAttribute('aria-expanded')).to.equal('false');
+
+        toggle().click();
+        await waitUntil(() => choices().length > 0, '', { timeout: 5000 });
+        byTestId(groups(ctrl)[0], 'combinations-add-value-cancel')[0].click();
+        await waitUntil(() => focused() === toggle(), '', { timeout: 5000 });
+        expect(choices()).to.be.empty;
+      });
+
       it('disables every chip and action while the save makes combinations', async () => {
         const { element } = await load(1);
         const ctrl = await mount(element);
@@ -4564,6 +4652,7 @@ describe('ProductForm', () => {
 
         // The form tells its controls when the save starts.
         await waitUntil(() => chips(ctrl).every(c => c.disabled), '', { timeout: 5000 });
+        expect(element.in('busy'), 'saved as an edit').to.be.true;
         const root = ctrl.renderRoot;
         const actions = [
           'combination-remove',

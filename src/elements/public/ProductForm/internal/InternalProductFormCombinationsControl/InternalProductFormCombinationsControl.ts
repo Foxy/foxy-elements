@@ -607,22 +607,31 @@ export class InternalProductFormCombinationsControl extends InternalControl {
       );
     }
 
-    if (this.__addingValueTo === key) {
-      return indexes.map(index =>
-        ask(index, 'combinations-add-value-option', labelOf(options[index]), () => {
-          this.__addingValueTo = null;
-        })
-      );
-    }
+    // The button stays, telling whether its choices are open; they follow it, with a way back.
+    const open = this.__addingValueTo === key;
+    const close = (evt: Event) => {
+      const choices = (evt.currentTarget as HTMLElement).closest('.pd-add-choices');
+      const toggle = choices?.previousElementSibling?.querySelector('button');
+      this.__addingValueTo = null;
+      this.updateComplete.then(() => toggle?.focus());
+    };
 
     return html`
       <span class="pd-chip pd-chip-add">
         <button
           type="button"
           data-testid="combinations-add-value"
-          aria-expanded="false"
+          aria-expanded=${open ? 'true' : 'false'}
           ?disabled=${locked}
-          @click=${() => (this.__addingValueTo = key)}
+          @click=${async (evt: Event) => {
+            const group = (evt.currentTarget as HTMLElement).closest('.pd-chips');
+            this.__addingValueTo = open ? null : key;
+            if (open) return;
+            await this.updateComplete;
+            group
+              ?.querySelector<HTMLElement>('[data-testid="combinations-add-value-option"]')
+              ?.focus();
+          }}
         >
           <span aria-hidden="true">+</span>
           ${this.t('add_value_mixed', {
@@ -631,6 +640,37 @@ export class InternalProductFormCombinationsControl extends InternalControl {
           })}
         </button>
       </span>
+      ${open
+        ? html`
+            <span
+              class="pd-add-choices"
+              style="display: contents"
+              @keydown=${(evt: KeyboardEvent) => {
+                if (evt.key !== 'Escape') return;
+                // A dialog around the form would close on it too.
+                evt.preventDefault();
+                evt.stopPropagation();
+                close(evt);
+              }}
+            >
+              ${indexes.map(index =>
+                ask(index, 'combinations-add-value-option', labelOf(options[index]), () => {
+                  this.__addingValueTo = null;
+                })
+              )}
+              <span class="pd-chip pd-chip-add">
+                <button
+                  type="button"
+                  data-testid="combinations-add-value-cancel"
+                  ?disabled=${locked}
+                  @click=${close}
+                >
+                  ${this.t('add_value_cancel')}
+                </button>
+              </span>
+            </span>
+          `
+        : ''}
     `;
   }
 
