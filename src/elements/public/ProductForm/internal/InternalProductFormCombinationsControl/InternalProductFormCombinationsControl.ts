@@ -552,7 +552,7 @@ export class InternalProductFormCombinationsControl extends InternalControl {
                 aria-haspopup="dialog"
                 aria-label=${this.t('make_with_details_label', { combination: name })}
                 title=${this.t('make_with_details')}
-                ?disabled=${locked}
+                ?disabled=${locked || left <= 0}
                 @click=${(evt: Event) =>
                   this.__send('combinations-make-with-details', {
                     values: chip.values,

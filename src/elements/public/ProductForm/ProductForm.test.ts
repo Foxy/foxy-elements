@@ -4227,6 +4227,16 @@ describe('ProductForm', () => {
         expect(byTestId(ctrl.renderRoot, 'combinations-limit')).to.have.length(1);
       });
 
+      it('disables Make with details at the variant limit', async () => {
+        const { element } = await load(1);
+        Object.defineProperty(element, 'variantLimitLeft', { configurable: true, get: () => 0 });
+        const ctrl = await mount(element);
+
+        const details = byTestId(ctrl.renderRoot, 'combination-details') as HTMLButtonElement[];
+        expect(details).to.not.be.empty;
+        expect(details.every(button => button.disabled)).to.be.true;
+      });
+
       it('sums up the options, what is sold and what the save changes', async () => {
         const { element } = await load(1);
         const ctrl = await mount(element);
