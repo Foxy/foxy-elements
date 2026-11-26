@@ -711,6 +711,7 @@
     "total_items_plural": "{{ count }} tags"
   },
   "combinations": {
+    "label": "Available combinations",
     "edit_label": "Edit {{- combination}}",
     "limit": "A product can have up to 250 variants.",
     "failed": "Some changes couldn't be saved: {{- list}}. Save to try again.",

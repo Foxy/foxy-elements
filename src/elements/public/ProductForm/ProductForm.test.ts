@@ -296,9 +296,9 @@ describe('ProductForm', () => {
       expect(sections.map(section => section.dataset.testid)).to.deep.equal([
         'section-general',
         'section-inventory',
-        'section-variants',
         'section-modifiers',
         'section-properties',
+        'section-variants',
       ]);
       expect(
         element.renderRoot.querySelector('foxy-internal-product-form-generate-variants-control')
@@ -2879,6 +2879,7 @@ describe('ProductForm', () => {
       expect(byTestId(options.renderRoot, 'options-need-fixing')).to.have.length(1);
 
       const chips = byTestId(options.renderRoot, 'option-chip');
+      expect(getComputedStyle(chips[0]).borderTopWidth, 'a thin border').to.equal('1px');
       expect(chips[0]).to.not.have.class('pd-option-chip-invalid');
       expect(chips[1]).to.have.class('pd-option-chip-invalid');
       expect(chips[1].getAttribute('title')).to.include('v8n_name_reserved');
@@ -3682,18 +3683,28 @@ describe('ProductForm', () => {
       expect(element.renderRoot.querySelector('[data-testid="low-stock-alert"]')).to.not.exist;
     });
 
-    it("shows a parent's combinations once it has options, then its options, in one Variants section", async () => {
+    it("shows a parent's options, then its combinations once it has options, in one Variants section", async () => {
       const { element } = await load(1);
       const section = element.renderRoot.querySelector('[data-testid="section-variants"]')!;
       const options = section.querySelector('foxy-internal-product-form-options-control')!;
-      const combinations = section.querySelector('foxy-internal-product-form-combinations-control');
+      const combinations = section.querySelector<LitElement>(
+        'foxy-internal-product-form-combinations-control'
+      );
       expect(options).to.exist;
       expect(combinations).to.exist;
       expect(section.querySelector('[data-testid="variant-dialog"]')).to.exist;
-      // The combinations come first, right under the section's title.
-      expect(section.firstElementChild).to.equal(combinations);
-      expect(combinations!.compareDocumentPosition(options) & Node.DOCUMENT_POSITION_FOLLOWING).to
+      // The combinations come under the options and SKU format, in a box of their own.
+      expect(section.firstElementChild).to.equal(options);
+      expect(options.compareDocumentPosition(combinations!) & Node.DOCUMENT_POSITION_FOLLOWING).to
         .be.ok;
+      await combinations!.requestUpdate();
+      const box = combinations!.renderRoot.querySelector(
+        '[data-testid="combinations-box"]'
+      ) as HTMLElement & { label: string };
+      expect(box.localName).to.equal('foxy-internal-summary-control');
+      expect(box.label, 'labelled inside its row instead').to.equal('');
+      expect(box.querySelector('[data-testid="combinations"]')).to.exist;
+      expect(box.querySelector('[data-testid="combinations-label"]')).to.include.text('label');
       expect(
         element.renderRoot.querySelectorAll('foxy-internal-product-form-options-control')
       ).to.have.length(1);
@@ -4639,7 +4650,7 @@ describe('ProductForm', () => {
         const root = ctrl.renderRoot;
         const list = byTestId(root, 'combinations')[0];
 
-        // No box around the chips: they sit on the section itself.
+        // One list of chips, inside the box the control draws.
         expect(list.localName).to.equal('div');
         expect(list.querySelectorAll('.pd-chips')).to.have.length(1);
         expect(chips(ctrl)).to.have.length(12);
@@ -4650,6 +4661,15 @@ describe('ProductForm', () => {
         expect(chip(ctrl, blueS).getAttribute('aria-pressed')).to.equal('true');
         expect(chip(ctrl, naturalM).dataset.state).to.equal('off');
         expect(chip(ctrl, naturalM).getAttribute('aria-pressed')).to.equal('false');
+
+        // Thin borders, as everywhere in the form.
+        const check = byTestId(chip(ctrl, naturalM), 'combination-check')[0];
+        expect(getComputedStyle(chip(ctrl, naturalM).parentElement!).borderTopWidth).to.equal(
+          '1px'
+        );
+        expect(getComputedStyle(check).borderTopWidth).to.equal('1px');
+        // No weight over medium, a sold one's included.
+        expect(getComputedStyle(chip(ctrl, blueS).parentElement!).fontWeight).to.equal('500');
       });
 
       it('names all three values on each chip with three options', async () => {
@@ -4676,6 +4696,9 @@ describe('ProductForm', () => {
         // One to make on save looks like a sold one.
         expect(chip(ctrl, naturalM).parentElement).to.have.class('pd-chip-sold');
         expect(chip(ctrl, naturalM).textContent).to.not.contain('+');
+        expect(byTestId(chip(ctrl, naturalM), 'combination-check')[0].dataset.checked).to.equal(
+          'true'
+        );
 
         chip(ctrl, naturalM).click();
         await rerender(ctrl);
@@ -4691,7 +4714,9 @@ describe('ProductForm', () => {
         // One to delete on save looks like a not-sold one: no stock, no edit button.
         const deleted = chip(ctrl, blueS).parentElement!;
         expect(deleted.className).to.equal(chip(ctrl, naturalM).parentElement!.className);
-        expect(deleted.querySelector('.pd-dot, .pd-stock-count')).to.not.exist;
+        expect(deleted.querySelector('.pd-stock-count')).to.not.exist;
+        expect(byTestId(deleted, 'combination-check')[0].dataset.checked).to.equal('false');
+        expect(deleted.querySelector('.pd-dot'), 'no stock colour').to.not.exist;
         expect(byTestId(deleted, 'combination-edit')).to.be.empty;
 
         chip(ctrl, blueS).click();

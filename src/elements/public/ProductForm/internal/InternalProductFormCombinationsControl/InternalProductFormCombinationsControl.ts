@@ -4,11 +4,10 @@ import type { ProductForm } from '../../ProductForm';
 import type { Combination } from '../../catalog';
 
 import { InternalControl } from '../../../../internal/InternalControl/InternalControl';
-import { STOCK_COLORS, productStockState } from '../../../ProductList/listing';
 import { LIMITS, allCombinations, combinationKey } from '../../catalog';
-import { inlineIcon } from '../fields';
+import { INLINE_ICONS, inlineIcon } from '../fields';
 import { rowStyles } from '../styles';
-import { css, html } from 'lit-element';
+import { css, html, svg } from 'lit-element';
 
 type ChipState = 'sold' | 'new' | 'off' | 'deleted';
 
@@ -54,7 +53,7 @@ export class InternalProductFormCombinationsControl extends InternalControl {
           max-width: 100%;
           min-height: 2rem;
           padding: 0 0.625rem;
-          border: 1.5px dashed var(--lumo-contrast-30pct);
+          border: 1px dashed var(--lumo-contrast-30pct);
           border-radius: 999px;
           color: var(--lumo-secondary-text-color);
         }
@@ -92,7 +91,7 @@ export class InternalProductFormCombinationsControl extends InternalControl {
           border-color: var(--lumo-primary-color-50pct);
           background: var(--lumo-base-color);
           color: var(--lumo-body-text-color);
-          font-weight: 600;
+          font-weight: 500;
         }
 
         .pd-chip-sold .pd-stock-count {
@@ -112,11 +111,21 @@ export class InternalProductFormCombinationsControl extends InternalControl {
           color: var(--lumo-primary-text-color);
         }
 
-        .pd-dot {
+        .pd-check {
           flex-shrink: 0;
-          width: 0.4375rem;
-          height: 0.4375rem;
+          box-sizing: border-box;
+          width: 1rem;
+          height: 1rem;
+          padding: 0.125rem;
+          border: 1px solid var(--lumo-contrast-40pct);
           border-radius: 50%;
+          color: transparent;
+        }
+
+        .pd-check-on {
+          border-color: var(--lumo-primary-color);
+          background: var(--lumo-primary-color);
+          color: var(--lumo-primary-contrast-color);
         }
       `,
     ];
@@ -161,34 +170,51 @@ export class InternalProductFormCombinationsControl extends InternalControl {
     const canMake = this.__canMakeVariant(form, options);
 
     return html`
-      <div class="grid gap-s" data-testid="combinations">
-        ${failed.length || carry || atLimit
-          ? html`<div class="leading-s">
-              ${failed.length
-                ? html`<p class="text-s text-error" role="alert" data-testid="combinations-failed">
-                    ${this.t('failed', { list: failed.join('; ') })}
-                  </p>`
-                : ''}
-              ${carry
-                ? html`<p class="text-s text-error" data-testid="combinations-carry-warning">
-                    ${this.t('carry_warning')}
-                  </p>`
-                : ''}
-              ${atLimit
-                ? html`<p
-                    class="text-s text-secondary"
-                    role="status"
-                    data-testid="combinations-limit"
-                  >
-                    ${this.t('limit')}
-                  </p>`
-                : ''}
-            </div>`
-          : ''}
-        <div class="pd-chips">
-          ${chips.map(chip => this.__renderChip(form, options, chip, locked, left, canMake(chip)))}
+      <foxy-internal-summary-control
+        infer=""
+        data-testid="combinations-box"
+        .label=${''}
+        .helperText=${''}
+      >
+        <div class="grid gap-s" data-testid="combinations">
+          <!-- Labelled inside the row, as SKU format is. -->
+          <span class="text-m text-body leading-xs" data-testid="combinations-label">
+            ${this.t('label')}
+          </span>
+          ${failed.length || carry || atLimit
+            ? html`<div class="leading-s">
+                ${failed.length
+                  ? html`<p
+                      class="text-s text-error"
+                      role="alert"
+                      data-testid="combinations-failed"
+                    >
+                      ${this.t('failed', { list: failed.join('; ') })}
+                    </p>`
+                  : ''}
+                ${carry
+                  ? html`<p class="text-s text-error" data-testid="combinations-carry-warning">
+                      ${this.t('carry_warning')}
+                    </p>`
+                  : ''}
+                ${atLimit
+                  ? html`<p
+                      class="text-s text-secondary"
+                      role="status"
+                      data-testid="combinations-limit"
+                    >
+                      ${this.t('limit')}
+                    </p>`
+                  : ''}
+              </div>`
+            : ''}
+          <div class="pd-chips">
+            ${chips.map(chip =>
+              this.__renderChip(form, options, chip, locked, left, canMake(chip))
+            )}
+          </div>
         </div>
-      </div>
+      </foxy-internal-summary-control>
     `;
   }
 
@@ -230,8 +256,7 @@ export class InternalProductFormCombinationsControl extends InternalControl {
           ?disabled=${locked || (chip.state === 'off' && left <= 0)}
           @click=${toggle}
         >
-          ${variant ? this.__stockDot(form, variant) : ''} ${content}
-          ${variant ? this.__stockCount(variant) : ''}
+          ${this.__check(on)} ${content} ${variant ? this.__stockCount(variant) : ''}
         </button>
         ${editable
           ? html`
@@ -259,11 +284,15 @@ export class InternalProductFormCombinationsControl extends InternalControl {
     `;
   }
 
-  /** Green in stock, amber low, red out, by the variant's own low-stock number; none untracked. */
-  private __stockDot(form: ProductForm | null, variant: Data) {
-    const state = productStockState(variant, form?.lowStockThreshold ?? 0);
-    if (state === 'untracked') return '';
-    return html`<span class="pd-dot" style="background: ${STOCK_COLORS[state]}"></span>`;
+  /** A round checkbox, ticked while the combination is sold or made on save. The chip is the control. */
+  private __check(on: boolean) {
+    return svg`<svg class="pd-check ${
+      on ? 'pd-check-on' : ''
+    }" data-testid="combination-check" data-checked=${
+      on ? 'true' : 'false'
+    } viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${
+      INLINE_ICONS.done
+    }></path></svg>`;
   }
 
   private __stockCount(variant: Data) {

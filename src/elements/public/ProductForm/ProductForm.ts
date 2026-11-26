@@ -813,52 +813,6 @@ export class ProductForm extends Base<Data> {
             `,
             false
           )}
-      ${isVariant || isTemplate
-        ? ''
-        : this.__renderSection(
-            'variants',
-            // The combinations come first. A variant opens in its own form, which saves on its own.
-            html`
-              ${this.form.definition?.options?.length
-                ? html`
-                    <foxy-internal-product-form-combinations-control
-                      infer="combinations"
-                      @combinations-open-variant=${this.__handleOpenVariant}
-                      @combinations-make-variant=${this.__handleMakeVariant}
-                    >
-                    </foxy-internal-product-form-combinations-control>
-                  `
-                : ''}
-
-              <foxy-internal-product-form-options-control
-                infer="options"
-                .modifierNames=${modifierNames}
-                .savedOptions=${this.__variants?.options ?? this.savedOptions}
-                .variants=${this.variants}
-              >
-              </foxy-internal-product-form-options-control>
-
-              ${this.form.definition?.options?.length
-                ? html`
-                    <foxy-form-dialog
-                      infer="variant-dialog"
-                      data-testid="variant-dialog"
-                      form="foxy-product-form"
-                      parent=${ifDefined(this.data?._links['fx:product_variants']?.href)}
-                      wide
-                      .props=${{
-                        // A variant's form reads this form's own text.
-                        'ns': NS,
-                        '.parentProduct': this.data,
-                        '.itemCategories': this.itemCategories,
-                        '.currencyCode': this.currencyCode,
-                      }}
-                    >
-                    </foxy-form-dialog>
-                  `
-                : ''}
-            `
-          )}
       ${this.__renderSection(
         'modifiers',
         html`
@@ -926,6 +880,51 @@ export class ProductForm extends Base<Data> {
       >
       </foxy-internal-async-list-control>
 
+      ${isVariant || isTemplate
+        ? ''
+        : this.__renderSection(
+            'variants',
+            // Last in the form, combinations under the options. A variant opens in its own form, which saves on its own.
+            html`
+              <foxy-internal-product-form-options-control
+                infer="options"
+                .modifierNames=${modifierNames}
+                .savedOptions=${this.__variants?.options ?? this.savedOptions}
+                .variants=${this.variants}
+              >
+              </foxy-internal-product-form-options-control>
+
+              ${this.form.definition?.options?.length
+                ? html`
+                    <foxy-internal-product-form-combinations-control
+                      infer="combinations"
+                      @combinations-open-variant=${this.__handleOpenVariant}
+                      @combinations-make-variant=${this.__handleMakeVariant}
+                    >
+                    </foxy-internal-product-form-combinations-control>
+                  `
+                : ''}
+              ${this.form.definition?.options?.length
+                ? html`
+                    <foxy-form-dialog
+                      infer="variant-dialog"
+                      data-testid="variant-dialog"
+                      form="foxy-product-form"
+                      parent=${ifDefined(this.data?._links['fx:product_variants']?.href)}
+                      wide
+                      .props=${{
+                        // A variant's form reads this form's own text.
+                        'ns': NS,
+                        '.parentProduct': this.data,
+                        '.itemCategories': this.itemCategories,
+                        '.currencyCode': this.currencyCode,
+                      }}
+                    >
+                    </foxy-form-dialog>
+                  `
+                : ''}
+            `
+          )}
       ${super.renderBody()} ${this.__renderDeleteConfirmation()}
     `;
   }
@@ -1643,7 +1642,7 @@ export class ProductForm extends Base<Data> {
         @cancel=${cancel}
       >
         <div class="pd-dialog">
-          <h2 id="delete-confirmation-title" class="text-l font-semibold">
+          <h2 id="delete-confirmation-title" class="text-l font-medium">
             ${this.t('variants.confirm_title', { count })}
           </h2>
           ${remadeFrom.length

@@ -28,7 +28,7 @@ export const sectionStyles = css`
   .pd-button-danger {
     background: var(--lumo-error-color);
     color: var(--lumo-error-contrast-color);
-    font-weight: 600;
+    font-weight: 500;
   }
 
   .pd-mono {

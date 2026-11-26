@@ -80,7 +80,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
           box-sizing: border-box;
           min-height: 2rem;
           padding: 0 0.375rem 0 0.75rem;
-          border: 1.5px solid var(--lumo-contrast-30pct);
+          border: 1px solid var(--lumo-contrast-30pct);
           border-radius: 999px;
           background: var(--lumo-base-color);
           color: var(--lumo-body-text-color);
