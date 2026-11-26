@@ -51,14 +51,7 @@ import { dialogStyles, sectionStyles } from './internal/styles';
 const NS = 'product-form';
 const Base = TranslatableMixin(InternalForm, NS);
 
-type SectionKey =
-  | 'general'
-  | 'inventory'
-  | 'stock-rules'
-  | 'variants'
-  | 'modifiers'
-  | 'properties'
-  | 'storefront';
+type SectionKey = 'general' | 'inventory' | 'stock-rules' | 'variants' | 'modifiers' | 'storefront';
 
 /** Codes that identify the product in feeds and search, shown on asking. */
 const IDENTIFIERS = ['brand', 'gtin', 'mpn'] as const;
@@ -595,6 +588,33 @@ export class ProductForm extends Base<Data> {
             </foxy-internal-number-control>
           </foxy-internal-summary-control>
 
+          <div class="pd-description">
+            <foxy-internal-summary-control
+              infer=""
+              data-testid="description"
+              .label=${''}
+              .helperText=${''}
+            >
+              <foxy-internal-text-area-control
+                layout="summary-item"
+                infer="description"
+                property="definition.description"
+                rows="6"
+                placeholder=${ifDefined(inherited?.description ?? undefined)}
+              >
+              </foxy-internal-text-area-control>
+            </foxy-internal-summary-control>
+            ${this.querySelector(':scope > [slot="description-preview"]')
+              ? html`
+                  <foxy-internal-product-form-description-preview-control
+                    infer="description-preview"
+                    .product=${this.__previewProduct}
+                  >
+                  </foxy-internal-product-form-description-preview-control>
+                `
+              : ''}
+          </div>
+
           <foxy-internal-summary-control
             infer="general"
             layout="details"
@@ -686,6 +706,19 @@ export class ProductForm extends Base<Data> {
                 `}
           </foxy-internal-summary-control>
 
+          <foxy-internal-product-form-properties-control infer="properties">
+          </foxy-internal-product-form-properties-control>
+
+          <foxy-internal-async-list-control
+            layout="details"
+            infer="tags"
+            first=${ifDefined(this.data?._links['fx:product_tags']?.href)}
+            item="foxy-product-tag-card"
+            form="foxy-product-tag-form"
+            alert
+          >
+          </foxy-internal-async-list-control>
+
           ${isVariant && this.__parentOptions.length
             ? html`
                 <foxy-internal-summary-control infer="option-values">
@@ -712,33 +745,6 @@ export class ProductForm extends Base<Data> {
                 </foxy-internal-summary-control>
               `
             : ''}
-
-          <div class="pd-description">
-            <foxy-internal-summary-control
-              infer=""
-              data-testid="description"
-              .label=${''}
-              .helperText=${''}
-            >
-              <foxy-internal-text-area-control
-                layout="summary-item"
-                infer="description"
-                property="definition.description"
-                rows="6"
-                placeholder=${ifDefined(inherited?.description ?? undefined)}
-              >
-              </foxy-internal-text-area-control>
-            </foxy-internal-summary-control>
-            ${this.querySelector(':scope > [slot="description-preview"]')
-              ? html`
-                  <foxy-internal-product-form-description-preview-control
-                    infer="description-preview"
-                    .product=${this.__previewProduct}
-                  >
-                  </foxy-internal-product-form-description-preview-control>
-                `
-              : ''}
-          </div>
 
           <foxy-internal-product-form-images-control infer="images">
           </foxy-internal-product-form-images-control>
@@ -800,25 +806,6 @@ export class ProductForm extends Base<Data> {
           </foxy-internal-product-form-modifiers-control>
         `,
         // The list draws its own title, as images do, so Reorder can sit on its line.
-        false
-      )}
-      ${this.__renderSection(
-        'properties',
-        html`
-          <foxy-internal-product-form-properties-control infer="properties">
-          </foxy-internal-product-form-properties-control>
-
-          <foxy-internal-async-list-control
-            layout="details"
-            infer="tags"
-            first=${ifDefined(this.data?._links['fx:product_tags']?.href)}
-            item="foxy-product-tag-card"
-            form="foxy-product-tag-form"
-            alert
-          >
-          </foxy-internal-async-list-control>
-        `,
-        // Its two lists carry their own titles, as Tags does.
         false
       )}
       ${this.__cartHost &&

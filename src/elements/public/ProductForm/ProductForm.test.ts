@@ -297,7 +297,6 @@ describe('ProductForm', () => {
         'section-general',
         'section-inventory',
         'section-modifiers',
-        'section-properties',
         'section-variants',
       ]);
       expect(
@@ -307,9 +306,8 @@ describe('ProductForm', () => {
 
       for (const section of sections) {
         const key = section.dataset.testid!.replace('section-', '');
-        // General is the product itself; Modifiers draws its own title, as images do; the
-        // Properties and Tags lists carry their own titles.
-        const titled = !['general', 'modifiers', 'properties'].includes(key);
+        // General is the product itself; Modifiers draws its own title, as images do.
+        const titled = !['general', 'modifiers'].includes(key);
         // Inventory keeps its title, without a description.
         const described = titled && key !== 'inventory';
         expect(section).to.have.attribute('layout', 'section');
@@ -2086,6 +2084,47 @@ describe('ProductForm', () => {
       const order = Array.from(general.children).map(child => child.getAttribute('infer'));
       expect(order.indexOf('images')).to.be.greaterThan(order.indexOf('general'));
       expect(order.indexOf('images')).to.be.greaterThan(order.indexOf('description'));
+    });
+
+    it('lays out General: basics, description, identifiers, organization, properties, tags, images', async () => {
+      const router = createRouter();
+      const element = await fixture<ProductForm>(html`
+        <foxy-product-form
+          href="https://demo.api/hapi/products/0"
+          @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
+        >
+        </foxy-product-form>
+      `);
+      await waitUntil(() => element.in({ idle: 'snapshot' }), '', { timeout: 5000 });
+      await element.requestUpdate();
+      const general = element.renderRoot.querySelector('[data-testid="section-general"]')!;
+      const order = Array.from(general.children)
+        .map(child =>
+          child.classList.contains('pd-description')
+            ? 'description'
+            : child.getAttribute('data-testid') ?? child.getAttribute('infer')
+        )
+        .filter(key =>
+          [
+            'basics',
+            'description',
+            'identifiers',
+            'organization',
+            'properties',
+            'tags',
+            'images',
+          ].includes(key ?? '')
+        );
+      expect(order).to.deep.equal([
+        'basics',
+        'description',
+        'identifiers',
+        'organization',
+        'properties',
+        'tags',
+        'images',
+      ]);
+      expect(element.renderRoot.querySelector('[data-testid="section-properties"]')).to.not.exist;
     });
 
     it('keeps files picked for a new product, and says its save uploads them', async () => {
