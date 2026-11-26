@@ -1,45 +1,6 @@
-import type { TextFieldElement } from '@vaadin/vaadin-text-field';
 import type { SVGTemplateResult, TemplateResult } from 'lit-html';
 
-import { ifDefined } from 'lit-html/directives/if-defined';
 import { html, svg } from 'lit-html';
-
-export interface FieldParams {
-  label: string;
-  value: string | number | undefined;
-  onChange: (value: string) => void;
-  locked: boolean;
-  testid: string;
-  error?: string;
-  /** Where `error` comes from, which `leftField` reports once the field loses focus. */
-  path?: string;
-  placeholder?: string;
-  helperText?: string;
-  className?: string;
-}
-
-/** A text field committing on change, showing an error worked out by the caller. */
-export function textField(params: FieldParams): TemplateResult {
-  return html`
-    <vaadin-text-field
-      class=${params.className ?? 'w-full'}
-      data-testid=${params.testid}
-      data-field=${ifDefined(params.path)}
-      label=${params.label}
-      placeholder=${ifDefined(params.placeholder)}
-      helper-text=${ifDefined(params.helperText)}
-      error-message=${ifDefined(params.error)}
-      ?invalid=${!!params.error}
-      ?disabled=${params.locked}
-      .checkValidity=${() => !params.error}
-      .value=${params.value === undefined ? '' : String(params.value)}
-      @change=${(evt: Event) => {
-        params.onChange((evt.currentTarget as TextFieldElement).value.trim());
-      }}
-    >
-    </vaadin-text-field>
-  `;
-}
 
 /**
  * Whether what the merchant is done with covers `path`: a field they have left, an entry
@@ -108,140 +69,6 @@ export function previewFallback(src: string | undefined): (evt: Event) => void {
   };
 }
 
-export interface UrlFieldParams {
-  label: string;
-  addLabel: string;
-  error: string;
-  testid: string;
-  onAdd: (url: string) => void;
-  onCancel: () => void;
-}
-
-/** A field for an image's URL, in place of an upload: Enter or Add takes it, Escape leaves. */
-export function urlField(params: UrlFieldParams): TemplateResult {
-  const add = (input: HTMLInputElement | null) => input && params.onAdd(input.value.trim());
-  return html`
-    <span class="pd-url" data-testid=${params.testid}>
-      <input
-        class="pd-input pd-input-small"
-        type="url"
-        inputmode="url"
-        placeholder="https://"
-        autocomplete="off"
-        spellcheck="false"
-        data-testid="${params.testid}-input"
-        aria-label=${params.label}
-        aria-invalid=${params.error ? 'true' : 'false'}
-        @keydown=${(evt: KeyboardEvent) => {
-          if (evt.key === 'Enter') {
-            evt.preventDefault();
-            add(evt.currentTarget as HTMLInputElement);
-          } else if (evt.key === 'Escape') {
-            // Only the field closes, not a dialog the form may be in.
-            evt.preventDefault();
-            evt.stopPropagation();
-            params.onCancel();
-          }
-        }}
-      />
-      <button
-        type="button"
-        class="pd-text-button pd-set"
-        data-testid="${params.testid}-add"
-        @click=${(evt: Event) =>
-          add((evt.currentTarget as HTMLElement).parentElement!.querySelector('input'))}
-      >
-        ${params.addLabel}
-      </button>
-    </span>
-    ${params.error
-      ? html`<span class="text-xs text-error" role="alert" data-testid="${params.testid}-error">
-          ${params.error}
-        </span>`
-      : ''}
-  `;
-}
-
-export interface IconButtonParams {
-  icon: keyof typeof ICON_PATHS;
-  label: string;
-  testid: string;
-  disabled: boolean;
-  onClick: () => void;
-  danger?: boolean;
-  /** For a button that switches something on and off. */
-  pressed?: boolean;
-}
-
-/** A button showing only an icon, named for assistive technology and on hover. */
-export function iconButton(params: IconButtonParams): TemplateResult {
-  return html`
-    <button
-      type="button"
-      class="pd-icon-button ${params.danger ? 'pd-danger' : ''}"
-      data-testid=${params.testid}
-      aria-label=${params.label}
-      title=${params.label}
-      aria-pressed=${ifDefined(
-        params.pressed === undefined ? undefined : params.pressed ? 'true' : 'false'
-      )}
-      ?disabled=${params.disabled}
-      @click=${params.onClick}
-    >
-      ${icon(params.icon)}
-    </button>
-  `;
-}
-
-/**
- * A plain field for a row of a list, committing on change. Named by its label
- * alone unless `visibleLabel` is set: a row's fields sit under shared headings.
- */
-export function rowField(
-  params: FieldParams & { visibleLabel?: boolean; mono?: boolean }
-): TemplateResult {
-  const input = html`
-    <input
-      class="pd-input ${params.visibleLabel ? 'pd-input-small' : ''} ${params.mono
-        ? 'pd-mono'
-        : ''}"
-      data-testid=${params.testid}
-      data-field=${ifDefined(params.path)}
-      aria-label=${params.label}
-      aria-invalid=${params.error ? 'true' : 'false'}
-      placeholder=${ifDefined(params.placeholder)}
-      ?disabled=${params.locked}
-      .value=${params.value === undefined ? '' : String(params.value)}
-      @change=${(evt: Event) => {
-        params.onChange((evt.currentTarget as HTMLInputElement).value.trim());
-      }}
-    />
-  `;
-
-  if (!params.visibleLabel) return input;
-  return html`
-    <label class="pd-small-field">
-      ${params.label} ${input}
-      ${params.error
-        ? html`<span class="text-error">${params.error}</span>`
-        : params.helperText
-        ? html`<span>${params.helperText}</span>`
-        : ''}
-    </label>
-  `;
-}
-
-/** What is wrong with a row's fields, each named, since the fields show no message of their own. */
-export function rowErrors(errors: [string, string | undefined][]): TemplateResult {
-  const found = errors.filter(([, error]) => error);
-  if (!found.length) return html``;
-  return html`
-    <p class="text-xs text-error" data-testid="row-errors">
-      ${found.map(([label, error]) => `${label}: ${error}`).join(' ')}
-    </p>
-  `;
-}
-
 /** "Price +79.50 · Weight +0.5" for the changes a value makes, or nothing. */
 export function amountSummary(
   item: { price_mod?: number | string; weight_mod?: number | string },
@@ -256,113 +83,6 @@ export function amountSummary(
   ]
     .filter(Boolean)
     .join(' · ');
-}
-
-/** Opens and closes a row's less-used fields, showing what they hold while closed. */
-export function disclosure(params: {
-  open: boolean;
-  summary: string;
-  label: string;
-  testid: string;
-  onToggle: () => void;
-}): TemplateResult {
-  return html`
-    <button
-      type="button"
-      class="pd-text-button ${params.summary ? 'pd-set' : ''}"
-      data-testid=${params.testid}
-      aria-expanded=${params.open ? 'true' : 'false'}
-      @click=${params.onToggle}
-    >
-      ${icon('right')} ${params.summary || params.label}
-    </button>
-  `;
-}
-
-export interface ListActionsParams {
-  index: number;
-  length: number;
-  locked: boolean;
-  t: (key: string) => string;
-  onMove: (from: number, to: number) => void;
-  onRemove: () => void;
-  testid: string;
-  /** Icons in place of words, for rows where the words would repeat down the list. */
-  icons?: boolean;
-}
-
-/** Move up, Move down and Remove for an entry of a list kept in display order. */
-export function listActions(params: ListActionsParams): TemplateResult {
-  const { index, length, locked, t, onMove, onRemove, testid } = params;
-
-  if (params.icons) {
-    return html`
-      <div class="flex justify-end" data-testid=${testid}>
-        ${iconButton({
-          icon: 'up',
-          label: t('move_up'),
-          testid: 'move-up',
-          disabled: locked || index === 0,
-          onClick: () => onMove(index, index - 1),
-        })}
-        ${iconButton({
-          icon: 'down',
-          label: t('move_down'),
-          testid: 'move-down',
-          disabled: locked || index >= length - 1,
-          onClick: () => onMove(index, index + 1),
-        })}
-        ${iconButton({
-          icon: 'remove',
-          label: t('remove'),
-          testid: 'remove',
-          disabled: locked,
-          onClick: onRemove,
-          danger: true,
-        })}
-      </div>
-    `;
-  }
-
-  return html`
-    <div class="flex flex-wrap text-s" style="gap: 1rem" data-testid=${testid}>
-      ${index > 0
-        ? html`
-            <button
-              class="text-primary"
-              type="button"
-              data-testid="move-up"
-              ?disabled=${locked}
-              @click=${() => onMove(index, index - 1)}
-            >
-              ${t('move_up')}
-            </button>
-          `
-        : ''}
-      ${index < length - 1
-        ? html`
-            <button
-              class="text-primary"
-              type="button"
-              data-testid="move-down"
-              ?disabled=${locked}
-              @click=${() => onMove(index, index + 1)}
-            >
-              ${t('move_down')}
-            </button>
-          `
-        : ''}
-      <button
-        class="text-error"
-        type="button"
-        data-testid="remove"
-        ?disabled=${locked}
-        @click=${onRemove}
-      >
-        ${t('remove')}
-      </button>
-    </div>
-  `;
 }
 
 export function move<T>(list: T[], from: number, to: number): T[] {
@@ -401,4 +121,87 @@ export const INLINE_ICONS = {
  */
 export function inlineIcon(name: keyof typeof INLINE_ICONS, testid: string): SVGTemplateResult {
   return svg`<svg class="pd-inline-icon" data-testid=${testid} viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${INLINE_ICONS[name]}></path></svg>`;
+}
+
+/**
+ * A text row of a summary list, as the form's own fields are, for a dialog that edits a
+ * copy: its mistake shows under it, since the form's own checks don't see the copy.
+ */
+export function summaryText(params: {
+  /** The text namespace of its clear button, since it infers nothing: see `disabled`. */
+  ns: string;
+  label: string;
+  placeholder: string;
+  value: string | undefined;
+  error: string | undefined;
+  path: string;
+  locked: boolean;
+  testid: string;
+  onChange: (value: string) => void;
+}): TemplateResult {
+  return html`
+    <div data-field=${params.path} data-invalid=${params.error ? 'true' : 'false'}>
+      <!-- No infer: an inferring control takes its disabled state from its parents. -->
+      <foxy-internal-text-control
+        layout="summary-item"
+        ns=${params.ns}
+        data-testid=${params.testid}
+        .label=${params.label}
+        .helperText=${''}
+        .placeholder=${params.placeholder}
+        .getValue=${() => params.value ?? ''}
+        .setValue=${params.onChange}
+        ?disabled=${params.locked}
+      >
+      </foxy-internal-text-control>
+      ${params.error
+        ? html`<p class="text-xs text-error" data-testid="${params.testid}-error">
+            ${params.error}
+          </p>`
+        : ''}
+    </div>
+  `;
+}
+
+/**
+ * A capture listener for a list of rows in a dialog: Enter presses the dialog's Save or
+ * Create, rather than submitting the product form.
+ */
+export function enterSaves(dialog: () => { save: () => Promise<void> } | null): {
+  capture: boolean;
+  handleEvent: (evt: KeyboardEvent) => void;
+} {
+  return {
+    capture: true,
+    handleEvent: (evt: KeyboardEvent): void => {
+      if (evt.key !== 'Enter') return;
+      evt.stopPropagation();
+      evt.preventDefault();
+      void dialog()?.save();
+    },
+  };
+}
+
+/** As with images: how many rows a row slides while the row at `from` is dragged over `over`. */
+export function sortShift(index: number, from: number | null, over: number | null): number {
+  if (from === null || over === null) return 0;
+  if (index === from) return over - from;
+  if (from < index && index <= over) return -1;
+  if (over <= index && index < from) return 1;
+  return 0;
+}
+
+/**
+ * The position a row dropped at `clientY` would take among `count` rows starting at `first`.
+ * Reads the rows where they sit before sliding, so a row sliding under the pointer doesn't
+ * change the answer.
+ */
+// ponytail: assumes rows of one height, as images do; measure each row if a row grows.
+export function sortSlotAt(first: HTMLElement | null, clientY: number, count: number): number {
+  if (!first || count === 0) return 0;
+  const step = first.offsetHeight + 1; // A summary's rows are 1px apart.
+  // The slide as it is drawn now, part way through its transition or not.
+  const slide = new DOMMatrix(getComputedStyle(first).transform).m42;
+  const top = first.getBoundingClientRect().top - slide;
+  return Math.min(count - 1, Math.max(0, Math.floor((clientY - top) / step)));
 }

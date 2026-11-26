@@ -2,11 +2,6 @@ import { css } from 'lit-element';
 
 /** The product form's description layout, buttons and icon buttons. */
 export const sectionStyles = css`
-  .pd-icon-button:focus-visible {
-    outline: 2px solid var(--lumo-primary-color-50pct);
-    outline-offset: -2px;
-  }
-
   /* The preview's toggle sits on the description's label row. Open, the
      preview sits beside the description while both have room, and below it
      after. */
@@ -36,20 +31,6 @@ export const sectionStyles = css`
     font-weight: 600;
   }
 
-  .pd-icon-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.125rem;
-    height: 2.125rem;
-    border-radius: var(--lumo-border-radius-s);
-    cursor: pointer;
-  }
-
-  .pd-icon-button:hover {
-    background: var(--lumo-contrast-10pct);
-  }
-
   .pd-mono {
     font-family: ui-monospace, Menlo, monospace;
     overflow-wrap: anywhere;
@@ -76,187 +57,10 @@ export const labelStyles = css`
   }
 `;
 
-/** The rows of a list of values, the small fields in them and the icon buttons beside them. */
+/** Rows of summary lists drawn in the form's dialogs: buttons that open, sorting, swatches. */
 export const rowStyles = css`
-  .pd-icon-button {
-    display: inline-flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    width: 1.75rem;
-    height: 1.75rem;
-    border-radius: var(--lumo-border-radius-s);
-    color: var(--lumo-secondary-text-color);
-    cursor: pointer;
-  }
-
-  .pd-icon-button:hover:not(:disabled) {
-    background: var(--lumo-contrast-10pct);
-    color: var(--lumo-body-text-color);
-  }
-
-  .pd-icon-button:disabled {
-    opacity: 0.3;
-    cursor: default;
-  }
-
-  .pd-icon-button.pd-danger:hover:not(:disabled) {
-    background: var(--lumo-error-color-10pct);
-    color: var(--lumo-error-text-color);
-  }
-
-  .pd-icon-button:focus-visible,
-  .pd-text-button:focus-visible {
-    outline: 2px solid var(--lumo-primary-color-50pct);
-    outline-offset: 1px;
-  }
-
-  .pd-input {
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-    height: 2.25rem;
-    padding: 0 0.625rem;
-    border: 1px solid var(--lumo-contrast-20pct);
-    border-radius: var(--lumo-border-radius-s);
-    background: var(--lumo-base-color);
-    color: inherit;
-    font: inherit;
-    font-size: var(--lumo-font-size-s);
-  }
-
-  .pd-input::placeholder {
-    color: var(--lumo-tertiary-text-color);
-  }
-
-  .pd-input:focus {
-    border-color: var(--lumo-primary-color);
-    outline: 2px solid var(--lumo-primary-color-50pct);
-    outline-offset: -1px;
-  }
-
-  .pd-input[aria-invalid='true'] {
-    border-color: var(--lumo-error-color);
-  }
-
-  .pd-input:disabled {
-    opacity: 0.6;
-  }
-
-  .pd-input-small {
-    height: 1.875rem;
-    padding: 0 0.5rem;
-  }
-
   .pd-mono {
     font-family: ui-monospace, Menlo, monospace;
-  }
-
-  .pd-values {
-    display: grid;
-    gap: 0.375rem;
-  }
-
-  .pd-value-head,
-  .pd-value-main {
-    display: grid;
-    grid-template-columns: var(--pd-columns);
-    gap: 0.5rem;
-    align-items: center;
-  }
-
-  .pd-value-head {
-    padding: 0 0.625rem;
-    color: var(--lumo-secondary-text-color);
-    font-size: var(--lumo-font-size-xs);
-    font-weight: 500;
-  }
-
-  .pd-value {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.5rem;
-    padding: 0.625rem;
-    border-radius: var(--lumo-border-radius-m);
-    background: var(--lumo-contrast-5pct);
-  }
-
-  .pd-value-extra {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.375rem 0.75rem;
-    font-size: var(--lumo-font-size-xs);
-  }
-
-  .pd-text-button {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    height: 1.875rem;
-    padding: 0 0.5rem;
-    border-radius: var(--lumo-border-radius-s);
-    color: var(--lumo-secondary-text-color);
-    font-size: var(--lumo-font-size-xs);
-    white-space: nowrap;
-    cursor: pointer;
-  }
-
-  .pd-text-button:hover {
-    color: var(--lumo-body-text-color);
-  }
-
-  .pd-text-button.pd-set {
-    color: var(--lumo-body-text-color);
-    font-weight: 500;
-  }
-
-  .pd-text-button > svg {
-    transition: transform 0.15s;
-  }
-
-  .pd-text-button[aria-expanded='true'] > svg {
-    transform: rotate(90deg);
-  }
-
-  .pd-amounts {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-    gap: 0.5rem 0.75rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid var(--lumo-contrast-10pct);
-  }
-
-  .pd-small-field {
-    display: grid;
-    gap: 0.1875rem;
-    align-content: start;
-    min-width: 0;
-    font-size: var(--lumo-font-size-xs);
-    font-weight: 500;
-  }
-
-  .pd-small-field > input {
-    font-weight: 400;
-  }
-
-  .pd-small-field > span:not(.text-error) {
-    color: var(--lumo-secondary-text-color);
-    font-weight: 400;
-  }
-
-  .pd-url {
-    display: inline-flex;
-    flex: 1 1 14rem;
-    align-items: center;
-    gap: 0.25rem;
-    min-width: 0;
-    max-width: 24rem;
-  }
-
-  .pd-icon-button[aria-pressed='true'] {
-    background: var(--lumo-primary-color-10pct);
-    color: var(--lumo-primary-text-color);
   }
 
   /* After an inline button's words, not in its suffix: the suffix hangs past the button's edge. */
@@ -387,7 +191,7 @@ export const rowStyles = css`
     color: var(--lumo-body-text-color);
   }
 
-  /* A summary row that opens something: its label, a value, and a chevron. */
+  /* A summary row that opens something, such as a value's dialog. */
   .pd-row-button {
     display: flex;
     align-items: center;
@@ -433,12 +237,6 @@ export const dialogStyles = css`
   .pd-button:disabled {
     opacity: 0.5;
     cursor: default;
-  }
-
-  .pd-button-primary {
-    background: var(--lumo-primary-color);
-    color: var(--lumo-primary-contrast-color);
-    font-weight: 600;
   }
 
   .pd-button-secondary {

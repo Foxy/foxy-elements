@@ -2337,6 +2337,21 @@ describe('ProductForm', () => {
       await settle(element, options);
     }
 
+    /** Presses the modifier dialog's Save or Create, or its value dialog's. */
+    async function saveModifier(
+      element: ProductForm,
+      modifiers: Control,
+      testid = 'modifier-dialog'
+    ) {
+      const dialog = modifiers.renderRoot.querySelector(`[data-testid="${testid}"]`) as Control;
+      (dialog.renderRoot.querySelector('[data-testid="save-button"]') as HTMLElement).click();
+      await settle(element, modifiers);
+    }
+
+    /** The modifier dialog's window, or its value dialog's. */
+    const modifierRoot = (modifiers: Control, testid = 'modifier-dialog') =>
+      (modifiers.renderRoot.querySelector(`[data-testid="${testid}"]`) as Control).renderRoot;
+
     /** Presses the option dialog's Save or Create. */
     async function saveOption(element: ProductForm, options: Control) {
       byTestId(options.renderRoot, 'save-button')[0].click();
@@ -2363,9 +2378,6 @@ describe('ProductForm', () => {
 
     // What focus returns to when an option editor closes.
     const opener = () => document.createElement('button');
-
-    const buttonsIn = (root: ParentNode, text: string) =>
-      Array.from(root.querySelectorAll('button')).filter(b => b.textContent?.trim() === text);
 
     it('offers options on a standalone or parent, and not on a variant or template', async () => {
       const options = 'foxy-internal-product-form-options-control';
@@ -2923,27 +2935,32 @@ describe('ProductForm', () => {
       expect(byTestId(options.renderRoot, 'option-chip')).to.have.length(0);
     });
 
-    it('marks every missing option and modifier field once a save is tried', async () => {
+    it("marks every missing option field once a save is tried, and a modifier's on Create", async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
       const modifiers = (await control(element, 'foxy-internal-product-form-modifiers-control'))!;
       void options.addOption(opener());
-      (byTestId(modifiers.renderRoot, 'add-modifier')[0] as HTMLElement).click();
       await settle(element, options);
-      await settle(element, modifiers);
-
-      const invalid = (ctrl: Control, testid: string) =>
-        (byTestId(ctrl.renderRoot, testid)[0] as HTMLElement & { invalid: boolean }).invalid;
       expect(textRow(options, 'option-label').invalid()).to.be.false;
-      expect(invalid(modifiers, 'modifier-name')).to.be.false;
 
       element.submit();
       await settle(element, options);
-      await settle(element, modifiers);
       expect(textRow(options, 'option-label').invalid()).to.be.true;
       expect(textRow(options, 'option-name').invalid(), 'not on the generated one').to.be.false;
       expect(byTestId(options.renderRoot, 'option-values-error')).to.have.length(1);
-      expect(invalid(modifiers, 'modifier-name')).to.be.true;
+      await (
+        options.renderRoot.querySelector('[data-testid="option-dialog"]') as Control & {
+          hide: (cancelled: boolean) => Promise<void>;
+        }
+      ).hide(true);
+
+      // A new modifier's dialog marks what is missing once Create is tried.
+      byTestId(modifiers.renderRoot, 'add-modifier')[0].click();
+      await settle(element, modifiers);
+      expect(textRow(modifiers, 'modifier-label').invalid()).to.be.false;
+      await saveModifier(element, modifiers);
+      expect(textRow(modifiers, 'modifier-label').invalid()).to.be.true;
+      expect(element.form.definition?.modifiers, 'not created').to.be.undefined;
     });
 
     it('leaves a new value unmarked until it is left, and creates it on Create', async () => {
@@ -3330,77 +3347,133 @@ describe('ProductForm', () => {
       expect(dialog.props.ns, "reads this form's text, not a copy of it").to.equal('product-form');
     });
 
-    it('shows inherited modifiers, and removes, restores or overrides one by name', async () => {
+    it('shows inherited modifiers, and removes, restores or changes one here by name', async () => {
       const { element } = await load(2);
       const modifiers = (await control(element, 'foxy-internal-product-form-modifiers-control'))!;
+      await settle(element, modifiers);
       const root = modifiers.renderRoot;
+      const own = () => element.form.definition?.modifiers ?? [];
 
+      const list = byTestId(root, 'modifiers')[0];
+      expect(list.localName).to.equal('foxy-internal-summary-control');
       const inherited = byTestId(root, 'modifier-inherited');
       expect(inherited.map(row => row.dataset.name)).to.deep.equal(['gift_wrap']);
       expect(byTestId(root, 'modifier').map(row => row.dataset.name)).to.deep.equal(['engraving']);
+      expect(byTestId(inherited[0], 'modifier-source')[0]).to.include.text(
+        'inherited_badge_parent'
+      );
+      expect(byTestId(byTestId(root, 'modifier')[0], 'modifier-source'), 'own: no badge').to.be
+        .empty;
 
       byTestId(root, 'remove-inherited')[0].click();
-      expect(element.form.definition?.modifiers).to.deep.equal([
+      expect(own()).to.deep.equal([
         { name: 'engraving', label: 'Engraving', type: 'text', max_length: 20, price_mod: '6.00' },
         { name: 'gift_wrap', remove: true },
       ]);
-
       await settle(element, modifiers);
+      expect(byTestId(byTestId(root, 'modifier-inherited')[0], 'modifier-open'), 'off: no dialog')
+        .to.be.empty;
       byTestId(root, 'restore')[0].click();
-      expect(element.form.definition?.modifiers).to.have.length(1);
+      await settle(element, modifiers);
+      expect(own()).to.have.length(1);
 
-      await settle(element, modifiers);
-      byTestId(root, 'override')[0].click();
-      await settle(element, modifiers);
-      const override = byTestId(root, 'modifier-override');
-      expect(override.map(row => row.dataset.name)).to.deep.equal(['gift_wrap']);
-      const overrideName = override[0].querySelector(
-        '[data-testid="modifier-name"]'
-      ) as HTMLElement & {
-        disabled: boolean;
+      // Its row opens a copy; Save without a change writes nothing, so it keeps following.
+      const dialog = root.querySelector('[data-testid="modifier-dialog"]') as Control & {
+        open: boolean;
+        header: string;
       };
-      expect(overrideName.disabled, 'an override keeps the inherited name').to.be.true;
-      expect(element.form.definition?.modifiers?.[1]).to.deep.include({
-        name: 'gift_wrap',
-        type: 'select',
-      });
+      const openInherited = async () => {
+        byTestId(byTestId(root, 'modifier-inherited')[0], 'modifier-open')[0].click();
+        await settle(element, modifiers);
+      };
+      await openInherited();
+      expect(dialog.open).to.be.true;
+      expect(dialog.header).to.equal('modifier_header');
+      const name = textRow(modifiers, 'modifier-name');
+      await (name.row as unknown as Control).updateComplete;
+      expect(name.row.renderRoot.querySelector('input')!.disabled, 'keeps its name').to.be.true;
+      await saveModifier(element, modifiers);
+      expect(own(), 'nothing changed').to.have.length(1);
+
+      await openInherited();
+      await textRow(modifiers, 'modifier-label').type(element, 'Gift wrapping');
+      expect(own(), 'not before Save').to.have.length(1);
+      await saveModifier(element, modifiers);
+      expect(own()[1]).to.deep.include({ name: 'gift_wrap', label: 'Gift wrapping' });
+      expect(byTestId(root, 'modifier-override').map(row => row.dataset.name)).to.deep.equal([
+        'gift_wrap',
+      ]);
+
+      // Use inherited drops the change at once.
+      byTestId(byTestId(root, 'modifier-override')[0], 'modifier-open')[0].click();
+      await settle(element, modifiers);
+      const reset = byTestId(modifierRoot(modifiers), 'use-inherited')[0];
+      expect(reset).to.have.attribute('theme', 'contrast');
+      reset.click();
+      await settle(element, modifiers);
+      expect(dialog.open).to.be.false;
+      expect(own()).to.have.length(1);
     });
 
-    it('adds a modifier of its own, and switches it between text and a list', async () => {
+    it('adds a modifier of its own in a dialog, as a list or text, and reorders its own', async () => {
       const { element } = await load(0);
       const modifiers = (await control(element, 'foxy-internal-product-form-modifiers-control'))!;
+      await settle(element, modifiers);
       const root = modifiers.renderRoot;
+      const names = () => (element.form.definition?.modifiers ?? []).map(m => m.name);
       expect(byTestId(root, 'modifier-inherited')).to.have.length(0);
+      expect(names()).to.deep.equal(['engraving', 'recipient', 'delivery']);
 
+      const dialog = root.querySelector('[data-testid="modifier-dialog"]') as Control & {
+        open: boolean;
+        header: string;
+      };
       byTestId(root, 'add-modifier')[0].click();
       await settle(element, modifiers);
-      const editors = byTestId(root, 'modifier');
-      const last = editors[editors.length - 1];
-      const name = last.querySelector('[data-testid="modifier-name"]') as HTMLInputElement;
-      name.value = 'gift_wrap';
-      name.dispatchEvent(new Event('change'));
-      await settle(element, modifiers);
+      expect(dialog.header).to.equal('new_modifier');
+      expect(dialog).to.have.attribute('save-key', 'create');
+      await textRow(modifiers, 'modifier-label').type(element, 'Gift Wrap');
+      expect(
+        (textRow(modifiers, 'modifier-name').row as unknown as { placeholder: string }).placeholder
+      ).to.equal('gift_wrap');
 
-      // Saved modifiers stay closed; only the new one's editor is open.
-      expect(byTestId(root, 'modifier-editor')).to.have.length(1);
-      const type = byTestId(root, 'modifier-type')[0] as HTMLInputElement;
-      type.value = 'select';
-      type.dispatchEvent(new Event('change'));
-      const added = element.form.definition?.modifiers?.[3];
-      expect(added).to.deep.equal({ name: 'gift_wrap', type: 'select', values: [{ value: '' }] });
-      expect(element.errors).to.include('modifiers:v8n_invalid', 'a value is still empty');
-
+      // A choice from a list asks for values; Create waits for one.
+      const type = byTestId(modifierRoot(modifiers), 'modifier-type')[0] as Control;
+      await type.updateComplete;
+      const select = type.renderRoot.querySelector('select')!;
+      select.value = 'select';
+      select.dispatchEvent(new Event('change'));
       await settle(element, modifiers);
-      buttonsIn(byTestId(root, 'modifier-actions')[0], 'move_up_modifier')[0].click();
-      expect(element.form.definition?.modifiers?.map(m => m.name)).to.deep.equal([
-        'engraving',
-        'recipient',
-        'gift_wrap',
-        'delivery',
-      ]);
+      await saveModifier(element, modifiers);
+      expect(dialog.open, 'no values yet').to.be.true;
+      expect(byTestId(modifierRoot(modifiers), 'modifier-values-error')).to.have.length(1);
+
+      byTestId(modifierRoot(modifiers), 'add-modifier-value')[0].click();
+      await settle(element, modifiers);
+      await textRow(modifiers, 'value-value').type(element, 'Yes');
+      await saveModifier(element, modifiers, 'modifier-value-dialog');
+      await saveModifier(element, modifiers);
+      expect(dialog.open).to.be.false;
+      expect(element.form.definition?.modifiers?.[3]).to.deep.equal({
+        name: 'gift_wrap',
+        label: 'Gift Wrap',
+        type: 'select',
+        values: [{ value: 'Yes' }],
+      });
+
+      // Own modifiers reorder as images do.
+      const toggle = byTestId(root, 'modifiers-edit-toggle')[0];
+      toggle.click();
+      await settle(element, modifiers);
+      const sortable = byTestId(root, 'modifier');
+      expect(sortable.every(row => row.getAttribute('draggable') === 'true')).to.be.true;
+      sortable[3].focus();
+      sortable[3].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+      await settle(element, modifiers);
+      expect(names()).to.deep.equal(['engraving', 'recipient', 'gift_wrap', 'delivery']);
     });
 
-    it("gives a modifier's values the rows an option's have, with the rest behind a summary", async () => {
+    it("edits a choice's values in their own dialog, as rows of summary lists", async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       element.edit({
         sku: 'REVSTAR-01',
@@ -3421,28 +3494,37 @@ describe('ProductForm', () => {
       const modifiers = (await control(element, 'foxy-internal-product-form-modifiers-control'))!;
       await settle(element, modifiers);
       const root = modifiers.renderRoot;
-      const rows = byTestId(root, 'modifier-value');
-      expect(rows).to.have.length(2);
-      expect(rows[0]).to.have.class('pd-value');
-
-      const main = rows[1].querySelector('.pd-value-main')!;
-      expect(
-        Array.from(main.querySelectorAll('input')).map(input => input.dataset.testid)
-      ).to.deep.equal(['value-value', 'value-label']);
-      expect(byTestId(rows[1], 'value-actions')[0].querySelectorAll('button')).to.have.length(3);
-
-      expect(byTestId(rows[0], 'value-details')[0].textContent!.trim()).to.equal('details_none');
-      const details = byTestId(rows[1], 'value-details')[0];
-      expect(details.textContent!.trim()).to.equal('amounts_price · details_category');
-      expect(byTestId(rows[1], 'price-mod')).to.have.length(0);
-
-      details.click();
+      byTestId(root, 'modifier-open')[0].click();
       await settle(element, modifiers);
-      const weight = byTestId(root, 'weight-mod')[0] as HTMLInputElement;
-      weight.value = '0.45';
-      weight.dispatchEvent(new Event('change'));
-      const code = byTestId(root, 'value-category-code')[0] as HTMLInputElement;
-      expect(code.value).to.equal('HARDWARE');
+
+      const window = modifierRoot(modifiers);
+      const rows = byTestId(window, 'modifier-value');
+      expect(rows).to.have.length(2);
+      expect(byTestId(rows[1], 'modifier-value-details')[0].textContent!.trim()).to.equal(
+        'amounts_price · details_category'
+      );
+      expect(byTestId(window, 'modifier-value-swipe')).to.have.length(2);
+
+      byTestId(rows[1], 'modifier-value-open')[0].click();
+      await settle(element, modifiers);
+      const valueWindow = modifierRoot(modifiers, 'modifier-value-dialog');
+      for (const testid of [
+        'modifier-value-fields',
+        'modifier-value-amounts',
+        'modifier-value-category',
+      ]) {
+        expect(byTestId(valueWindow, testid)[0].localName, testid).to.equal(
+          'foxy-internal-summary-control'
+        );
+      }
+      expect(textRow(modifiers, 'value-category-code').value()).to.equal('HARDWARE');
+      await textRow(modifiers, 'weight-mod').type(element, '0.45');
+      await saveModifier(element, modifiers, 'modifier-value-dialog');
+      const tailpiece = element.form.definition?.modifiers?.[0] as {
+        values: { weight_mod?: number }[];
+      };
+      expect(tailpiece.values[1].weight_mod, 'the modifier waits for its Save').to.be.undefined;
+      await saveModifier(element, modifiers);
       expect(element.form.definition?.modifiers?.[0]).to.deep.equal({
         name: 'tailpiece',
         type: 'select',
@@ -3456,14 +3538,6 @@ describe('ProductForm', () => {
           },
         ],
       });
-
-      await settle(element, modifiers);
-      byTestId(byTestId(root, 'value-actions')[1], 'move-up')[0].click();
-      expect(
-        (element.form.definition?.modifiers?.[0] as { values: { value: string }[] }).values.map(
-          v => v.value
-        )
-      ).to.deep.equal(['Bigsby tremolo', 'Stop tailpiece']);
     });
 
     it('generates variants through fx:generate_variants', async () => {

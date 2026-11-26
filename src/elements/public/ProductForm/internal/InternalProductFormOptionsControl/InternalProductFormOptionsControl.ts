@@ -26,6 +26,10 @@ import {
   parseWeight,
   previewFallback,
   previewSrc,
+  sortShift,
+  sortSlotAt,
+  summaryText,
+  enterSaves,
   withField,
 } from '../fields';
 
@@ -548,51 +552,6 @@ export class InternalProductFormOptionsControl extends InternalControl {
     );
   }
 
-  /**
-   * A text row of a summary list, as the form's own fields are. Its mistake shows under it,
-   * since the option it edits is the dialog's copy and not yet the form's.
-   */
-  private __renderSummaryText(params: {
-    label: string;
-    placeholder: string;
-    value: string | undefined;
-    error: string | undefined;
-    path: string;
-    locked: boolean;
-    testid: string;
-    onChange: (value: string) => void;
-  }) {
-    return html`
-      <div data-field=${params.path} data-invalid=${params.error ? 'true' : 'false'}>
-        <foxy-internal-text-control
-          layout="summary-item"
-          infer=""
-          data-testid=${params.testid}
-          .label=${params.label}
-          .helperText=${''}
-          .placeholder=${params.placeholder}
-          .getValue=${() => params.value ?? ''}
-          .setValue=${params.onChange}
-          ?disabled=${params.locked}
-        >
-        </foxy-internal-text-control>
-        ${params.error
-          ? html`<p class="text-xs text-error" data-testid="${params.testid}-error">
-              ${params.error}
-            </p>`
-          : ''}
-      </div>
-    `;
-  }
-
-  /** Enter in a text row presses Save or Create, rather than submitting the product form. */
-  private readonly __handleFieldKeyDown = (evt: KeyboardEvent) => {
-    if (evt.key !== 'Enter') return;
-    evt.stopPropagation();
-    evt.preventDefault();
-    void this.__dialog?.save();
-  };
-
   /** A value's row while the values are reordered: the whole row is the drag handle. */
   private __renderSortableValue(
     value: ProductOptionValue,
@@ -601,7 +560,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
     values: ProductOptionValue[],
     optionIndex: number
   ) {
-    const shift = this.__valueShiftOf(index);
+    const shift = sortShift(index, this.__valueFrom, this.__valueOver);
     const moveTo = async (to: number) => {
       if (to < 0 || to >= values.length) return;
       this.__setOptionValues(optionIndex, move(values, index, to));
@@ -663,32 +622,6 @@ export class InternalProductFormOptionsControl extends InternalControl {
     this.__valueOver = null;
   };
 
-  /** As with images: how many rows a value's row slides while another is dragged. */
-  private __valueShiftOf(index: number): number {
-    const from = this.__valueFrom;
-    const over = this.__valueOver;
-    if (from === null || over === null) return 0;
-    if (index === from) return over - from;
-    if (from < index && index <= over) return -1;
-    if (over <= index && index < from) return 1;
-    return 0;
-  }
-
-  /**
-   * The position a value dropped at `clientY` would take. Reads the rows where they sit
-   * before sliding, so a row sliding under the pointer doesn't change the answer.
-   */
-  // ponytail: assumes rows of one height, as images do; measure each row if a row grows.
-  private __valueSlotAt(clientY: number, count: number): number {
-    const first = this.__editorRoot.querySelector<HTMLElement>('[data-testid="option-value"]');
-    if (!first || count === 0) return 0;
-    const step = first.offsetHeight + 1; // The summary's rows are 1px apart.
-    // The slide as it is drawn now, part way through its transition or not.
-    const slide = new DOMMatrix(getComputedStyle(first).transform).m42;
-    const top = first.getBoundingClientRect().top - slide;
-    return Math.min(count - 1, Math.max(0, Math.floor((clientY - top) / step)));
-  }
-
   private __renderOptionEditor(
     option: ProductOption,
     index: number,
@@ -709,9 +642,10 @@ export class InternalProductFormOptionsControl extends InternalControl {
           data-testid="option-fields"
           .label=${''}
           .helperText=${''}
-          @keydown=${{ handleEvent: this.__handleFieldKeyDown, capture: true }}
+          @keydown=${enterSaves(() => this.__dialog)}
         >
-          ${this.__renderSummaryText({
+          ${summaryText({
+            ns: this.ns,
             label: this.t('option_label_label'),
             placeholder: 'Color',
             value: option.label,
@@ -722,7 +656,8 @@ export class InternalProductFormOptionsControl extends InternalControl {
             testid: 'option-label',
             onChange: label => setOption(withField(option, 'label', label)),
           })}
-          ${this.__renderSummaryText({
+          ${summaryText({
+            ns: this.ns,
             label: this.t('name_label'),
             placeholder: nameFromLabel(option.label ?? '') || 'color',
             value: option.name,
@@ -763,13 +698,13 @@ export class InternalProductFormOptionsControl extends InternalControl {
             @dragover=${(evt: DragEvent) => {
               if (this.__valueFrom === null) return;
               evt.preventDefault();
-              this.__valueOver = this.__valueSlotAt(evt.clientY, values.length);
+              this.__valueOver = sortSlotAt(this.__firstValueRow, evt.clientY, values.length);
             }}
             @drop=${(evt: DragEvent) => {
               if (this.__valueFrom === null) return;
               evt.preventDefault();
               const from = this.__valueFrom;
-              const to = this.__valueSlotAt(evt.clientY, values.length);
+              const to = sortSlotAt(this.__firstValueRow, evt.clientY, values.length);
               this.__endValueDrag();
               if (from !== to) this.__setOptionValues(index, move(values, from, to));
             }}
@@ -981,9 +916,10 @@ export class InternalProductFormOptionsControl extends InternalControl {
             data-testid="value-fields"
             .label=${''}
             .helperText=${''}
-            @keydown=${{ handleEvent: this.__handleValueKeyDown, capture: true }}
+            @keydown=${enterSaves(() => this.__valueDialog)}
           >
-            ${this.__renderSummaryText({
+            ${summaryText({
+              ns: this.ns,
               label: this.t('value_label'),
               placeholder: 'Black',
               value: value.value,
@@ -993,7 +929,8 @@ export class InternalProductFormOptionsControl extends InternalControl {
               testid: 'value-value',
               onChange: changed => onChange({ ...value, value: changed }),
             })}
-            ${this.__renderSummaryText({
+            ${summaryText({
+              ns: this.ns,
               label: this.t('value_display_label'),
               placeholder: value.value,
               value: value.label,
@@ -1003,7 +940,8 @@ export class InternalProductFormOptionsControl extends InternalControl {
               testid: 'value-label',
               onChange: label => onChange(withField(value, 'label', label)),
             })}
-            ${this.__renderSummaryText({
+            ${summaryText({
+              ns: this.ns,
               label: this.t('sku_code_label'),
               placeholder: value.value ? defaultSkuCode(value.value) : '',
               value: value.sku_code,
@@ -1022,9 +960,10 @@ export class InternalProductFormOptionsControl extends InternalControl {
           data-testid="value-amounts"
           .label=${''}
           .helperText=${''}
-          @keydown=${{ handleEvent: this.__handleValueKeyDown, capture: true }}
+          @keydown=${enterSaves(() => this.__valueDialog)}
         >
-          ${this.__renderSummaryText({
+          ${summaryText({
+            ns: this.ns,
             label: this.t('price_mod_label'),
             placeholder: '0.00',
             value: value.price_mod === undefined ? undefined : String(value.price_mod),
@@ -1034,7 +973,8 @@ export class InternalProductFormOptionsControl extends InternalControl {
             testid: 'value-price-mod',
             onChange: amount => onChange(withField(value, 'price_mod', amount)),
           })}
-          ${this.__renderSummaryText({
+          ${summaryText({
+            ns: this.ns,
             label: this.t('weight_mod_label'),
             placeholder: '0',
             value: value.weight_mod === undefined ? undefined : String(value.weight_mod),
@@ -1258,13 +1198,9 @@ export class InternalProductFormOptionsControl extends InternalControl {
     );
   }
 
-  /** Enter in a value's text row presses Save or Create of the value dialog. */
-  private readonly __handleValueKeyDown = (evt: KeyboardEvent) => {
-    if (evt.key !== 'Enter') return;
-    evt.stopPropagation();
-    evt.preventDefault();
-    void this.__valueDialog?.save();
-  };
+  private get __firstValueRow(): HTMLElement | null {
+    return this.__editorRoot.querySelector<HTMLElement>('[data-testid="option-value"]');
+  }
 
   private get __valueDialog(): InternalProductFormDialog | null {
     return this.renderRoot.querySelector('[data-testid="value-dialog"]');
