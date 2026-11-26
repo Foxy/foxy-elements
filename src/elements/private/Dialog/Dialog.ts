@@ -50,6 +50,7 @@ export abstract class Dialog extends Base {
       centered: { type: Boolean },
       closable: { type: Boolean },
       editable: { type: Boolean },
+      saveKey: { type: String, attribute: 'save-key' },
       header: { type: String },
       group: {},
       alert: { type: Boolean },
@@ -84,6 +85,9 @@ export abstract class Dialog extends Base {
 
   /** When true, renders Save button in the header. */
   editable = false;
+
+  /** The i18next key of the Save button's text, such as `create` for a dialog that adds something. */
+  saveKey = 'save';
 
   /** Header text or a i18next key for it. */
   header = '';
@@ -241,7 +245,7 @@ export abstract class Dialog extends Base {
                       class="ml-auto h-auto min-h-0 min-w-0 m-xs px-m"
                       @click=${this.save}
                     >
-                      <foxy-i18n ns=${this.ns} lang=${this.lang} key="save"></foxy-i18n>
+                      <foxy-i18n ns=${this.ns} lang=${this.lang} key=${this.saveKey}></foxy-i18n>
                     </foxy-internal-button>
                   `
                 : html`<div></div>`}

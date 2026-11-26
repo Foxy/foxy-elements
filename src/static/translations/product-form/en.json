@@ -279,7 +279,15 @@
   },
   "options": {
     "label": "Options",
+    "option_header": "Edit option",
+    "cancel": "Cancel",
+    "save": "Save",
+    "create": "Create",
+    "row_helper_text": "Maximum {{limit}} per product",
     "add_option": "Add an option",
+    "add_options": "Add option",
+    "add_short": "Add",
+    "need_fixing": "Some options need fixing. Click one to see what’s wrong.",
     "limit_reached": "A product can have up to 3 options.",
     "name_label": "Name",
     "name_helper_text": "What a form sends, such as color. Lowercase letters, digits and underscores.",
@@ -342,6 +350,7 @@
     "move_up_option": "Move option up",
     "move_down_option": "Move option down",
     "remove_option": "Remove option",
+    "remove_named": "Remove {{- option}}",
     "v8n_too_many": "A product can have up to 3 options. Remove one.",
     "v8n_name_required": "Required.",
     "v8n_name_too_long": "Must be 50 characters or fewer.",
@@ -359,13 +368,9 @@
     "v8n_sku_code_invalid": "Letters and digits only, up to 20.",
     "v8n_color_invalid": "Use #rgb or #rrggbb, such as #1d1d1f.",
     "v8n_image_invalid": "Must be an https URL. Upload the image again.",
-    "used": "{{count}} of {{limit}} used",
-    "has_variants": "This product has variants, so it can't gain an option: they would have no value for it. You can still add values.",
     "new_option": "New option",
-    "option_header": "Option",
     "close": "Close",
     "new_value": "New value",
-    "manage_option": "Manage {{option}} values",
     "removed_values": "Removed: {{values}}. Variants that use it are deleted when you save.",
     "removed_values_plural": "Removed: {{values}}. Variants that use them are deleted when you save.",
     "removed_used": "Removed. {{count}} variant is deleted when you save.",
@@ -375,7 +380,13 @@
     "used_by": "Used by {{count}} variant",
     "used_by_plural": "Used by {{count}} variants",
     "used_by_none": "No variant uses it yet",
-    "image_error_too_large": "That file is too large. Images can be at most 10 MB."
+    "image_error_too_large": "That file is too large. Images can be at most 10 MB.",
+    "sku_pattern": {
+      "label": "SKU format"
+    },
+    "v8n_pattern_required": "Enter a pattern, such as {parent}-{size}.",
+    "v8n_pattern_placeholder": "Use only {parent} and the options' names in braces.",
+    "v8n_pattern_ambiguous": "Include every option's name in braces, so that each combination gets its own SKU."
   },
   "modifiers": {
     "add_modifier": "Add a modifier",
@@ -724,31 +735,7 @@
     "total_items_plural": "{{ count }} tags"
   },
   "combinations": {
-    "title": "Combinations",
-    "intro": "Sell this product in sizes, colours and the like. Each combination becomes a variant with its own SKU, price and stock.",
-    "summary": "By {{- options}} · {{sold}} of {{total}} sold",
-    "pending": "on save: {{made}} made, {{deleted}} deleted",
-    "sku_pattern": {
-      "label": "New SKUs",
-      "example": "Such as {{- sku}}"
-    },
-    "v8n_pattern_required": "Enter a pattern, such as {parent}-{size}.",
-    "v8n_pattern_placeholder": "Use only {parent} and the options' names in braces.",
-    "v8n_pattern_ambiguous": "Include every option's name in braces, so that each combination gets its own SKU.",
-    "tick_all": "Tick all",
-    "untick_all": "Untick all",
-    "group_count": "{{sold}} of {{total}}",
-    "remove": "Delete {{- combination}} on save",
-    "undo": "Undo",
-    "undo_label": "Keep {{- combination}}",
-    "make_with_details": "Make with details…",
-    "make_with_details_label": "Make {{- combination}} with details…",
-    "add_value": "Add a {{- option}}",
-    "add_value_mixed": "Add a {{- first}} or {{- second}}",
-    "add_value_cancel": "Cancel",
-    "add_option": "Add an option",
-    "options_left": "{{count}} of 3 left",
-    "options_full": "At the limit of 3",
+    "edit_label": "Edit {{- combination}}",
     "limit": "A product can have up to 250 variants.",
     "failed": "Some changes couldn't be saved: {{- list}}. Save to try again.",
     "carry_warning": "Some variants are waiting to be made again with their prices, names and images. Save before you leave, or those fields are lost.",
@@ -840,6 +827,10 @@
       "out": "{{count}} out",
       "low": "{{count}} low",
       "open_inventory": "Open Inventory"
+    },
+    "variants": {
+      "title": "Variants",
+      "description": "Sell this product in sizes, colors and the like. Each combination has its own SKU, price and stock."
     },
     "modifiers": {
       "title": "Modifiers",

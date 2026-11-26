@@ -16,7 +16,7 @@ const summary: Summary = {
       'header',
       'general',
       'option-values',
-      'combinations',
+      'variants',
       'modifiers',
       'stock',
       'cart-link-builder',

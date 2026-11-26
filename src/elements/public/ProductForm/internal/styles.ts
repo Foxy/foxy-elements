@@ -297,6 +297,33 @@ export const rowStyles = css`
     margin-left: 0.25em;
     vertical-align: -0.125em;
   }
+
+  /* A summary row that opens something: its label, a value, and a chevron. */
+  .pd-row-button {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--lumo-border-radius-s);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    outline: none;
+  }
+
+  .pd-row-button:focus-visible {
+    box-shadow: 0 0 0 2px var(--lumo-primary-color-50pct);
+  }
+
+  .pd-row-button:disabled {
+    color: var(--lumo-disabled-text-color);
+    cursor: default;
+  }
 `;
 
 /** A dialog in the middle of the page, and its buttons. */

@@ -285,7 +285,7 @@ describe('ProductForm', () => {
         .not.exist;
     });
 
-    it('renders each section as an always-open section summary, titled but for general and combinations', async () => {
+    it('renders each section as an always-open section summary, titled but for general and the lists', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const sections = Array.from(
         element.renderRoot.querySelectorAll<HTMLElement & { label: string; helperText: string }>(
@@ -296,7 +296,7 @@ describe('ProductForm', () => {
       expect(sections.map(section => section.dataset.testid)).to.deep.equal([
         'section-general',
         'section-inventory',
-        'section-combinations',
+        'section-variants',
         'section-modifiers',
         'section-properties',
       ]);
@@ -307,7 +307,7 @@ describe('ProductForm', () => {
 
       for (const section of sections) {
         const key = section.dataset.testid!.replace('section-', '');
-        const titled = key !== 'general' && key !== 'combinations';
+        const titled = key !== 'general';
         // Inventory keeps its title, without a description.
         const described = titled && key !== 'inventory';
         expect(section).to.have.attribute('layout', 'section');
@@ -2276,6 +2276,17 @@ describe('ProductForm', () => {
         }
       ).renderRoot;
 
+    /** The options the open option dialog edits, apart from the form's until Save or Create. */
+    const working = (options: Control) =>
+      (options as unknown as { __draft: NonNullable<Data['definition']['options']> | null })
+        .__draft;
+
+    /** Presses the option dialog's Save or Create. */
+    async function saveOption(element: ProductForm, options: Control) {
+      byTestId(options.renderRoot, 'save-button')[0].click();
+      await settle(element, options);
+    }
+
     async function control(element: ProductForm, selector: string) {
       const found = element.renderRoot.querySelector(selector) as Control | null;
       await found?.updateComplete;
@@ -2352,7 +2363,8 @@ describe('ProductForm', () => {
         'amounts_price · amounts_weight'
       );
 
-      expect(element.form.definition?.options).to.deep.equal([
+      expect(element.form.definition?.options, 'nothing in the form until Create').to.be.undefined;
+      expect(working(options)).to.deep.equal([
         {
           name: 'size',
           values: [{ value: 'M' }, { value: '2XL', price_mod: '2.35', weight_mod: 0.15 }],
@@ -2364,6 +2376,9 @@ describe('ProductForm', () => {
         Array.from(actions.querySelectorAll('button')).map(b => b.getAttribute('aria-label'))
       ).to.deep.equal(['move_up', 'move_down', 'remove']);
       byTestId(actions, 'move-down')[0].click();
+      expect(working(options)![0].values.map(v => v.value)).to.deep.equal(['2XL', 'M']);
+
+      await saveOption(element, options);
       expect(element.form.definition?.options?.[0].values.map(v => v.value)).to.deep.equal([
         '2XL',
         'M',
@@ -2390,11 +2405,9 @@ describe('ProductForm', () => {
       expect(row('sku')).to.not.have.class('pd-invalid');
     });
 
-    it("marks a new option's empty fields only once they are left, it is done or a save is tried", async () => {
+    it("marks a new option's empty fields only once they are left, or Create or a save is tried", async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
-      // The form draws only the editor; these parts are in the control's own list.
-      options.layout = null;
       await settle(element, options);
       const root = options.renderRoot;
       const name = () => byTestId(root, 'option-name')[0] as HTMLElement & { invalid: boolean };
@@ -2410,41 +2423,54 @@ describe('ProductForm', () => {
       expect(name().invalid, 'name left empty').to.be.true;
       expect(marked(), 'value not reached yet').to.deep.equal([]);
 
-      // Closing the editor shows what is still missing, in the list and in the editor.
+      // Create shows what is still missing, and waits.
       const dialog = options.renderRoot.querySelector(
         '[data-testid="option-dialog"]'
       ) as Control & {
-        hide: () => Promise<void>;
+        open: boolean;
       };
-      await dialog.hide();
-      await settle(element, options);
-      expect(byTestId(root, 'option-error')[0], 'in its row').to.include.text('v8n_');
-      void options.openEditor(0, opener());
-      await settle(element, options);
+      await saveOption(element, options);
+      expect(dialog.open, 'still open').to.be.true;
       expect(marked()[0]).to.include('v8n_value_required');
+      expect(element.form.definition?.options, 'not created').to.be.undefined;
     });
 
-    it('lists the options as summary rows, and edits one in a dialog that a row opens', async () => {
+    it('shows the options as chips that open their editor in the options dialog', async () => {
       const { element } = await load(1);
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
-      // The form draws only the editor; these parts are in the control's own list.
-      options.layout = null;
       await settle(element, options);
       const root = options.renderRoot;
-      const summary = byTestId(root, 'options')[0] as HTMLElement & { label: string };
-      expect(summary.localName).to.equal('foxy-internal-summary-control');
-      expect(summary.label, 'its title is drawn above it').to.equal('');
-      expect(byTestId(root, 'options-title')[0]).to.include.text('label');
 
-      const rows = byTestId(root, 'option');
-      expect(rows.map(row => row.parentElement)).to.deep.equal([summary, summary]);
-      expect(byTestId(rows[0], 'option-title')[0]).to.include.text('Colour');
-      expect(byTestId(rows[0], 'value-chip').map(c => c.textContent!.trim())).to.deep.equal([
-        'Blue',
-        'Red',
-        'Natural (undyed)',
+      // The first row of the box under the chips, above the SKU pattern: its label, then a chip per option.
+      const box = root.querySelector('[data-testid="options-box"]') as HTMLElement & {
+        label: string;
+      };
+      expect(box.localName).to.equal('foxy-internal-summary-control');
+      expect(box.label).to.equal('');
+      const row = root.querySelector('[data-testid="options-row"]') as HTMLElement;
+      expect(box.contains(row)).to.be.true;
+      const sku = root.querySelector('[data-testid="sku-pattern"]')!;
+      expect(row.compareDocumentPosition(sku) & Node.DOCUMENT_POSITION_FOLLOWING, 'above SKU').to.be
+        .ok;
+      expect(row).to.include.text('label');
+      expect(byTestId(row, 'options-helper')[0]).to.include.text('row_helper_text{"limit":3}');
+      expect(root.querySelector('.pd-row-button'), 'no chevron row').to.not.exist;
+      expect(root.textContent, 'no "x of y used"').to.not.include('used');
+
+      const chips = byTestId(row, 'option-chip-open');
+      expect(chips.map(chip => chip.textContent!.trim())).to.deep.equal(['Colour', 'Size']);
+      expect(chips[0]).to.have.attribute('aria-haspopup', 'dialog');
+      const removes = byTestId(row, 'option-chip-remove');
+      expect(removes.map(r => r.getAttribute('aria-label'))).to.deep.equal([
+        'remove_named{"option":"Colour"}',
+        'remove_named{"option":"Size"}',
       ]);
-      expect(byTestId(root, 'option-editor'), 'no editor in the list').to.have.length(0);
+      const add = byTestId(row, 'add-option-chip')[0];
+      expect(add.previousElementSibling, 'the add chip comes last').to.equal(
+        byTestId(row, 'option-chip')[1]
+      );
+      // The list draws in the dialog's window.
+      expect(root.querySelector('[data-testid="option"]')).to.not.exist;
 
       const dialog = byTestId(root, 'option-dialog')[0] as HTMLElement & {
         open: boolean;
@@ -2453,16 +2479,64 @@ describe('ProductForm', () => {
         header: string;
       };
       expect(dialog.localName).to.equal('foxy-internal-product-form-dialog');
-      rows[1].click();
+      chips[1].click();
       await settle(element, options);
       expect(dialog.open).to.be.true;
       expect(dialog.alert && dialog.wide, 'a wide modal').to.be.true;
       expect(dialog.header).to.equal('option_header');
-      const names = byTestId(editorRoot(options), 'option-name') as HTMLInputElement[];
+
+      // Only the clicked option, with no list of the others.
+      const window = editorRoot(options);
+      expect(byTestId(window, 'option-editor')).to.have.length(1);
+      const names = byTestId(window, 'option-name') as HTMLInputElement[];
       expect(
         names.map(input => input.value),
         "the clicked option's editor"
       ).to.deep.equal(['size']);
+      expect(byTestId(window, 'add-option'), 'no add button in it').to.be.empty;
+
+      // Removing it there closes the dialog, which has nothing else to show.
+      byTestId(byTestId(window, 'option-actions')[0], 'remove')[0].click();
+      await settle(element, options);
+      expect(dialog.open).to.be.false;
+      expect(element.form.definition!.options!.map(o => o.name)).to.deep.equal(['color']);
+    });
+
+    it('removes an option from its chip, and adds one from the add chip up to the limit', async () => {
+      const { element } = await load(1);
+      const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
+      await settle(element, options);
+      const root = options.renderRoot;
+      const dialog = byTestId(root, 'option-dialog')[0] as HTMLElement & {
+        open: boolean;
+        hide: () => Promise<void>;
+      };
+
+      byTestId(root, 'option-chip-remove')[0].click();
+      await settle(element, options);
+      expect(element.form.definition!.options!.map(o => o.name)).to.deep.equal(['size']);
+      expect(dialog.open, 'removing needs no dialog').to.be.false;
+
+      const add = () => byTestId(root, 'add-option-chip')[0] as HTMLButtonElement;
+      add().click();
+      await settle(element, options);
+      expect(dialog.open).to.be.true;
+      expect(element.form.definition!.options, 'added on Create').to.have.length(1);
+      expect(working(options)).to.have.length(2);
+      expect(byTestId(root, 'option-editor'), 'its editor open').to.have.length(1);
+
+      element.edit({
+        definition: {
+          ...element.form.definition,
+          options: [
+            ...element.form.definition!.options!.slice(0, 1),
+            { name: 'fit', values: [{ value: 'Slim' }] },
+            { name: 'cut', values: [{ value: 'Crew' }] },
+          ],
+        },
+      });
+      await settle(element, options);
+      expect(add().disabled, 'at the limit').to.be.true;
     });
 
     it('opens an option editor on request, with a new empty value focused if asked', async () => {
@@ -2472,7 +2546,7 @@ describe('ProductForm', () => {
 
       await options.openEditor(1, opener(), true);
       await settle(element, options);
-      const values = element.form.definition!.options![1].values;
+      const values = working(options)![1].values;
       expect(values).to.have.length(before + 1);
       expect(values[before]).to.deep.equal({ value: '' });
       const fields = byTestId(options.renderRoot, 'value-value') as HTMLInputElement[];
@@ -2480,22 +2554,7 @@ describe('ProductForm', () => {
       expect(editorRoot(options).activeElement).to.equal(fields[before]);
     });
 
-    it('draws only its dialog in the editor layout', async () => {
-      const { element } = await load(1);
-      const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
-      options.layout = 'editor';
-      await settle(element, options);
-
-      expect(byTestId(options.renderRoot, 'options-title')).to.have.length(0);
-      expect(byTestId(options.renderRoot, 'option')).to.have.length(0);
-      expect(byTestId(options.renderRoot, 'option-dialog')).to.have.length(1);
-
-      void options.openEditor(0, opener());
-      await settle(element, options);
-      expect(byTestId(options.renderRoot, 'option-editor')).to.have.length(1);
-    });
-
-    it('names an option with a mistake beside the combinations, and opens its editor from there', async () => {
+    it('says by the button that an option has a mistake, shown in its row in the dialog', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       element.edit({
         sku: 'TEE',
@@ -2509,19 +2568,16 @@ describe('ProductForm', () => {
       });
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
       await settle(element, options);
-      expect(options).to.have.attribute('layout', 'editor');
-      const section = element.renderRoot.querySelector('[data-testid="section-combinations"]')!;
+      const section = element.renderRoot.querySelector('[data-testid="section-variants"]')!;
       expect(section.contains(options)).to.be.true;
+      expect(byTestId(options.renderRoot, 'options-need-fixing')).to.have.length(1);
 
-      const note = byTestId(options.renderRoot, 'options-error');
-      expect(note).to.have.length(1);
-      const rows = byTestId(note[0], 'option-error');
-      expect(rows).to.have.length(1);
-      expect(rows[0]).to.include.text('Quantity');
-      expect(rows[0]).to.include.text('v8n_name_reserved');
-      expect(byTestId(options.renderRoot, 'option'), 'no list rows').to.have.length(0);
+      const chips = byTestId(options.renderRoot, 'option-chip');
+      expect(chips[0]).to.not.have.class('pd-option-chip-invalid');
+      expect(chips[1]).to.have.class('pd-option-chip-invalid');
+      expect(chips[1].getAttribute('title')).to.include('v8n_name_reserved');
 
-      byTestId(rows[0], 'manage-option')[0].click();
+      byTestId(options.renderRoot, 'option-chip-open')[1].click();
       await settle(element, options);
       const dialog = byTestId(options.renderRoot, 'option-dialog')[0] as HTMLElement & {
         open: boolean;
@@ -2531,48 +2587,44 @@ describe('ProductForm', () => {
       expect(names.map(input => input.value)).to.deep.equal(['quantity']);
     });
 
-    it('keeps a removed option in sight beside the combinations, with Undo', async () => {
+    it('drops a removed option from the chips, with nothing else left in its place', async () => {
       const { element, options } = await withSwatches();
-      const saved = element.form.definition!.options!;
       const actions = byTestId(options.renderRoot, 'option-actions')[0];
       byTestId(actions, 'remove')[0].click();
       await settle(element, options);
-      expect(element.form.definition!.options).to.have.length(0);
-
-      const removed = byTestId(options.renderRoot, 'removed-option');
-      expect(removed).to.have.length(1);
-      expect(removed[0]).to.include.text('Finish');
-      byTestId(removed[0], 'undo-option')[0].click();
-      await settle(element, options);
-      expect(element.form.definition!.options).to.deep.equal(saved);
-      expect(byTestId(options.renderRoot, 'removed-option')).to.have.length(0);
+      expect(element.form.definition!.options).to.be.undefined;
+      expect(byTestId(options.renderRoot, 'option-chip')).to.be.empty;
+      expect(byTestId(options.renderRoot, 'removed-option')).to.be.empty;
     });
 
-    it('adds an option in its editor, and drops it if the editor closes untouched', async () => {
+    it('adds an option from the button with none yet, in a New option dialog with Create', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
-      // The form draws only the editor; these parts are in the control's own list.
-      options.layout = null;
       await settle(element, options);
-      const add = byTestId(options.renderRoot, 'add-option')[0];
-      expect(add.localName).to.equal('foxy-internal-button');
-      expect(add).to.have.attribute('theme', 'tertiary-inline');
+      const button = byTestId(options.renderRoot, 'add-options')[0];
+      expect(button).to.include.text('add_options');
+      expect(byTestId(button, 'add-options-icon'), 'a + after the words').to.have.length(1);
+      expect(byTestId(options.renderRoot, 'option-chip'), 'no chips yet').to.be.empty;
+      expect(byTestId(options.renderRoot, 'sku-pattern'), 'no SKU pattern yet').to.be.empty;
 
-      void options.addOption(add);
+      button.click();
       await settle(element, options);
       const dialog = byTestId(options.renderRoot, 'option-dialog')[0] as HTMLElement & {
         open: boolean;
         header: string;
-        hide: () => Promise<void>;
+        hide: (cancelled?: boolean) => Promise<void>;
       };
       expect(dialog.open).to.be.true;
       expect(dialog.header).to.equal('new_option');
-      expect(element.form.definition?.options).to.have.length(1);
+      expect(dialog).to.have.attribute('save-key', 'create');
+      expect(element.form.definition?.options, 'nothing in the form yet').to.be.undefined;
+      expect(byTestId(options.renderRoot, 'option-editor'), 'its editor open').to.have.length(1);
 
-      await dialog.hide();
+      // Cancel adds nothing.
+      await dialog.hide(true);
       await settle(element, options);
       expect(element.form.definition?.options, 'left as it was added').to.be.undefined;
-      expect(byTestId(options.renderRoot, 'option')).to.have.length(0);
+      expect(byTestId(options.renderRoot, 'option-chip')).to.have.length(0);
     });
 
     it('marks every missing option and modifier field once a save is tried', async () => {
@@ -2630,7 +2682,7 @@ describe('ProductForm', () => {
       add.click();
       await settle(element, options);
 
-      expect(element.form.definition?.options?.[0].values).to.deep.equal([
+      expect(working(options)![0].values).to.deep.equal([
         { value: 'Natural Sunburst' },
         { value: '' },
       ]);
@@ -2665,7 +2717,7 @@ describe('ProductForm', () => {
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
       void options.openEditor(0, opener());
       await settle(element, options);
-      const values = () => element.form.definition!.options![0].values;
+      const values = () => working(options)![0].values;
       return { element, options, values };
     }
 
@@ -2706,6 +2758,8 @@ describe('ProductForm', () => {
           options: [{ name: 'finish', values: [blue, { ...merlot, price_mod: 'about 80' }] }],
         },
       });
+      // The dialog edits a copy, so it opens again on the changed option.
+      void options.openEditor(0, opener());
       await settle(element, options);
 
       const rows = byTestId(options.renderRoot, 'option-value');
@@ -2997,14 +3051,12 @@ describe('ProductForm', () => {
       const { element } = await load(1);
       const dialog = byTestId(element.renderRoot, 'variant-dialog')[0] as HTMLElement & {
         form: string;
-        parent: string;
         wide: boolean;
         props: Record<string, unknown>;
       };
       expect(dialog.localName).to.equal('foxy-form-dialog');
       expect(dialog).to.have.attribute('infer', 'variant-dialog');
       expect(dialog.form).to.equal('foxy-product-form');
-      expect(dialog.parent).to.equal(element.data!._links['fx:product_variants'].href);
       expect(dialog.wide).to.be.true;
       expect(dialog.props['.parentProduct']).to.equal(element.data);
       expect(dialog.props['.itemCategories']).to.equal(element.itemCategories);
@@ -3286,20 +3338,33 @@ describe('ProductForm', () => {
       expect(element.renderRoot.querySelector('[data-testid="low-stock-alert"]')).to.not.exist;
     });
 
-    it("shows a parent's options and variants as one Combinations section", async () => {
+    it("shows a parent's combinations once it has options, then its options, in one Variants section", async () => {
       const { element } = await load(1);
-      const section = element.renderRoot.querySelector('[data-testid="section-combinations"]')!;
-      expect(section.querySelector('foxy-internal-product-form-combinations-control')).to.exist;
-      const options = section.querySelector('foxy-internal-product-form-options-control');
-      expect(options).to.have.attribute('layout', 'editor');
+      const section = element.renderRoot.querySelector('[data-testid="section-variants"]')!;
+      const options = section.querySelector('foxy-internal-product-form-options-control')!;
+      const combinations = section.querySelector('foxy-internal-product-form-combinations-control');
+      expect(options).to.exist;
+      expect(combinations).to.exist;
       expect(section.querySelector('[data-testid="variant-dialog"]')).to.exist;
+      // The combinations come first, right under the section's title.
+      expect(section.firstElementChild).to.equal(combinations);
+      expect(combinations!.compareDocumentPosition(options) & Node.DOCUMENT_POSITION_FOLLOWING).to
+        .be.ok;
+      expect(
+        element.renderRoot.querySelectorAll('foxy-internal-product-form-options-control')
+      ).to.have.length(1);
       expect(element.renderRoot.querySelector('[data-testid="section-options"]')).to.not.exist;
-      expect(element.renderRoot.querySelector('[data-testid="section-variants"]')).to.not.exist;
+
+      const plain = (await load(0)).element;
+      const plainSection = plain.renderRoot.querySelector('[data-testid="section-variants"]')!;
+      expect(plainSection.querySelector('foxy-internal-product-form-options-control')).to.exist;
+      expect(plainSection.querySelector('foxy-internal-product-form-combinations-control')).to.not
+        .exist;
 
       for (const id of [2, 4]) {
         const other = (await load(id)).element;
-        expect(other.renderRoot.querySelector('[data-testid="section-combinations"]'), `${id}`).to
-          .not.exist;
+        expect(other.renderRoot.querySelector('[data-testid="section-variants"]'), `${id}`).to.not
+          .exist;
       }
     });
 
@@ -3570,31 +3635,29 @@ describe('ProductForm', () => {
       expect(product.definition.options![0].values.map(v => v.value)).to.not.include('Red');
     });
 
-    it('lets a product with variants gain values but not options', async () => {
+    it('lets a product with variants gain options, which the save makes again', async () => {
       const options = async (id: number) => {
         const { element } = await load(id);
         const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
-        // The form draws only the editor; these parts are in the control's own list.
-        options.layout = null;
         await settle(element, options);
         return options;
       };
       const withVariants = await options(1);
-      expect(byTestId(withVariants.renderRoot, 'add-option')[0]).to.have.attribute('disabled');
-      expect(byTestId(withVariants.renderRoot, 'options-locked')).to.have.length(1);
+      expect(byTestId(withVariants.renderRoot, 'add-option-chip')[0]).to.not.have.attribute(
+        'disabled'
+      );
+      expect(byTestId(withVariants.renderRoot, 'options-locked')).to.have.length(0);
       const without = await options(0);
-      expect(byTestId(without.renderRoot, 'add-option')[0]).to.not.have.attribute('disabled');
+      expect(byTestId(without.renderRoot, 'add-options')[0]).to.not.have.attribute('disabled');
     });
 
-    it('keeps a removed value in sight, with how many variants go with it, until undone', async () => {
+    it('keeps a removed value in sight, with how many variants go with it, until undone or saved', async () => {
       const { element } = await load(1);
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
-      // The form draws only the editor; these parts are in the control's own list.
-      options.layout = null;
       await settle(element, options);
       const root = options.renderRoot;
       expect(byTestId(root, 'option-editor'), 'saved options start closed').to.have.length(0);
-      expect(byTestId(root, 'value-chip').length).to.be.greaterThan(2);
+      expect(byTestId(root, 'option-chip')).to.not.be.empty;
 
       void options.openEditor(0, opener());
       await settle(element, options);
@@ -3604,17 +3667,23 @@ describe('ProductForm', () => {
 
       const color = element.data!.definition.options![0];
       const red = color.values.findIndex(v => v.value === 'Red');
-      byTestId(byTestId(root, 'value-actions')[red], 'remove')[0].click();
-      await settle(element, options);
-      expect(element.variantsToDelete.map(v => v.sku)).to.deep.equal(['TSHIRT-RED-L']);
+      const remove = async () => {
+        byTestId(byTestId(root, 'value-actions')[red], 'remove')[0].click();
+        await settle(element, options);
+      };
+      await remove();
       expect(byTestId(root, 'removed-value')[0].textContent).to.contain('removed_used');
+      expect(element.variantsToDelete, 'nothing until Save').to.have.length(0);
 
       byTestId(root, 'undo-value')[0].click();
       await settle(element, options);
-      expect(element.form.definition!.options![0].values.map(v => v.value)).to.deep.equal(
+      expect(working(options)![0].values.map(v => v.value)).to.deep.equal(
         color.values.map(v => v.value)
       );
-      expect(element.variantsToDelete).to.have.length(0);
+
+      await remove();
+      await saveOption(element, options);
+      expect(element.variantsToDelete.map(v => v.sku)).to.deep.equal(['TSHIRT-RED-L']);
     });
 
     it('fixes a new variant as a variant: no kind or template to choose', async () => {
@@ -4203,9 +4272,6 @@ describe('ProductForm', () => {
         byTestId(ctrl.renderRoot, 'combination') as HTMLButtonElement[];
       const chip = (ctrl: Control, values: Record<string, string>) =>
         chips(ctrl).find(c => c.dataset.key === combinationKey(values))!;
-      const groups = (ctrl: Control) => byTestId(ctrl.renderRoot, 'combinations-group');
-      const group = (ctrl: Control, value: string) =>
-        groups(ctrl).find(g => g.dataset.value === value)!;
 
       function listen(ctrl: Control, type: string) {
         const events: CustomEvent[] = [];
@@ -4213,61 +4279,43 @@ describe('ProductForm', () => {
         return events;
       }
 
-      it('shows only the intro and Add an option without options', async () => {
+      it('draws nothing without options', async () => {
         const { element } = await load(0);
         const ctrl = await mount(element);
+        for (const id of ['combinations', 'combination']) {
+          expect(byTestId(ctrl.renderRoot, id), id).to.be.empty;
+        }
+      });
+
+      it('shows every combination as a chip in one plain list', async () => {
+        const { element } = await load(1);
+        const ctrl = await mount(element);
         const root = ctrl.renderRoot;
+        const list = byTestId(root, 'combinations')[0];
 
-        expect(byTestId(root, 'combinations-title')).to.have.length(1);
-        expect(byTestId(root, 'combinations-intro')).to.have.length(1);
-        expect(byTestId(root, 'combinations-add-option')).to.have.length(1);
-        for (const id of [
-          'combinations-summary',
-          'combinations-sku-pattern',
-          'combinations-group',
-        ]) {
-          expect(byTestId(root, id), id).to.be.empty;
-        }
-      });
+        // No box around the chips: they sit on the section itself.
+        expect(list.localName).to.equal('div');
+        expect(list.querySelectorAll('.pd-chips')).to.have.length(1);
+        expect(chips(ctrl)).to.have.length(12);
+        expect(chips(ctrl)[0].textContent!.replace(/\s+/g, ' ').trim()).to.match(/^Blue, S\b/);
+        expect(chips(ctrl)[11].textContent!.replace(/\s+/g, ' ').trim()).to.match(/^Natural/);
 
-      it('shows one option as one row of chips without a header', async () => {
-        const { element } = await load(1);
-        element.edit({
-          definition: { ...element.form.definition, options: [optionsOf(element)[1]] },
-        });
-        const ctrl = await mount(element);
-
-        expect(groups(ctrl)).to.have.length(1);
-        expect(byTestId(groups(ctrl)[0], 'combinations-group-header')).to.be.empty;
-        expect(byTestId(groups(ctrl)[0], 'combination')).to.have.length(4);
-      });
-
-      it('groups two options by the first, with each chip in its state', async () => {
-        const { element } = await load(1);
-        const ctrl = await mount(element);
-
-        expect(groups(ctrl).map(g => g.dataset.value)).to.deep.equal(['Blue', 'Red', 'Natural']);
-        for (const g of groups(ctrl)) {
-          expect(byTestId(g, 'combinations-group-header')).to.have.length(1);
-          expect(byTestId(g, 'combination')).to.have.length(4);
-        }
         expect(chip(ctrl, blueS).dataset.state).to.equal('sold');
-        expect(chip(ctrl, blueS).hasAttribute('aria-pressed')).to.be.false;
+        expect(chip(ctrl, blueS).getAttribute('aria-pressed')).to.equal('true');
         expect(chip(ctrl, naturalM).dataset.state).to.equal('off');
         expect(chip(ctrl, naturalM).getAttribute('aria-pressed')).to.equal('false');
       });
 
-      it('groups three options by the first, each chip naming the other two', async () => {
+      it('names all three values on each chip with three options', async () => {
         const { element } = await load(1);
         element.edit({
           definition: { ...element.form.definition, options: [material, ...optionsOf(element)] },
         });
         const ctrl = await mount(element);
 
-        expect(groups(ctrl).map(g => g.dataset.value)).to.deep.equal(['Cotton', 'Linen']);
-        for (const g of groups(ctrl)) expect(byTestId(g, 'combination')).to.have.length(12);
+        expect(chips(ctrl)).to.have.length(24);
         const cottonBlueS = chip(ctrl, { material: 'Cotton', ...blueS });
-        expect(cottonBlueS.textContent!.replace(/\s+/g, ' ')).to.contain('Blue, S');
+        expect(cottonBlueS.textContent!.replace(/\s+/g, ' ')).to.contain('Cotton, Blue, S');
       });
 
       it('ticks, unticks, marks and restores combinations from their chips', async () => {
@@ -4279,42 +4327,78 @@ describe('ProductForm', () => {
         expect(element.pendingCombinations).to.deep.equal([{ values: naturalM }]);
         expect(chip(ctrl, naturalM).dataset.state).to.equal('new');
         expect(chip(ctrl, naturalM).getAttribute('aria-pressed')).to.equal('true');
+        // One to make on save looks like a sold one.
+        expect(chip(ctrl, naturalM).parentElement).to.have.class('pd-chip-sold');
+        expect(chip(ctrl, naturalM).textContent).to.not.contain('+');
 
         chip(ctrl, naturalM).click();
         await rerender(ctrl);
         expect(element.pendingCombinations).to.be.empty;
         expect(chip(ctrl, naturalM).dataset.state).to.equal('off');
 
-        byTestId(chip(ctrl, blueS).parentElement!, 'combination-remove')[0].click();
+        expect(chip(ctrl, blueS).getAttribute('aria-pressed')).to.equal('true');
+        chip(ctrl, blueS).click();
         await rerender(ctrl);
         expect(element.variantsMarkedForDeletion).to.have.length(1);
         expect(chip(ctrl, blueS).dataset.state).to.equal('deleted');
+        expect(chip(ctrl, blueS).getAttribute('aria-pressed')).to.equal('false');
+        // One to delete on save looks like a not-sold one: no stock, no edit button.
+        const deleted = chip(ctrl, blueS).parentElement!;
+        expect(deleted.className).to.equal(chip(ctrl, naturalM).parentElement!.className);
+        expect(deleted.querySelector('.pd-dot, .pd-stock-count')).to.not.exist;
+        expect(byTestId(deleted, 'combination-edit')).to.be.empty;
 
-        byTestId(chip(ctrl, blueS).parentElement!, 'combination-undo')[0].click();
+        chip(ctrl, blueS).click();
         await rerender(ctrl);
         expect(element.variantsMarkedForDeletion).to.be.empty;
         expect(chip(ctrl, blueS).dataset.state).to.equal('sold');
+        expect(byTestId(ctrl.renderRoot, 'combination-undo')).to.be.empty;
       });
 
-      it("asks to open a sold chip's variant", async () => {
+      it("asks to open a sold chip's variant, or to make a new chip's now, from its edit button", async () => {
         const { element } = await load(1);
         const ctrl = await mount(element);
-        const events = listen(ctrl, 'combinations-open-variant');
+        const opened = listen(ctrl, 'combinations-open-variant');
+        const made = listen(ctrl, 'combinations-make-variant');
         const href = element.variants.find(v => v.sku === 'TSHIRT-BLUE-S')!._links.self.href;
+        const editOf = (values: Record<string, string>) =>
+          byTestId(chip(ctrl, values).parentElement!, 'combination-edit');
 
-        const sold = chip(ctrl, blueS);
-        sold.click();
+        const edit = editOf(blueS)[0];
+        expect(edit).to.have.attribute('aria-haspopup', 'dialog');
+        edit.click();
+        expect(opened).to.have.length(1);
+        expect(opened[0].bubbles && opened[0].composed).to.be.true;
+        expect(opened[0].detail).to.deep.equal({ href, opener: edit });
 
-        expect(events).to.have.length(1);
-        expect(events[0].bubbles && events[0].composed).to.be.true;
-        expect(events[0].detail).to.deep.equal({ href, opener: sold });
+        expect(editOf(naturalM), 'not sold, not ticked').to.be.empty;
+        element.tickCombination(naturalM);
+        await rerender(ctrl);
+        const make = editOf(naturalM)[0];
+        make.click();
+        expect(made).to.have.length(1);
+        expect(made[0].bubbles && made[0].composed).to.be.true;
+        expect(made[0].detail).to.deep.equal({ values: naturalM, opener: make });
+
+        // A value added since the last save isn't on the product yet, so a variant can't take it.
+        const [color, size] = optionsOf(element);
+        element.edit({
+          definition: {
+            ...element.form.definition,
+            options: [color, { ...size, values: [...size.values, { value: '3XL' }] }],
+          },
+        });
+        const blue3XL = { color: 'Blue', size: '3XL' };
+        element.tickCombination(blue3XL);
+        await rerender(ctrl);
+        expect(chip(ctrl, blue3XL).dataset.state).to.equal('new');
+        expect(editOf(blue3XL)).to.be.empty;
       });
 
       describe('in the form', () => {
         type VariantDialog = HTMLElement & {
           open: boolean;
           href: string;
-          parent: string;
           header: string;
           renderRoot: ShadowRoot;
         };
@@ -4323,98 +4407,66 @@ describe('ProductForm', () => {
           (await control(element, 'foxy-internal-product-form-combinations-control'))!;
         const variantDialog = (element: ProductForm) =>
           byTestId(element.renderRoot, 'variant-dialog')[0] as VariantDialog;
-        const variantForm = (dialog: VariantDialog) =>
-          dialog.renderRoot.querySelector('#form') as ProductForm | null;
 
         it("opens a sold chip's variant in the variant dialog", async () => {
           const { element } = await load(1);
           const ctrl = await ownControl(element);
           const href = element.variants.find(v => v.sku === 'TSHIRT-BLUE-S')!._links.self.href;
 
-          chip(ctrl, blueS).click();
+          byTestId(chip(ctrl, blueS).parentElement!, 'combination-edit')[0].click();
           const dialog = variantDialog(element);
           await waitUntil(() => dialog.open, '', { timeout: 5000 });
           expect(dialog.href).to.equal(href);
           expect(dialog.header).to.equal('header_update');
         });
 
-        it('makes a combination with details in the variant dialog, leaving pending ones be', async () => {
+        it("makes a new chip's variant now in the variant dialog, filled in as the save would", async () => {
           const { element } = await load(1);
           const ctrl = await ownControl(element);
-          element.tickCombination({ color: 'Blue', size: 'M' });
+          element.tickCombination(naturalM);
           await rerender(ctrl);
-          const pending = element.pendingCombinations;
 
-          byTestId(chip(ctrl, naturalM).parentElement!, 'combination-details')[0].click();
-          const dialog = variantDialog(element);
-          await waitUntil(() => !!variantForm(dialog)?.form.sku, '', { timeout: 5000 });
-
-          const options = element.data!.definition.options!;
-          const pattern = defaultSkuPattern(options);
-          const form = variantForm(dialog)!;
-          expect(dialog.parent).to.equal(element.data!._links['fx:product_variants'].href);
+          byTestId(chip(ctrl, naturalM).parentElement!, 'combination-edit')[0].click();
+          const dialog = variantDialog(element) as VariantDialog & { parent: string };
+          await waitUntil(() => dialog.open, '', { timeout: 5000 });
           expect(dialog.href).to.equal('');
           expect(dialog.header).to.equal('header_create');
-          expect(form.form.sku).to.equal(
-            skuForCombination(pattern, element.data!.sku, options, naturalM)
-          );
+          expect(dialog.parent).to.equal(element.data!._links['fx:product_variants'].href);
+
+          const form = dialog.renderRoot.querySelector('#form') as ProductForm;
+          await waitUntil(() => !!form?.form.sku, '', { timeout: 5000 });
+          const options = optionsOf(element);
+          const sku = skuForCombination(defaultSkuPattern(options), 'TSHIRT', options, naturalM);
+          expect(form.form.sku).to.equal(sku);
           expect(form.form.option_values).to.deep.equal(naturalM);
-          expect(element.pendingCombinations).to.deep.equal(pending);
-        });
-
-        it("opens an option's editor from its link in the summary", async () => {
-          const { element } = await load(1);
-          const ctrl = await ownControl(element);
-          const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
-
-          byTestId(ctrl.renderRoot, 'combinations-option-link')[1].click();
-          const dialog = byTestId(options.renderRoot, 'option-dialog')[0] as VariantDialog;
-          await waitUntil(() => dialog.open, '', { timeout: 5000 });
-          await settle(element, options);
-          const names = byTestId(editorRoot(options), 'option-name') as HTMLInputElement[];
-          expect(names.map(input => input.value)).to.deep.equal(['size']);
+          expect(element.pendingCombinations, 'still ticked until made').to.have.length(1);
         });
       });
 
-      it("ticks a group's not-sold chips with Tick all, and unticks them with Untick all", async () => {
-        const { element } = await load(1);
-        const ctrl = await mount(element);
-        const tickAll = (value: string) =>
-          byTestId(group(ctrl, value), 'combinations-tick-all')[0] as HTMLButtonElement;
+      it('drops a tick once its variant is made elsewhere', async () => {
+        const { element, router } = await load(1);
+        element.tickCombination(naturalM);
+        const variants = element.data!._links['fx:product_variants'].href;
 
-        expect(tickAll('Natural').textContent!.trim()).to.equal('tick_all');
-        tickAll('Natural').click();
-        await rerender(ctrl);
-        expect(element.pendingCombinations).to.have.length(4);
+        const body = JSON.stringify({ sku: 'TSHIRT-NAT-M', option_values: naturalM });
+        await router.handleRequest(new Request(variants, { method: 'POST', body }))?.handlerPromise;
+        // What the variant's own dialog tells the others after making it.
+        NucleonElement.Rumour(element.group).share({
+          source: 'https://nucleon.element/void',
+          data: null,
+          related: [variants],
+        });
 
-        expect(tickAll('Natural').textContent!.trim()).to.equal('untick_all');
-        tickAll('Natural').click();
-        await rerender(ctrl);
-        expect(element.pendingCombinations).to.be.empty;
-
-        // Sold chips stay as they are.
-        tickAll('Blue').click();
-        await rerender(ctrl);
-        expect(element.pendingCombinations).to.have.length(3);
-        expect(tickAll('Blue').textContent!.trim()).to.equal('untick_all');
-        tickAll('Blue').click();
-        await rerender(ctrl);
-        expect(element.pendingCombinations).to.be.empty;
-        expect(chip(ctrl, blueS).dataset.state).to.equal('sold');
+        await waitUntil(() => element.pendingCombinations.length === 0, '', { timeout: 5000 });
+        expect(element.variants.map(v => v.sku)).to.include('TSHIRT-NAT-M');
       });
 
-      it('refuses Tick all past the limit, and disables not-sold chips at it', async () => {
+      it('disables not-sold chips at the variant limit', async () => {
         const { element } = await load(1);
-        element.tickCombination({ color: 'Blue', size: 'M' });
         let left = 1;
         Object.defineProperty(element, 'variantLimitLeft', { configurable: true, get: () => left });
         const ctrl = await mount(element);
-        expect(byTestId(ctrl.renderRoot, 'combinations-limit')).to.have.length(1);
-
-        // Blue has two not-sold chips left, and the limit leaves room for one.
-        byTestId(group(ctrl, 'Blue'), 'combinations-tick-all')[0].click();
-        await rerender(ctrl);
-        expect(element.pendingCombinations).to.have.length(1);
+        expect(byTestId(ctrl.renderRoot, 'combinations-limit')).to.be.empty;
         expect(chip(ctrl, naturalM).disabled).to.be.false;
 
         left = 0;
@@ -4425,115 +4477,28 @@ describe('ProductForm', () => {
         expect(byTestId(ctrl.renderRoot, 'combinations-limit')).to.have.length(1);
       });
 
-      it('disables Make with details at the variant limit', async () => {
+      it('edits the SKU pattern in the options box, showing only what is wrong with it', async () => {
         const { element } = await load(1);
-        Object.defineProperty(element, 'variantLimitLeft', { configurable: true, get: () => 0 });
-        const ctrl = await mount(element);
-
-        const details = byTestId(ctrl.renderRoot, 'combination-details') as HTMLButtonElement[];
-        expect(details).to.not.be.empty;
-        expect(details.every(button => button.disabled)).to.be.true;
-      });
-
-      it('sums up the options, what is sold and what the save changes', async () => {
-        const { element } = await load(1);
-        const ctrl = await mount(element);
-        showOptions(ctrl);
-        await rerender(ctrl);
-        const summary = () => byTestId(ctrl.renderRoot, 'combinations-summary')[0];
-
-        // The option names in the line are links, which bring their own whitespace.
-        const text = summary().textContent!.replace(/\s+/g, ' ');
-        expect(text).to.contain('summary');
-        expect(text).to.match(/"options":" ?Colour and Size ?"/);
-        expect(text).to.contain('"sold":2');
-        expect(text).to.contain('"total":12');
-        expect(text).to.not.contain('pending');
-
-        const links = byTestId(summary(), 'combinations-option-link');
-        expect(links.map(link => link.textContent!.trim())).to.deep.equal(['Colour', 'Size']);
-        const events = listen(ctrl, 'combinations-edit-option');
-        links[1].click();
-        expect(events[0].detail).to.deep.equal({ index: 1, newValue: false, opener: links[1] });
-
-        element.tickCombination(naturalM);
-        const redL = element.variants.find(v => v.sku === 'TSHIRT-RED-L')!;
-        element.markVariantForDeletion(redL._links.self.href);
-        await rerender(ctrl);
-        expect(summary().textContent).to.contain('pending{"made":1,"deleted":1}');
-      });
-
-      it('edits the SKU pattern, showing a SKU it gives or what is wrong with it', async () => {
-        const { element } = await load(1);
-        const ctrl = await mount(element);
-        showOptions(ctrl);
-        await rerender(ctrl);
-        const options = optionsOf(element);
-        const blueM = { color: 'Blue', size: 'M' };
-        const example = () =>
-          byTestId(ctrl.renderRoot, 'combinations-sku-example')[0]?.textContent ?? '';
-
-        const sku = skuForCombination(defaultSkuPattern(options), 'TSHIRT', options, blueM);
-        expect(example()).to.contain(JSON.stringify({ sku }));
-
-        const field = byTestId(ctrl.renderRoot, 'combinations-sku-pattern')[0] as Control;
+        const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
+        await settle(element, options);
+        const error = () => byTestId(options.renderRoot, 'sku-pattern-error')[0];
+        const field = byTestId(options.renderRoot, 'sku-pattern')[0] as Control;
         await field.updateComplete;
         const input = field.renderRoot.querySelector('input')!;
         const type = async (value: string) => {
           input.value = value;
           input.dispatchEvent(new InputEvent('input'));
-          await rerender(ctrl);
+          await settle(element, options);
         };
 
         await type('{parent}/{size}/{color}');
         expect(element.skuPattern).to.equal('{parent}/{size}/{color}');
-        expect(example()).to.contain('"sku":"TSHIRT/M/BLU"');
+        expect(error()).to.not.exist;
+        // No example SKU under the field.
+        expect(field.parentElement!.textContent!.trim()).to.equal('');
 
         await type('{parent}-{size}');
-        const error = byTestId(ctrl.renderRoot, 'combinations-sku-pattern-error')[0];
-        expect(error.textContent).to.contain('v8n_pattern_ambiguous');
-        expect(example()).to.equal('');
-      });
-
-      it('offers Make with details on not-sold chips of a saved product with saved values', async () => {
-        const { element } = await load(1);
-        const ctrl = await mount(element);
-        const details = () => byTestId(ctrl.renderRoot, 'combination-details');
-
-        expect(details()).to.have.length(10);
-        for (const button of details()) {
-          expect(byTestId(button.parentElement!, 'combination')[0].dataset.state).to.equal('off');
-        }
-
-        const events = listen(ctrl, 'combinations-make-with-details');
-        const naturalMDetails = byTestId(
-          chip(ctrl, naturalM).parentElement!,
-          'combination-details'
-        );
-        naturalMDetails[0].click();
-        expect(events[0].detail).to.deep.equal({ values: naturalM, opener: naturalMDetails[0] });
-
-        // A value added since the last save isn't on the product yet.
-        const [color, size] = optionsOf(element);
-        const values = [...size.values, { value: '3XL' }];
-        element.edit({
-          definition: { ...element.form.definition, options: [color, { ...size, values }] },
-        });
-        await rerender(ctrl);
-        const blue3XL = chip(ctrl, { color: 'Blue', size: '3XL' });
-        expect(blue3XL.dataset.state).to.equal('off');
-        expect(byTestId(blue3XL.parentElement!, 'combination-details')).to.be.empty;
-        expect(details()).to.have.length(10);
-
-        // A new product has nowhere to make it yet.
-        const fresh = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
-        fresh.edit({
-          sku: 'MUG',
-          definition: { name: 'Mug', options: [{ name: 'color', values: [{ value: 'Red' }] }] },
-        });
-        const freshCtrl = await mount(fresh);
-        expect(chips(freshCtrl)).to.have.length(1);
-        expect(byTestId(freshCtrl.renderRoot, 'combination-details')).to.be.empty;
+        expect(error().textContent).to.contain('v8n_pattern_ambiguous');
       });
 
       it('names what the last save failed to do, and warns while carried fields wait', async () => {
@@ -4561,77 +4526,6 @@ describe('ProductForm', () => {
         expect(byTestId(root, 'combinations-carry-warning')).to.have.length(1);
       });
 
-      it("asks for a new value of the chips' option from each group", async () => {
-        const { element } = await load(1);
-        const ctrl = await mount(element);
-        showOptions(ctrl);
-        await rerender(ctrl);
-        const events = listen(ctrl, 'combinations-edit-option');
-
-        const add = byTestId(groups(ctrl)[0], 'combinations-add-value')[0];
-        expect(add.textContent).to.contain('add_value{"option":"Size"}');
-        add.click();
-        expect(events[0].detail).to.deep.equal({ index: 1, newValue: true, opener: add });
-
-        element.edit({
-          definition: { ...element.form.definition, options: [material, ...optionsOf(element)] },
-        });
-        await rerender(ctrl);
-        const mixed = () => byTestId(groups(ctrl)[0], 'combinations-add-value')[0];
-        expect(mixed().textContent).to.contain('add_value_mixed{"first":"Colour","second":"Size"}');
-
-        for (const index of [1, 2]) {
-          mixed().click();
-          await rerender(ctrl);
-          expect(events).to.have.length(index);
-          const choices = byTestId(groups(ctrl)[0], 'combinations-add-value-option');
-          expect(choices).to.have.length(2);
-          choices[index - 1].click();
-          await rerender(ctrl);
-          expect(events[index].detail).to.deep.equal({
-            index,
-            newValue: true,
-            opener: choices[index - 1],
-          });
-        }
-      });
-
-      it('moves focus into the choices of a mixed add button, and back on Escape or Cancel', async () => {
-        const { element } = await load(1);
-        const ctrl = await mount(element);
-        element.edit({
-          definition: { ...element.form.definition, options: [material, ...optionsOf(element)] },
-        });
-        await rerender(ctrl);
-        const toggle = () => byTestId(groups(ctrl)[0], 'combinations-add-value')[0];
-        const choices = () => byTestId(groups(ctrl)[0], 'combinations-add-value-option');
-        const focused = () => {
-          let active = document.activeElement;
-          while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-          return active;
-        };
-        expect(toggle().getAttribute('aria-expanded')).to.equal('false');
-
-        toggle().click();
-        await waitUntil(() => choices().length > 0 && focused() === choices()[0], '', {
-          timeout: 5000,
-        });
-        expect(toggle().getAttribute('aria-expanded')).to.equal('true');
-
-        choices()[0].dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true })
-        );
-        await waitUntil(() => focused() === toggle(), '', { timeout: 5000 });
-        expect(choices()).to.be.empty;
-        expect(toggle().getAttribute('aria-expanded')).to.equal('false');
-
-        toggle().click();
-        await waitUntil(() => choices().length > 0, '', { timeout: 5000 });
-        byTestId(groups(ctrl)[0], 'combinations-add-value-cancel')[0].click();
-        await waitUntil(() => focused() === toggle(), '', { timeout: 5000 });
-        expect(choices()).to.be.empty;
-      });
-
       it('disables every chip and action while the save makes combinations', async () => {
         const { element } = await load(1);
         const ctrl = await mount(element);
@@ -4654,14 +4548,7 @@ describe('ProductForm', () => {
         await waitUntil(() => chips(ctrl).every(c => c.disabled), '', { timeout: 5000 });
         expect(element.in('busy'), 'saved as an edit').to.be.true;
         const root = ctrl.renderRoot;
-        const actions = [
-          'combination-remove',
-          'combination-details',
-          'combinations-tick-all',
-          'combinations-add-value',
-          'combinations-option-link',
-          'combinations-add-option',
-        ].flatMap(id => byTestId(root, id));
+        const actions = byTestId(root, 'combination-edit');
         expect(actions).to.not.be.empty;
         expect(actions.every(a => a.hasAttribute('disabled'))).to.be.true;
 

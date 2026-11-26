@@ -10,7 +10,9 @@ import {
   ImageTooLargeError,
   LIMITS,
   defaultSkuCode,
+  defaultSkuPattern,
   isImageUrl,
+  skuPatternError,
   validateOptions,
 } from '../../catalog';
 import { labelStyles, rowStyles } from '../styles';
@@ -47,7 +49,6 @@ export class InternalProductFormOptionsControl extends InternalControl {
   static get properties(): PropertyDeclarations {
     return {
       ...super.properties,
-      layout: {},
       modifierNames: { attribute: false },
       savedOptions: { attribute: false },
       variants: { attribute: false },
@@ -57,6 +58,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
       __urlError: { attribute: false },
       __uploadError: { attribute: false },
       __editing: { attribute: false },
+      __draft: { attribute: false },
       __shown: { attribute: false },
     };
   }
@@ -67,45 +69,82 @@ export class InternalProductFormOptionsControl extends InternalControl {
       rowStyles,
       labelStyles,
       css`
-        /* An option's row of the summary: a click anywhere in it opens its editor. */
-        .pd-option {
-          display: grid;
-          gap: 0.375rem;
-          cursor: pointer;
-          transition: background-color 0.15s;
-        }
-
-        .pd-option:hover {
-          background-color: var(--lumo-contrast-10pct);
-        }
-
-        .pd-option-open {
+        .pd-option-chips {
           display: flex;
           flex-wrap: wrap;
+          justify-content: flex-end;
           align-items: center;
-          gap: 0.75rem;
-          width: 100%;
-          margin: 0;
+          gap: 0.375rem;
+          margin-left: auto;
+        }
+
+        .pd-option-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.25rem;
+          box-sizing: border-box;
+          min-height: 2rem;
+          padding: 0 0.375rem 0 0.75rem;
+          border: 1.5px solid var(--lumo-contrast-30pct);
+          border-radius: 999px;
+          background: var(--lumo-base-color);
+          color: var(--lumo-body-text-color);
+        }
+
+        .pd-option-chip-invalid {
+          border-color: var(--lumo-error-color);
+          color: var(--lumo-error-text-color);
+        }
+
+        .pd-option-chip button {
+          display: inline-flex;
+          align-items: center;
           padding: 0;
           border: 0;
-          border-radius: var(--lumo-border-radius-s);
+          border-radius: 999px;
           background: transparent;
           color: inherit;
           font: inherit;
-          text-align: left;
           cursor: pointer;
-          outline: none;
         }
 
-        .pd-option-open:focus-visible {
-          box-shadow: 0 0 0 2px var(--lumo-primary-color-50pct);
+        .pd-option-chip button:focus-visible {
+          outline: 2px solid var(--lumo-primary-color-50pct);
+          outline-offset: 2px;
+        }
+
+        .pd-option-chip button:disabled {
+          cursor: default;
+          opacity: 0.5;
+        }
+
+        .pd-option-chip-remove {
+          color: var(--lumo-tertiary-text-color) !important;
+        }
+
+        .pd-option-chip-remove:hover:not(:disabled) {
+          color: var(--lumo-error-text-color) !important;
+        }
+
+        .pd-option-chip-remove .pd-inline-icon {
+          margin-left: 0;
+        }
+
+        .pd-option-chip-add {
+          padding: 0 0.75rem;
+          border-style: dashed;
+          color: var(--lumo-primary-text-color);
+          font-weight: 500;
+          cursor: pointer;
+        }
+
+        .pd-option-chip-add:disabled {
+          color: var(--lumo-disabled-text-color);
+          cursor: default;
         }
       `,
     ];
   }
-
-  /** `'editor'` draws only the option editor's dialog, for another control to open. */
-  layout: 'editor' | null = null;
 
   /** Names of the product's compiled modifiers, which an option can't share. */
   modifierNames: string[] = [];
@@ -119,8 +158,20 @@ export class InternalProductFormOptionsControl extends InternalControl {
   /** What the merchant is done with, whose mistakes show: see `isShown`. */
   private __shown: string[] = [];
 
-  /** The position of the option whose editor is open. */
+  /** The position of the option the dialog edits. */
   private __editing: number | null = null;
+
+  /**
+   * The options as the dialog edits them, apart from the form's until Save or Create, with
+   * the edited one at `__editing`. Null while the dialog is closed.
+   */
+  private __draft: ProductOption[] | null = null;
+
+  /** The position in the form's options of the option the dialog edits; null for a new one. */
+  private __origin: number | null = null;
+
+  /** Counts the dialog's openings, so an upload that lands after it closed goes nowhere. */
+  private __session = 0;
 
   /** Whether a value's price and weight fields are open, by the value's path. */
   private __amountsOpen: Record<string, boolean> = {};
@@ -144,128 +195,183 @@ export class InternalProductFormOptionsControl extends InternalControl {
     const options = this.__options;
     const locked = this.disabled || this.readonly;
     const errors = validateOptions(options, this.modifierNames);
-    const error = (path: string) => {
-      const found = errors.find((e: CatalogError) => e.path === path);
-      if (!found) return undefined;
-      // A wrong value shows at once; a missing one only once the merchant is done with it.
-      const missing = found.code.endsWith('_required');
-      return missing && !isShown(path, this.__shown) ? undefined : this.t(found.code);
-    };
+    const error = this.__errorOf(errors);
+    const draft = this.__draft;
+    const draftError = this.__errorOf(draft ? validateOptions(draft, this.modifierNames) : []);
+    const creating = this.__origin === null;
 
-    const note = error('options')
-      ? html`<p class="text-s text-error" data-testid="options-error">${error('options')}</p>`
-      : options.length >= LIMITS.options
-      ? html`<p class="text-s text-secondary">${this.t('limit_reached')}</p>`
-      : this.variants.length > 0
-      ? html`<p class="text-s text-secondary" data-testid="options-locked">
-          ${this.t('has_variants')}
-        </p>`
-      : '';
-    const editing = this.__editing === null ? undefined : options[this.__editing];
-    const editingIsNew = !!editing && !this.savedOptions.some(o => o.name === editing.name);
+    const shownMistake = errors.some(e => !!error(e.path));
 
+    // One option per dialog, edited apart from the form until Save or Create.
     const dialog = html`
       <foxy-internal-product-form-dialog
         infer=""
         data-testid="option-dialog"
-        header=${editingIsNew ? 'new_option' : 'option_header'}
+        header=${creating ? 'new_option' : 'option_header'}
+        save-key=${creating ? 'create' : 'save'}
         alert
         wide
         closable
+        editable
         .nucleon=${this.nucleon}
-        .content=${() =>
-          editing && this.__editing !== null
-            ? html`
-                <div class="grid gap-m" @focusout=${this.__handleFocusOut}>
-                  ${this.__renderOptionEditor(
-                    editing,
-                    this.__editing,
-                    options.length,
-                    locked,
-                    error,
-                    this.__removedValues(editing)
-                  )}
-                </div>
-              `
-            : html``}
-        @hide=${() => this.__closeEditor()}
+        .beforeSave=${() => this.__canSave()}
+        .content=${() => {
+          const index = this.__editing;
+          const option = index === null ? undefined : draft?.[index];
+          if (index === null || !draft || !option) return html``;
+          return html`
+            <div class="grid gap-m" @focusout=${this.__handleFocusOut}>
+              ${this.__renderOptionEditor(
+                option,
+                index,
+                draft.length,
+                locked,
+                draftError,
+                this.__removedValues(option)
+              )}
+            </div>
+          `;
+        }}
+        @hide=${(evt: CustomEvent<{ cancelled: boolean }>) =>
+          this.__handleHide(evt.detail.cancelled)}
       >
       </foxy-internal-product-form-dialog>
     `;
-    if (this.layout === 'editor') {
-      // Without the list, the note names each option with a mistake, and opens its editor.
-      const mistakes = options
-        .map((option, index) => {
-          const found = errors.find(e => e.path.startsWith(`options.${index}.`));
-          return { option, index, text: found && error(found.path) };
-        })
-        .filter(mistake => mistake.text);
 
-      return html`
-        ${error('options') || mistakes.length
+    // Named options make the SKU pattern; one still unnamed isn't part of it yet.
+    const named = options.filter(option => option.name);
+    const form = this.nucleon as ProductForm | null;
+    const skuError =
+      form?.skuPattern && named.length ? skuPatternError(form.skuPattern, named) : null;
+    const names = options.map(option => option.label || option.name || this.t('new_option'));
+
+    // One box of rows: the options, then the SKU pattern of the variants a save makes.
+    return html`
+      <foxy-internal-summary-control
+        infer=""
+        data-testid="options-box"
+        .label=${''}
+        .helperText=${''}
+      >
+        <div>
+          ${options.length
+            ? html`
+                <div class="flex items-center gap-m" data-testid="options-row">
+                  <span class="flex-shrink-0 leading-xs">
+                    <span class="block">${this.t('label')}</span>
+                    <span class="block text-xs text-secondary" data-testid="options-helper">
+                      ${this.t('row_helper_text', { limit: LIMITS.options })}
+                    </span>
+                  </span>
+                  <div class="pd-option-chips">
+                    ${options.map((option, index) => {
+                      const mistake = errors.find(e => e.path.startsWith(`options.${index}.`));
+                      const shown = mistake ? error(mistake.path) : undefined;
+                      return this.__renderOptionChip(names[index], index, locked, shown);
+                    })}
+                    ${locked
+                      ? ''
+                      : html`
+                          <button
+                            type="button"
+                            class="pd-option-chip pd-option-chip-add"
+                            data-testid="add-option-chip"
+                            aria-haspopup="dialog"
+                            title=${options.length >= LIMITS.options ? this.t('limit_reached') : ''}
+                            ?disabled=${options.length >= LIMITS.options}
+                            @click=${(evt: Event) =>
+                              this.addOption(evt.currentTarget as HTMLElement)}
+                          >
+                            ${this.t('add_short')} ${inlineIcon('add', 'add-option-chip-icon')}
+                          </button>
+                        `}
+                  </div>
+                </div>
+              `
+            : html`
+                <button
+                  type="button"
+                  class="pd-row-button"
+                  data-testid="add-options"
+                  aria-haspopup="dialog"
+                  ?disabled=${locked}
+                  @click=${(evt: Event) => this.addOption(evt.currentTarget as HTMLElement)}
+                >
+                  <span class="text-primary font-medium">
+                    ${this.t('add_options')} ${inlineIcon('add', 'add-options-icon')}
+                  </span>
+                </button>
+              `}
+          ${error('options')
+            ? html`<p class="text-xs text-error" role="alert" data-testid="options-error">
+                ${error('options')}
+              </p>`
+            : shownMistake
+            ? html`<p class="text-xs text-error" role="alert" data-testid="options-need-fixing">
+                ${this.t('need_fixing')}
+              </p>`
+            : ''}
+        </div>
+        ${named.length && form
           ? html`
-              <div class="grid gap-xs text-s text-error" data-testid="options-error">
-                ${error('options') ? html`<p>${error('options')}</p>` : ''}
-                ${mistakes.map(({ option, index, text }) => {
-                  const name = option.label || option.name || this.t('new_option');
-                  return html`
-                    <p data-testid="option-error">
-                      ${locked
-                        ? html`<span class="font-medium">${name}</span>`
-                        : html`
-                            <button
-                              type="button"
-                              class="font-medium underline"
-                              data-testid="manage-option"
-                              aria-haspopup="dialog"
-                              @click=${(evt: Event) =>
-                                this.openEditor(index, evt.currentTarget as HTMLElement)}
-                            >
-                              ${name}
-                            </button>
-                          `}
-                      ${text}
-                    </p>
-                  `;
-                })}
+              <div>
+                <foxy-internal-text-control
+                  layout="summary-item"
+                  infer="sku_pattern"
+                  data-testid="sku-pattern"
+                  placeholder=${defaultSkuPattern(named)}
+                  .helperText=${''}
+                  .getValue=${() => form.skuPattern}
+                  .setValue=${(value: string) => {
+                    form.skuPattern = value;
+                    this.requestUpdate();
+                  }}
+                >
+                </foxy-internal-text-control>
+                ${skuError
+                  ? html`<p class="text-xs text-error" data-testid="sku-pattern-error">
+                      ${this.t(skuError)}
+                    </p>`
+                  : ''}
               </div>
             `
           : ''}
-        ${this.__renderRemovedOptions(options, locked)} ${dialog}
-      `;
-    }
-
-    return html`
-      <div class="leading-s mb-s">
-        <p class="font-medium text-body text-l" data-testid="options-title">${this.t('label')}</p>
-        ${note}
-      </div>
-
-      <foxy-internal-summary-control infer="" data-testid="options" .label=${''} .helperText=${''}>
-        ${options.map((option, index) => this.__renderOption(option, index, locked, error, errors))}
-        ${this.__renderRemovedOptions(options, locked)}
-        ${locked
-          ? ''
-          : html`
-              <div class="flex flex-wrap items-center" style="gap: 0.75rem">
-                <foxy-internal-button
-                  theme="tertiary-inline"
-                  class="text-m"
-                  data-testid="add-option"
-                  aria-haspopup="dialog"
-                  ?disabled=${options.length >= LIMITS.options || this.variants.length > 0}
-                  @click=${(evt: Event) => this.addOption(evt.currentTarget as HTMLElement)}
-                >
-                  ${this.t('add_option')} ${inlineIcon('add', 'add-option-icon')}
-                </foxy-internal-button>
-                <span class="text-s text-secondary" data-testid="options-used">
-                  ${this.t('used', { count: options.length, limit: LIMITS.options })}
-                </span>
-              </div>
-            `}
       </foxy-internal-summary-control>
 
       ${dialog}
+    `;
+  }
+
+  /** An option as a chip: a click opens its editor, its × removes it. Red with a mistake shown. */
+  private __renderOptionChip(name: string, index: number, locked: boolean, mistake?: string) {
+    return html`
+      <span
+        class="pd-option-chip ${mistake ? 'pd-option-chip-invalid' : ''}"
+        data-testid="option-chip"
+        title=${mistake ?? ''}
+      >
+        <button
+          type="button"
+          data-testid="option-chip-open"
+          aria-haspopup="dialog"
+          aria-invalid=${mistake ? 'true' : 'false'}
+          ?disabled=${locked}
+          @click=${(evt: Event) => this.openEditor(index, evt.currentTarget as HTMLElement)}
+        >
+          ${name}
+        </button>
+        <button
+          type="button"
+          class="pd-option-chip-remove"
+          data-testid="option-chip-remove"
+          aria-label=${this.t('remove_named', { option: name })}
+          title=${this.t('remove_named', { option: name })}
+          ?disabled=${locked}
+          @click=${() => this.__setOptions(this.__options.filter((_, i) => i !== index))}
+        >
+          ${inlineIcon('remove', 'option-chip-remove-icon')}
+        </button>
+      </span>
     `;
   }
 
@@ -285,42 +391,6 @@ export class InternalProductFormOptionsControl extends InternalControl {
     return this.variants.filter(v => v.option_values?.[option]?.toLowerCase() === wanted).length;
   }
 
-  /** A saved option the edit removes altogether, with the variants that go with it. */
-  private __renderRemovedOptions(options: ProductOption[], locked: boolean) {
-    const removed = this.savedOptions.filter(saved => !options.some(o => o.name === saved.name));
-    return removed.map(option => {
-      const used = this.variants.filter(v => v.option_values?.[option.name] !== undefined).length;
-      return html`
-        <div
-          class="flex flex-wrap items-center bg-error-10 text-s"
-          style="gap: 0.75rem"
-          data-testid="removed-option"
-        >
-          <span class="flex-1" style="text-decoration: line-through">
-            ${option.label || option.name}
-          </span>
-          <span class="text-error">
-            ${used ? this.t('removed_used', { count: used }) : this.t('removed_unused')}
-          </span>
-          <button
-            class="text-primary font-medium"
-            type="button"
-            data-testid="undo-option"
-            ?disabled=${locked || options.length >= LIMITS.options}
-            @click=${() => {
-              const index = this.savedOptions.indexOf(option);
-              const restored = [...options];
-              restored.splice(Math.min(index, restored.length), 0, option);
-              this.__setOptions(restored);
-            }}
-          >
-            ${this.t('undo')}
-          </button>
-        </div>
-      `;
-    });
-  }
-
   /** The saved values an edit removes from an option. */
   private __removedValues(option: ProductOption): ProductOptionValue[] {
     const values = option.values ?? [];
@@ -328,87 +398,6 @@ export class InternalProductFormOptionsControl extends InternalControl {
     return (saved?.values ?? []).filter(
       v => !values.some(kept => kept.value.toLowerCase() === v.value.toLowerCase())
     );
-  }
-
-  /** An option's row: its name and values. A click anywhere in it opens its editor. */
-  private __renderOption(
-    option: ProductOption,
-    index: number,
-    locked: boolean,
-    error: (path: string) => string | undefined,
-    errors: CatalogError[]
-  ) {
-    const path = `options.${index}`;
-    const values = option.values ?? [];
-    const removedValues = this.__removedValues(option);
-    const mistake = errors.find(e => e.path.startsWith(`${path}.`));
-    const shownMistake = mistake && error(mistake.path);
-    const swatch = (value: ProductOptionValue) =>
-      value.color && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value.color)
-        ? html`<span
-            class="inline-block rounded-full flex-shrink-0"
-            style="width: 0.75rem; height: 0.75rem; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.2); background: ${value.color}"
-          ></span>`
-        : '';
-    const content = html`
-      <span class="font-medium" style="min-width: 5.5rem" data-testid="option-title">
-        ${option.label || option.name || this.t('new_option')}
-      </span>
-      <span class="flex flex-wrap flex-1" style="gap: 0.375rem; min-width: 12rem">
-        ${values
-          .filter(value => value.value)
-          .map(
-            value => html`
-              <span
-                class="inline-flex items-center rounded-s bg-contrast-10 text-s"
-                style="gap: 0.375rem; height: 1.625rem; padding: 0 0.625rem"
-                data-testid="value-chip"
-              >
-                ${swatch(value)}${value.label || value.value}
-              </span>
-            `
-          )}
-      </span>
-    `;
-
-    return html`
-      <div
-        class="${locked ? 'grid' : 'pd-option'}"
-        style=${locked ? 'gap: 0.375rem' : ''}
-        data-testid="option"
-        @click=${(evt: Event) => {
-          if (locked) return;
-          const row = evt.currentTarget as HTMLElement;
-          const opener = row.querySelector<HTMLElement>('[data-testid="manage-option"]');
-          if (opener) this.openEditor(index, opener);
-        }}
-      >
-        ${locked
-          ? html`<div class="flex flex-wrap items-center" style="gap: 0.75rem">${content}</div>`
-          : html`
-              <button
-                type="button"
-                class="pd-option-open"
-                data-testid="manage-option"
-                aria-haspopup="dialog"
-                aria-label=${this.t('manage_option', { option: option.label || option.name })}
-              >
-                ${content}
-              </button>
-            `}
-        ${shownMistake
-          ? html`<p class="text-s text-error" data-testid="option-error">${shownMistake}</p>`
-          : ''}
-        ${removedValues.length
-          ? html`<p class="text-s text-error" data-testid="removed-values-note">
-              ${this.t('removed_values', {
-                count: removedValues.length,
-                values: removedValues.map(v => v.label || v.value).join(', '),
-              })}
-            </p>`
-          : ''}
-      </div>
-    `;
   }
 
   private __renderOptionEditor(
@@ -423,12 +412,12 @@ export class InternalProductFormOptionsControl extends InternalControl {
     const values = option.values ?? [];
     const saved = this.savedOptions.find(o => o.name === option.name);
     const setOption = (changed: ProductOption) =>
-      this.__setOptions(this.__options.map((v, i) => (i === index ? changed : v)));
+      this.__setDraft(this.__working.map((v, i) => (i === index ? changed : v)));
     const setValue = (valueIndex: number, changed: ProductOptionValue) =>
       setOption({ ...option, values: values.map((v, i) => (i === valueIndex ? changed : v)) });
 
     return html`
-      <div class="grid gap-m border-t border-contrast-10 pt-m" data-testid="option-editor">
+      <div class="grid gap-m" data-testid="option-editor">
         <div
           class="grid gap-s"
           style="grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr))"
@@ -537,14 +526,17 @@ export class InternalProductFormOptionsControl extends InternalControl {
             t: key => this.t(`${key}_option`),
             testid: 'option-actions',
             onMove: (from, to) => {
-              // The editor moves with its option.
-              this.__setOptions(move(this.__options, from, to));
+              // The editor moves with its option; the move waits for Save like the rest.
+              this.__setDraft(move(this.__working, from, to));
               this.__editing = to;
             },
             onRemove: () => {
+              // Removing doesn't wait for Save, and leaves the dialog nothing to show.
+              const origin = this.__origin;
+              this.__draft = null;
               this.__editing = null;
-              this.__setOptions(this.__options.filter((_, i) => i !== index));
-              this.__dialog?.hide();
+              if (origin !== null) this.__setOptions(this.__options.filter((_, i) => i !== origin));
+              void this.__dialog?.hide(true);
             },
           })}
         </div>
@@ -779,7 +771,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
   updated(changes: Map<keyof this, unknown>): void {
     super.updated(changes);
     // Once nothing is wrong, a field added later starts out unmarked again.
-    if (this.__shown.length && !validateOptions(this.__options, this.modifierNames).length) {
+    if (this.__shown.length && !validateOptions(this.__working, this.modifierNames).length) {
       this.__shown = [];
     }
     if (!this.__focusNext) return;
@@ -805,19 +797,21 @@ export class InternalProductFormOptionsControl extends InternalControl {
     if (!form || !file) return;
 
     const [, optionIndex, , valueIndex] = path.split('.').map(Number);
-    const before = this.__options[optionIndex]?.values[valueIndex];
+    const session = this.__session;
+    const before = this.__working[optionIndex]?.values[valueIndex];
     this.__uploadError = '';
     this.__uploading = path;
 
     try {
       const src = await form.uploadImage(file);
-      // The list may have changed while the file was on its way.
-      const options = this.__options;
+      // The dialog may have closed, or the list changed, while the file was on its way.
+      if (session !== this.__session) return;
+      const options = this.__working;
       const value = options[optionIndex]?.values[valueIndex];
       if (!value || value.value !== before?.value) return;
       const values = [...options[optionIndex].values];
       values[valueIndex] = { ...value, image: { ...value.image, src } };
-      this.__setOptions(options.map((o, i) => (i === optionIndex ? { ...o, values } : o)));
+      this.__setDraft(options.map((o, i) => (i === optionIndex ? { ...o, values } : o)));
     } catch (err) {
       this.__uploadTooLarge = err instanceof ImageTooLargeError;
       this.__uploadError = path;
@@ -839,8 +833,8 @@ export class InternalProductFormOptionsControl extends InternalControl {
 
   private async __addValue(index: number) {
     this.__commitField();
-    this.__setOptions(
-      this.__options.map((option, i) =>
+    this.__setDraft(
+      this.__working.map((option, i) =>
         i === index ? { ...option, values: [...(option.values ?? []), { value: '' }] } : option
       )
     );
@@ -861,44 +855,88 @@ export class InternalProductFormOptionsControl extends InternalControl {
     return (this.__dialog?.renderRoot ?? this.renderRoot) as ShadowRoot;
   }
 
+  /** Opens the dialog, unless it's open. Focus returns to `opener` when it closes. */
+  private async __show(opener?: HTMLElement) {
+    const dialog = this.__dialog;
+    if (dialog && !dialog.open) await dialog.show(opener);
+  }
+
   /**
-   * Opens the editor of the option at `index`. Focus returns to `opener` when
-   * it closes. With `focusNewValue`, the option gains an empty value that takes focus.
+   * Opens the dialog on the option at `index`, whose edits wait for Save. Focus returns to
+   * `opener` when it closes. With `focusNewValue`, the option gains an empty value that takes focus.
    */
-  async openEditor(index: number, opener: HTMLElement, focusNewValue = false): Promise<void> {
-    this.__commitField();
-    this.__editing = index;
-    await this.__dialog?.show(opener);
+  async openEditor(index: number, opener?: HTMLElement, focusNewValue = false): Promise<void> {
+    this.__start([...this.__options], index, index);
+    await this.__show(opener);
     if (focusNewValue) await this.__addValue(index);
   }
 
-  /** Adds an empty option and opens its editor. */
-  async addOption(opener: HTMLElement): Promise<void> {
+  /** Opens the dialog on a new, empty option, which Create adds. */
+  async addOption(opener?: HTMLElement): Promise<void> {
+    const draft = [...this.__options, { name: '', values: [{ value: '' }] }];
+    this.__start(draft, draft.length - 1, null);
+    await this.__show(opener);
+  }
+
+  private __start(draft: ProductOption[], editing: number, origin: number | null) {
     this.__commitField();
-    const index = this.__options.length;
-    this.__setOptions([...this.__options, { name: '', values: [{ value: '' }] }]);
-    await (this.nucleon as LitElement | null)?.updateComplete;
-    await this.updateComplete;
-    await this.openEditor(index, opener);
+    this.__session++;
+    this.__draft = draft;
+    this.__editing = editing;
+    this.__origin = origin;
+  }
+
+  /** Save and Create wait while the edited option has a mistake, and show all of them. */
+  private __canSave(): boolean {
+    this.__commitField();
+    const editing = this.__editing;
+    const wrong = validateOptions(this.__working, this.modifierNames).some(
+      e => e.path === 'options' || e.path.startsWith(`options.${editing}.`)
+    );
+    if (wrong) this.__shown = [''];
+    return !wrong;
   }
 
   /**
-   * Closing the editor shows what is wrong with its option in the list. A new
-   * option left as it was added goes away.
+   * Save or Create puts the dialog's options in the form; anything else that closes the
+   * dialog drops them. A new option left as it was added isn't created.
    */
-  private __closeEditor() {
-    const index = this.__editing;
+  private __handleHide(cancelled: boolean) {
+    const draft = this.__draft;
+    const editing = this.__editing;
+    this.__draft = null;
     this.__editing = null;
-    if (index === null) return;
-    const option = this.__options[index];
-    if (!option) return;
-    const saved = this.savedOptions.some(o => o.name === option.name);
-    const untouched = !option.name && !option.label && option.values.every(v => !v.value);
-    if (!saved && untouched) {
-      this.__setOptions(this.__options.filter((_, i) => i !== index));
-    } else {
-      this.__shown = [...this.__shown, `options.${index}`];
-    }
+    this.__session++;
+    if (cancelled || !draft || editing === null) return;
+    const option = draft[editing];
+    const untouched =
+      this.__origin === null &&
+      !!option &&
+      !option.name &&
+      !option.label &&
+      option.values.every(v => !v.value);
+    this.__setOptions(untouched ? draft.filter((_, i) => i !== editing) : draft);
+  }
+
+  /** The options the editor works on: the dialog's while it's open, else the form's. */
+  private get __working(): ProductOption[] {
+    return this.__draft ?? this.__options;
+  }
+
+  private __setDraft(options: ProductOption[]) {
+    if (this.__draft) this.__draft = options;
+    else this.__setOptions(options);
+  }
+
+  /** What is wrong at a path, as the merchant should see it now. */
+  private __errorOf(errors: CatalogError[]) {
+    return (path: string): string | undefined => {
+      const found = errors.find(e => e.path === path);
+      if (!found) return undefined;
+      // A wrong value shows at once; a missing one only once the merchant is done with it.
+      const missing = found.code.endsWith('_required');
+      return missing && !isShown(path, this.__shown) ? undefined : this.t(found.code);
+    };
   }
 
   private get __options(): ProductOption[] {

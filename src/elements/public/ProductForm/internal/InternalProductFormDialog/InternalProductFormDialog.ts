@@ -19,6 +19,7 @@ export class InternalProductFormDialog extends Dialog {
     return {
       ...super.properties,
       content: { attribute: false },
+      beforeSave: { attribute: false },
       nucleon: { attribute: false },
     };
   }
@@ -30,11 +31,19 @@ export class InternalProductFormDialog extends Dialog {
   /** Renders the panel's body. */
   content: (() => TemplateResult) | null = null;
 
+  /** Asked before Save closes the dialog: false keeps it open, such as to show what is wrong. */
+  beforeSave: (() => boolean) | null = null;
+
   /** The form the controls in the panel belong to. */
   nucleon: NucleonElement<any> | null = null;
 
   render(): TemplateResult {
     return super.render(() => this.content?.() ?? html``);
+  }
+
+  async save(): Promise<void> {
+    if (this.beforeSave && !this.beforeSave()) return;
+    await super.save();
   }
 
   updated(changes: Map<keyof this, unknown>): void {

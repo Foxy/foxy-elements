@@ -378,11 +378,13 @@ export function parseWeight(value: string): number | string | undefined {
   return Number.isFinite(number) ? number : value;
 }
 
-/** Plus, up and down arrows, and a check, drawn on the 16px grid the form's icons use. */
+/** Plus, up and down arrows, a check and a pencil, drawn on the 16px grid the form's icons use. */
 export const INLINE_ICONS = {
   add: 'M8 3v10M3 8h10',
   reorder: 'M5 13V3M2.5 5.5 5 3l2.5 2.5M11 3v10M8.5 10.5 11 13l2.5-2.5',
   done: 'M3 8.5 6.5 12 13 4.5',
+  details: 'M10 3.5 12.5 6 6 12.5H3.5V10z',
+  remove: 'M4.5 4.5 11.5 11.5M11.5 4.5 4.5 11.5',
 };
 
 /**

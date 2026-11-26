@@ -6,7 +6,6 @@ import type { Rels } from '@foxy.io/sdk/backend';
 import type { ListedCollection } from '../ProductList/listing';
 import type { DescriptionPreview } from './internal/InternalProductFormDescriptionPreviewControl/InternalProductFormDescriptionPreviewControl';
 import type { InternalSummaryControl } from '../../internal/InternalSummaryControl/InternalSummaryControl';
-import type { InternalProductFormOptionsControl } from './internal/InternalProductFormOptionsControl/InternalProductFormOptionsControl';
 import type { FormDialog } from '../FormDialog/FormDialog';
 import type {
   Data,
@@ -56,7 +55,7 @@ type SectionKey =
   | 'general'
   | 'inventory'
   | 'stock-rules'
-  | 'combinations'
+  | 'variants'
   | 'modifiers'
   | 'properties'
   | 'storefront';
@@ -429,19 +428,6 @@ export class ProductForm extends Base<Data> {
       this.form.definition?.category_code,
   });
 
-  private readonly __handleEditOption = (
-    evt: CustomEvent<{ index: number; newValue: boolean; opener: HTMLElement }>
-  ) => {
-    const { index, newValue, opener } = evt.detail;
-    const count = this.form.definition?.options?.length ?? 0;
-    if (!Number.isInteger(index) || index < 0 || index >= count) return;
-    void this.__editableOptionsControl?.openEditor(index, opener, newValue);
-  };
-
-  private readonly __handleAddOption = (evt: CustomEvent<{ opener: HTMLElement }>) => {
-    void this.__editableOptionsControl?.addOption(evt.detail.opener);
-  };
-
   private readonly __handleOpenVariant = (
     evt: CustomEvent<{ href: string; opener: HTMLElement }>
   ) => {
@@ -452,7 +438,8 @@ export class ProductForm extends Base<Data> {
     void dialog.show(evt.detail.opener);
   };
 
-  private readonly __handleMakeWithDetails = async (
+  /** Opens the variant form to make a combination now, filled in as the save would make it. */
+  private readonly __handleMakeVariant = async (
     evt: CustomEvent<{ values: Combination; opener: HTMLElement }>
   ) => {
     const dialog = this.__variantDialog;
@@ -829,45 +816,48 @@ export class ProductForm extends Base<Data> {
       ${isVariant || isTemplate
         ? ''
         : this.__renderSection(
-            'combinations',
-            // The control draws its own title. Options are edited in the options control's
-            // dialog, and a variant opens in its own form, which saves on its own.
+            'variants',
+            // The combinations come first. A variant opens in its own form, which saves on its own.
             html`
-              <foxy-internal-product-form-combinations-control
-                infer="combinations"
-                @combinations-edit-option=${this.__handleEditOption}
-                @combinations-add-option=${this.__handleAddOption}
-                @combinations-open-variant=${this.__handleOpenVariant}
-                @combinations-make-with-details=${this.__handleMakeWithDetails}
-              >
-              </foxy-internal-product-form-combinations-control>
+              ${this.form.definition?.options?.length
+                ? html`
+                    <foxy-internal-product-form-combinations-control
+                      infer="combinations"
+                      @combinations-open-variant=${this.__handleOpenVariant}
+                      @combinations-make-variant=${this.__handleMakeVariant}
+                    >
+                    </foxy-internal-product-form-combinations-control>
+                  `
+                : ''}
 
               <foxy-internal-product-form-options-control
                 infer="options"
-                layout="editor"
                 .modifierNames=${modifierNames}
                 .savedOptions=${this.__variants?.options ?? this.savedOptions}
                 .variants=${this.variants}
               >
               </foxy-internal-product-form-options-control>
 
-              <foxy-form-dialog
-                infer="variant-dialog"
-                data-testid="variant-dialog"
-                form="foxy-product-form"
-                parent=${ifDefined(this.data?._links['fx:product_variants']?.href)}
-                wide
-                .props=${{
-                  // A variant's form reads this form's own text.
-                  'ns': NS,
-                  '.parentProduct': this.data,
-                  '.itemCategories': this.itemCategories,
-                  '.currencyCode': this.currencyCode,
-                }}
-              >
-              </foxy-form-dialog>
-            `,
-            false
+              ${this.form.definition?.options?.length
+                ? html`
+                    <foxy-form-dialog
+                      infer="variant-dialog"
+                      data-testid="variant-dialog"
+                      form="foxy-product-form"
+                      parent=${ifDefined(this.data?._links['fx:product_variants']?.href)}
+                      wide
+                      .props=${{
+                        // A variant's form reads this form's own text.
+                        'ns': NS,
+                        '.parentProduct': this.data,
+                        '.itemCategories': this.itemCategories,
+                        '.currencyCode': this.currencyCode,
+                      }}
+                    >
+                    </foxy-form-dialog>
+                  `
+                : ''}
+            `
           )}
       ${this.__renderSection(
         'modifiers',
@@ -1396,12 +1386,16 @@ export class ProductForm extends Base<Data> {
   private async __reloadVariants() {
     if (!this.data) return;
     this.__variants = await this.__loadVariants(this.data);
-    // A variant marked for deletion may be gone already, deleted elsewhere.
+    // A variant marked for deletion may be gone already, deleted elsewhere, and a
+    // combination to make may have been made already, in the variant form.
     const marked = this.__marked.filter(href =>
       this.variants.some(v => v._links.self.href === href)
     );
-    if (marked.length === this.__marked.length) return;
+    const made = new Set(this.variants.map(v => combinationKey(v.option_values ?? {})));
+    const ticked = this.__ticked.filter(tick => !made.has(combinationKey(tick.values)));
+    if (marked.length === this.__marked.length && ticked.length === this.__ticked.length) return;
     this.__marked = marked;
+    this.__ticked = ticked;
     this.__pendingChanged();
   }
 
@@ -2138,16 +2132,7 @@ export class ProductForm extends Base<Data> {
     return { sku: skuForCombination(pattern, product.sku, options, values), option_values: values };
   }
 
-  /** The options control, unless it can't be edited now: while the save runs, or locked. */
-  private get __editableOptionsControl(): InternalProductFormOptionsControl | null {
-    const control = this.renderRoot.querySelector<InternalProductFormOptionsControl>(
-      'foxy-internal-product-form-options-control'
-    );
-    if (!control || this.combinationsSaving || control.disabled || control.readonly) return null;
-    return control;
-  }
-
-  /** The dialog a variant opens in, or is made in with details. */
+  /** The dialog a variant opens in. */
   private get __variantDialog(): FormDialog | null {
     return this.renderRoot.querySelector<FormDialog>('[data-testid="variant-dialog"]');
   }
