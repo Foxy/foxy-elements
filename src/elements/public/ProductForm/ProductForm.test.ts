@@ -307,8 +307,9 @@ describe('ProductForm', () => {
 
       for (const section of sections) {
         const key = section.dataset.testid!.replace('section-', '');
-        // General is the product itself; Modifiers draws its own title, as images do.
-        const titled = !['general', 'modifiers'].includes(key);
+        // General is the product itself; Modifiers draws its own title, as images do; the
+        // Properties and Tags lists carry their own titles.
+        const titled = !['general', 'modifiers', 'properties'].includes(key);
         // Inventory keeps its title, without a description.
         const described = titled && key !== 'inventory';
         expect(section).to.have.attribute('layout', 'section');
@@ -375,27 +376,299 @@ describe('ProductForm', () => {
       expect(element.form.product_type).to.equal('standalone');
     });
 
-    it('edits properties as lists of values, saving a single value as a string', async () => {
-      const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
-      element.edit({ definition: { name: 'Tee', properties: { material: 'Organic cotton' } } });
-      const control = element.renderRoot.querySelector(
-        'foxy-internal-array-map-control[infer="properties"]'
-      ) as HTMLElement & {
-        getValue: () => Record<string, string[]>;
-        setValue: (v: Record<string, string[]>) => void;
+    describe('properties', () => {
+      type Props = HTMLElement & {
+        updateComplete: Promise<unknown>;
+        renderRoot: ShadowRoot;
       };
+      type Row = Props & { getValue: () => string };
 
-      expect(control.getValue()).to.deep.equal({ material: ['Organic cotton'] });
+      async function mount(readonly = false) {
+        const element = await fixture<ProductForm>(
+          html`<foxy-product-form ?readonly=${readonly}></foxy-product-form>`
+        );
+        element.edit({
+          definition: {
+            name: 'Tee',
+            properties: { material: 'Organic cotton', care: ['Machine wash', 'Line dry'] },
+          },
+        });
+        const control = element.renderRoot.querySelector(
+          'foxy-internal-product-form-properties-control[infer="properties"]'
+        ) as Props;
+        const settle = async () => {
+          await element.requestUpdate();
+          await control.updateComplete;
+          await dialog().updateComplete;
+        };
+        const dialog = () =>
+          control.renderRoot.querySelector('[data-testid="property-dialog"]') as Props & {
+            open: boolean;
+            hide: (cancelled?: boolean) => Promise<void>;
+          };
+        const all = (id: string) =>
+          [control.renderRoot, dialog().renderRoot].flatMap(root =>
+            Array.from(root.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`))
+          );
+        const type = async (id: string, index: number, value: string) => {
+          const row = all(id)[index] as Row;
+          await row.updateComplete;
+          const input = row.renderRoot.querySelector('input')!;
+          input.value = value;
+          input.dispatchEvent(new Event('input'));
+          await settle();
+        };
+        const click = async (id: string, index = 0) => {
+          all(id)[index].click();
+          await settle();
+          await settle();
+        };
+        const props = () => element.form.definition?.properties;
+        // The values are the shared editable list: typed into its input, added with Enter.
+        const list = () =>
+          dialog().renderRoot.querySelector('[data-testid="property-value-list"]') as Props & {
+            getValue: () => string[];
+          };
+        const values = () => list().getValue();
+        const addValue = async (text: string) => {
+          await list().updateComplete;
+          // The last input adds; the ones before it edit values in place.
+          const inputs = list().renderRoot.querySelectorAll('input');
+          const input = inputs[inputs.length - 1];
+          input.value = text;
+          input.dispatchEvent(new InputEvent('input'));
+          input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+          await settle();
+          await settle();
+        };
+        const handles = () =>
+          Array.from(list().renderRoot.querySelectorAll<HTMLElement>('[data-testid="handle"]'));
+        const format = () =>
+          all('property-format')[0] as HTMLElement & {
+            getValue: () => string;
+            setValue: (value: string) => void;
+          };
+        const setFormat = async (value: 'single' | 'multiple') => {
+          format().setValue(value);
+          await settle();
+          await settle();
+        };
+        return {
+          element,
+          control,
+          dialog,
+          all,
+          type,
+          click,
+          settle,
+          props,
+          list,
+          values,
+          addValue,
+          handles,
+          format,
+          setFormat,
+        };
+      }
 
-      control.setValue({ material: ['Organic cotton'], care: ['Machine wash', 'Line dry'] });
-      expect(element.form.definition?.properties).to.deep.equal({
-        material: 'Organic cotton',
-        care: ['Machine wash', 'Line dry'],
+      it('lists each property with its values', async () => {
+        const { all } = await mount();
+        expect(all('property').map(row => row.dataset.name)).to.deep.equal(['material', 'care']);
+        expect(all('property-name').map(n => n.textContent!.trim())).to.deep.equal([
+          'material',
+          'care',
+        ]);
+        expect(all('property-values').map(n => n.textContent!.trim())).to.deep.equal([
+          'Organic cotton',
+          'Machine wash, Line dry',
+        ]);
+        // As a two-line card: the values wrap when narrow, and are body-sized on one line when wide.
+        const subtitle = all('property-values')[0];
+        expect(subtitle).to.have.class('sm-text-m');
+        expect(subtitle).to.have.class('sm-truncate');
+        expect(subtitle).to.not.have.class('truncate');
+        expect(subtitle.parentElement).to.have.class('sm-flex');
+
+        // Collapsed until opened, as Tags are, with the count in its title.
+        const list = all('properties')[0] as HTMLElement & {
+          layout: string;
+          label: string;
+          count: number;
+          open: boolean;
+        };
+        expect(list.getAttribute('layout')).to.equal('details');
+        expect(list.label).to.equal('label');
+        expect(list.count).to.equal(2);
+        expect(list.open).to.be.false;
       });
 
-      control.setValue({});
-      expect(element.form.definition).to.not.have.property('properties');
-      expect(element.form.definition?.name).to.equal('Tee');
+      it('edits a property in place, on Save', async () => {
+        const { all, type, click, props, dialog, list, values, addValue, format, setFormat } =
+          await mount();
+        await click('property-open', 0);
+        expect(dialog().open).to.be.true;
+        // Stored as a string, it opens as a single value, below Name in the same group.
+        expect(format().getValue()).to.equal('single');
+        expect(format().parentElement!.dataset.testid).to.equal('property-fields');
+        // The single value has a group of its own, without a title.
+        const single = all('property-value')[0].closest('foxy-internal-summary-control')!;
+        expect(single.getAttribute('data-testid')).to.equal('property-single-value');
+        expect((single as HTMLElement & { label: string }).label).to.equal('');
+        expect(list(), 'no list for a single value').to.not.exist;
+        expect(
+          (all('property-value')[0] as HTMLElement & { getValue: () => string }).getValue()
+        ).to.equal('Organic cotton');
+
+        await setFormat('multiple');
+        expect(list().localName).to.equal('foxy-internal-editable-list-control');
+        expect(all('property-value'), 'the list replaces the value row').to.be.empty;
+        expect(values()).to.deep.equal(['Organic cotton']);
+        await type('property-name-field', 0, ' fabric ');
+        await addValue('Linen');
+        expect(values()).to.deep.equal(['Organic cotton', 'Linen']);
+        expect(props()).to.have.property('material', 'Organic cotton');
+
+        await click('save-button');
+        expect(dialog().open).to.be.false;
+        expect(props()).to.deep.equal({
+          fabric: ['Organic cotton', 'Linen'],
+          care: ['Machine wash', 'Line dry'],
+        });
+        expect(Object.keys(props()!)).to.deep.equal(['fabric', 'care']);
+        expect(all('property-values')[0].textContent!.trim()).to.equal('Organic cotton, Linen');
+      });
+
+      it('drops the edits on Cancel', async () => {
+        const { type, click, props, dialog } = await mount();
+        await click('property-open', 1);
+        await type('property-name-field', 0, 'upkeep');
+        await dialog().hide(true);
+        expect(props()).to.deep.equal({
+          material: 'Organic cotton',
+          care: ['Machine wash', 'Line dry'],
+        });
+      });
+
+      it('adds a property last, a single value stored as a string', async () => {
+        const { type, click, props, dialog, format } = await mount();
+        await click('add-property');
+        expect(dialog().open).to.be.true;
+        expect(dialog()).to.have.attribute('header', 'new_property');
+        expect(format().getValue(), 'a new one starts single').to.equal('single');
+        await type('property-name-field', 0, 'fit');
+        await type('property-value', 0, 'Slim');
+        await click('save-button');
+        expect(Object.keys(props()!)).to.deep.equal(['material', 'care', 'fit']);
+        expect(props()!.fit).to.equal('Slim');
+      });
+
+      it('keeps Save closed while the name is wrong, and shows why', async () => {
+        const { type, click, props, dialog, all } = await mount();
+        await click('add-property');
+        await click('save-button');
+        expect(dialog().open).to.be.true;
+        expect(all('property-name-field-error')[0]).to.include.text('v8n_name_required');
+
+        await type('property-name-field', 0, 'MATERIAL');
+        expect(all('property-name-field-error')[0]).to.include.text('v8n_name_taken');
+        await type('property-value', 0, 'Wool');
+        await click('save-button');
+        expect(dialog().open).to.be.true;
+
+        await type('property-name-field', 0, 'weave');
+        await click('save-button');
+        expect(dialog().open).to.be.false;
+        expect(props()!.weave).to.equal('Wool');
+      });
+
+      it('removes a property by swipe or from its dialog, and the last one removes properties', async () => {
+        const { element, click, props, dialog } = await mount();
+        await click('property-remove', 0);
+        expect(props()).to.deep.equal({ care: ['Machine wash', 'Line dry'] });
+
+        await click('property-open', 0);
+        await click('remove-property');
+        expect(dialog().open).to.be.false;
+        expect(element.form.definition).to.not.have.property('properties');
+        expect(element.form.definition?.name).to.equal('Tee');
+      });
+
+      it('saves a property with an empty value as an empty string', async () => {
+        const { type, click, props, dialog } = await mount();
+        await click('add-property');
+        await type('property-name-field', 0, 'gift');
+        await click('save-button');
+        expect(dialog().open).to.be.false;
+        expect(props()!.gift).to.equal('');
+      });
+
+      it('reorders values by their drag handles, keeps duplicates, and removes one from the draft only', async () => {
+        const { click, props, list, values, addValue, handles, settle } = await mount();
+        await click('property-open', 1);
+        expect(list().hasAttribute('sortable')).to.be.true;
+        expect(handles()).to.have.length(2);
+
+        handles()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+        await settle();
+        await settle();
+        expect(values()).to.deep.equal(['Line dry', 'Machine wash']);
+        expect(props()!.care, 'only the draft moves').to.deep.equal(['Machine wash', 'Line dry']);
+
+        const edit = list().renderRoot.querySelector<HTMLInputElement>(
+          '[data-testid="item-input"]'
+        )!;
+        edit.value = 'Dry clean';
+        edit.dispatchEvent(new Event('change'));
+        await settle();
+        expect(values(), 'edited in place').to.deep.equal(['Dry clean', 'Machine wash']);
+        edit.value = 'Line dry';
+        edit.dispatchEvent(new Event('change'));
+        await settle();
+
+        await addValue('Line dry');
+        expect(values(), 'a value may repeat').to.deep.equal([
+          'Line dry',
+          'Machine wash',
+          'Line dry',
+        ]);
+
+        const remove = list().renderRoot.querySelectorAll<HTMLButtonElement>('li button')[2];
+        remove.click();
+        await settle();
+        expect(values()).to.deep.equal(['Line dry', 'Machine wash']);
+        expect(props()!.care).to.deep.equal(['Machine wash', 'Line dry']);
+
+        await click('save-button');
+        expect(props()!.care).to.deep.equal(['Line dry', 'Machine wash']);
+      });
+
+      it('keeps a multi-value one as a list, even with one value, and a single one as a string', async () => {
+        const { element, click, props, format, setFormat, values, addValue, settle } =
+          await mount();
+        element.edit({ definition: { ...element.form.definition, properties: { fit: ['Slim'] } } });
+        await settle();
+        await click('property-open', 0);
+        expect(format().getValue()).to.equal('multiple');
+        await click('save-button');
+        expect(props()!.fit, 'still a list').to.deep.equal(['Slim']);
+
+        await click('property-open', 0);
+        await addValue('Regular');
+        expect(values()).to.deep.equal(['Slim', 'Regular']);
+        await setFormat('single');
+        await click('save-button');
+        expect(props()!.fit, 'the first value, as a string').to.equal('Slim');
+      });
+
+      it('offers no edits when read-only', async () => {
+        const { all } = await mount(true);
+        expect(all('add-property')).to.have.length(0);
+        expect(all('property-swipe')).to.have.length(0);
+        expect(all('property-remove')).to.have.length(0);
+        const buttons = all('property-open') as HTMLButtonElement[];
+        expect(buttons).to.have.length(2);
+        buttons.forEach(button => expect(button.disabled).to.be.true);
+      });
     });
 
     it("lists a template's products, filtered by inherit_from_id", async () => {

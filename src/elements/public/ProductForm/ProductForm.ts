@@ -319,31 +319,6 @@ export class ProductForm extends Base<Data> {
     if (typeof id === 'number') params.set('id:not', String(id));
   };
 
-  // definition.properties holds a string or a list of strings per name; the
-  // control edits a list per name.
-  private readonly __propertiesGetValue = () => {
-    const properties = (this.form.definition as ProductDefinition | undefined)?.properties ?? {};
-    return Object.fromEntries(
-      Object.entries(properties).map(([name, value]) => [
-        name,
-        Array.isArray(value) ? value : [String(value)],
-      ])
-    );
-  };
-
-  private readonly __propertiesSetValue = (value: Record<string, string[]>) => {
-    const properties = Object.fromEntries(
-      Object.entries(value).map(([name, values]) => [
-        name,
-        values.length === 1 ? values[0] : values,
-      ])
-    );
-    const definition = { ...(this.form.definition as ProductDefinition | undefined) };
-    if (Object.keys(properties).length) definition.properties = properties;
-    else delete definition.properties;
-    this.edit({ definition });
-  };
-
   // The picker works in hrefs; the product stores collection_id. A collection's
   // href is /product_collections/{id} beside /products/{id} and /stores/{id}.
   private readonly __collectionGetValue = () => {
@@ -830,14 +805,8 @@ export class ProductForm extends Base<Data> {
       ${this.__renderSection(
         'properties',
         html`
-          <foxy-internal-array-map-control
-            infer="properties"
-            .label=${''}
-            .helperText=${''}
-            .getValue=${this.__propertiesGetValue}
-            .setValue=${this.__propertiesSetValue}
-          >
-          </foxy-internal-array-map-control>
+          <foxy-internal-product-form-properties-control infer="properties">
+          </foxy-internal-product-form-properties-control>
 
           <foxy-internal-async-list-control
             layout="details"
@@ -848,7 +817,9 @@ export class ProductForm extends Base<Data> {
             alert
           >
           </foxy-internal-async-list-control>
-        `
+        `,
+        // Its two lists carry their own titles, as Tags does.
+        false
       )}
       ${this.__cartHost &&
       this.data &&

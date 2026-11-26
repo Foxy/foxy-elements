@@ -269,13 +269,29 @@
   },
   "properties": {
     "label": "Properties",
-    "helper_text": "Facts about the product for its page and catalog filters, such as Material: Organic cotton. They aren't added to the cart or the order. A choice the shopper makes is an option or a modifier.",
+    "helper_text": "Facts such as material or fit, shown to shoppers.",
     "v8n_too_long": "Too many properties to save. Remove some.",
-    "delete": "Delete",
+    "add_property": "Add property",
+    "new_property": "New property",
+    "property_header": "Edit property",
+    "name_label": "Name",
+    "value_label": "Value",
+    "format_label": "Format",
+    "format_single": "Single value",
+    "format_multiple": "Multiple values",
     "add_value": "Add value",
-    "option_name": "Property",
-    "rule": "Name",
-    "or": ""
+    "remove": "Remove",
+    "remove_named": "Remove {{name}}",
+    "cancel": "Cancel",
+    "save": "Save",
+    "create": "Create",
+    "close": "Close",
+    "clear": "Clear",
+    "v8n_name_required": "Enter a name.",
+    "v8n_name_taken": "Another property has this name.",
+    "delete": "Delete",
+    "submit": "Add value",
+    "drag": "Drag to reorder, or press the up and down arrow keys"
   },
   "options": {
     "label": "Options",
@@ -808,10 +824,6 @@
     "variants": {
       "title": "Variants",
       "description": "Sell this product in sizes, colors and the like. Each combination has its own SKU, price and stock."
-    },
-    "properties": {
-      "title": "Properties",
-      "description": "Fixed facts shown to shoppers, such as material or fit, and tags. Shoppers never choose them."
     },
     "storefront": {
       "title": "Storefront elements",

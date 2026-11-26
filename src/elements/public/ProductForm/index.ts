@@ -1,5 +1,4 @@
 import '../../internal/InternalAsyncListControl/index';
-import '../../internal/InternalArrayMapControl/index';
 import '../../internal/InternalResourcePickerControl/index';
 import '../../internal/InternalSummaryControl/index';
 import '../../internal/InternalSelectControl/index';
@@ -15,6 +14,7 @@ import './internal/InternalProductFormHelp/index';
 import './internal/InternalProductFormImagesControl/index';
 import './internal/InternalProductFormOptionsControl/index';
 import './internal/InternalProductFormModifiersControl/index';
+import './internal/InternalProductFormPropertiesControl/index';
 import './internal/InternalProductFormCombinationsControl/index';
 import './internal/InternalProductFormCartLinkControl/index';
 import './internal/InternalProductFormStorefrontControl/index';
