@@ -438,4 +438,195 @@ describe('InternalEditableListControl', () => {
     control._value = [{ value: 'baz' }];
     expect(value).to.deep.equal(['baz']);
   });
+
+  it('has a reactive property "sortable"', () => {
+    expect(new Control()).to.have.property('sortable', false);
+    expect(Control).to.have.deep.nested.property('properties.sortable', {
+      attribute: 'sortable',
+      type: Boolean,
+    });
+  });
+
+  it('has a reactive property "allowDuplicates"', () => {
+    expect(new Control()).to.have.property('allowDuplicates', false);
+    expect(Control).to.have.deep.nested.property('properties.allowDuplicates', {
+      attribute: 'allow-duplicates',
+      type: Boolean,
+    });
+  });
+
+  const makeSortable = async (values: string[], attrs = 'sortable') => {
+    let value: unknown = values.map(value => ({ value }));
+    const element = await fixture<Control>(html`
+      <foxy-internal-editable-list-control
+        .getValue=${() => value}
+        .setValue=${(newValue: unknown) => (value = newValue)}
+        ?sortable=${attrs.includes('sortable')}
+        ?disabled=${attrs.includes('disabled')}
+        ?readonly=${attrs.includes('readonly')}
+      >
+      </foxy-internal-editable-list-control>
+    `);
+    const order = () => (value as { value: string }[]).map(item => item.value);
+    return { element, order };
+  };
+
+  const handles = (element: Control) =>
+    element.renderRoot.querySelectorAll<HTMLElement>('[data-testid="handle"]');
+
+  it('renders no drag handles by default', async () => {
+    const { element } = await makeSortable(['a', 'b', 'c'], '');
+    expect(handles(element)).to.have.length(0);
+  });
+
+  it('does not add a value that is already in the list by default', async () => {
+    const { element, order } = await makeSortable(['a'], '');
+    const input = element.renderRoot.querySelector('input') as HTMLInputElement;
+
+    input.value = 'a';
+    input.dispatchEvent(new InputEvent('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+    expect(order()).to.deep.equal(['a']);
+  });
+
+  it('renders no drag handles when sortable has less than 2 items', async () => {
+    const { element } = await makeSortable(['a']);
+    expect(handles(element)).to.have.length(0);
+  });
+
+  it('renders a drag handle for each item when sortable', async () => {
+    const { element } = await makeSortable(['a', 'b', 'c']);
+    expect(handles(element)).to.have.length(3);
+  });
+
+  it('renders no drag handles when sortable but disabled or readonly', async () => {
+    const disabled = await makeSortable(['a', 'b', 'c'], 'sortable disabled');
+    const readonly = await makeSortable(['a', 'b', 'c'], 'sortable readonly');
+    expect(handles(disabled.element)).to.have.length(0);
+    expect(handles(readonly.element)).to.have.length(0);
+  });
+
+  it('moves an item with ArrowDown on its handle and keeps focus on it', async () => {
+    const { element, order } = await makeSortable(['a', 'b', 'c']);
+
+    handles(element)[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    await new Promise(resolve => setTimeout(resolve));
+    await element.updateComplete;
+
+    expect(order()).to.deep.equal(['b', 'a', 'c']);
+    expect(element.shadowRoot?.activeElement).to.equal(handles(element)[1]);
+    expect(handles(element)[1].closest('li')).to.include.text('a');
+  });
+
+  it('does not move the first item up with ArrowUp', async () => {
+    const { element, order } = await makeSortable(['a', 'b', 'c']);
+    handles(element)[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+    expect(order()).to.deep.equal(['a', 'b', 'c']);
+  });
+
+  it('reorders items with drag and drop', async () => {
+    const { element, order } = await makeSortable(['a', 'b', 'c']);
+    const items = element.renderRoot.querySelectorAll('li');
+    const dataTransfer = new DataTransfer();
+
+    handles(element)[0].dispatchEvent(new DragEvent('dragstart', { dataTransfer }));
+    items[2].dispatchEvent(new DragEvent('dragover', { dataTransfer, cancelable: true }));
+    items[2].dispatchEvent(new DragEvent('drop', { dataTransfer, cancelable: true }));
+
+    expect(order()).to.deep.equal(['b', 'c', 'a']);
+  });
+
+  it('keeps the order when a drag ends without a drop', async () => {
+    const { element, order } = await makeSortable(['a', 'b', 'c']);
+    const items = element.renderRoot.querySelectorAll('li');
+    const dataTransfer = new DataTransfer();
+
+    handles(element)[0].dispatchEvent(new DragEvent('dragstart', { dataTransfer }));
+    items[2].dispatchEvent(new DragEvent('dragover', { dataTransfer, cancelable: true }));
+    handles(element)[0].dispatchEvent(new DragEvent('dragend', { dataTransfer }));
+
+    expect(order()).to.deep.equal(['a', 'b', 'c']);
+  });
+
+  it('supports duplicate values when allowDuplicates is true', async () => {
+    let value: unknown = [{ value: 'a' }];
+    const element = await fixture<Control>(html`
+      <foxy-internal-editable-list-control
+        .getValue=${() => value}
+        .setValue=${(newValue: unknown) => (value = newValue)}
+        allow-duplicates
+      >
+      </foxy-internal-editable-list-control>
+    `);
+
+    const input = element.renderRoot.querySelector('input') as HTMLInputElement;
+    input.value = 'a';
+    input.dispatchEvent(new InputEvent('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await element.updateComplete;
+
+    expect((value as unknown[]).length).to.equal(2);
+    expect(element.renderRoot.querySelectorAll('li')).to.have.length(2);
+
+    element.renderRoot
+      .querySelectorAll('li')[1]
+      .querySelector<HTMLButtonElement>('button[aria-label="delete"]')
+      ?.click();
+
+    expect(value).to.deep.equal([{ value: 'a' }]);
+  });
+
+  it('edits an item in place with editable-items: Enter applies, empty removes, a taken value reverts', async () => {
+    let value: unknown = [{ value: 'a' }, { value: 'b' }];
+    const element = await fixture<Control>(html`
+      <foxy-internal-editable-list-control
+        .getValue=${() => value}
+        .setValue=${(newValue: unknown) => (value = newValue)}
+        editable-items
+      >
+      </foxy-internal-editable-list-control>
+    `);
+
+    const inputs = () =>
+      Array.from(
+        element.renderRoot.querySelectorAll<HTMLInputElement>('[data-testid="item-input"]')
+      );
+    expect(inputs().map(input => input.value)).to.deep.equal(['a', 'b']);
+
+    const change = async (index: number, text: string) => {
+      inputs()[index].value = text;
+      inputs()[index].dispatchEvent(new Event('change'));
+      await element.requestUpdate();
+      await element.updateComplete;
+    };
+
+    await change(0, ' c ');
+    expect(value).to.deep.equal([{ value: 'c' }, { value: 'b' }]);
+
+    await change(0, 'b');
+    expect(value, 'b is taken').to.deep.equal([{ value: 'c' }, { value: 'b' }]);
+    expect(inputs()[0].value).to.equal('c');
+
+    await change(1, '');
+    expect(value).to.deep.equal([{ value: 'c' }]);
+  });
+
+  it('keeps items read-only without editable-items, or when readonly', async () => {
+    const plain = await fixture<Control>(html`
+      <foxy-internal-editable-list-control .getValue=${() => [{ value: 'a' }]}>
+      </foxy-internal-editable-list-control>
+    `);
+    expect(plain.renderRoot.querySelector('[data-testid="item-input"]')).to.not.exist;
+
+    const locked = await fixture<Control>(html`
+      <foxy-internal-editable-list-control
+        editable-items
+        readonly
+        .getValue=${() => [{ value: 'a' }]}
+      >
+      </foxy-internal-editable-list-control>
+    `);
+    expect(locked.renderRoot.querySelector('[data-testid="item-input"]')).to.not.exist;
+  });
 });

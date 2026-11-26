@@ -2,7 +2,7 @@ import type { CSSResultArray, PropertyDeclarations, TemplateResult } from 'lit-e
 import type { Item, Option, Unit } from './types';
 
 import { InternalEditableControl } from '../InternalEditableControl/InternalEditableControl';
-import { html, css } from 'lit-element';
+import { html, css, svg } from 'lit-element';
 import { classMap } from '../../../utils/class-map';
 import { repeat } from 'lit-html/directives/repeat';
 import { spread } from '@open-wc/lit-helpers';
@@ -18,6 +18,10 @@ export class InternalEditableListControl extends InternalEditableControl {
       layout: {},
       units: { type: Array },
       range: {},
+      sortable: { type: Boolean, attribute: 'sortable' },
+      allowDuplicates: { type: Boolean, attribute: 'allow-duplicates' },
+      editableItems: { type: Boolean, attribute: 'editable-items' },
+      __dropTarget: { attribute: false },
       __isErrorVisible: { attribute: false },
       __newItem: { attribute: false },
     };
@@ -59,6 +63,23 @@ export class InternalEditableListControl extends InternalEditableControl {
 
   range: null | 'optional' = null;
 
+  /** Shows a drag handle on each item and lets users reorder items. */
+  sortable = false;
+
+  /** Lets users add a value that is already in the list. */
+  allowDuplicates = false;
+
+  /**
+   * Lets users change an item's value in place. A change applies on Enter or when the field
+   * loses focus; clearing it removes the item, and a value already in the list is undone
+   * unless duplicates are allowed. Items with a label stay read-only.
+   */
+  editableItems = false;
+
+  private __dragIndex: number | null = null;
+
+  private __dropTarget: number | null = null;
+
   private __isErrorVisible = false;
 
   private __newItem = '';
@@ -67,14 +88,20 @@ export class InternalEditableListControl extends InternalEditableControl {
     const isSummaryItem = this.layout === 'summary-item';
     const isInteractive = !this.disabled && !this.readonly;
 
+    // A summary list's rows: padded alike, a line tall, 1px apart. Their buttons fit the line.
+    const rowPadding = 'padding: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)';
+    const lineSize = isSummaryItem ? '' : 'width: 1.25em; height: 1.25em';
+
     const deleteButtonClass = classMap({
-      'w-xs h-xs rounded-s transition-colors flex-shrink-0': true,
-      'focus-outline-none focus-ring-2 ring-inset ring-error-50': true,
-      'text-tertiary hover-bg-error-10 hover-text-error': !this.disabled,
+      'transition-colors flex-shrink-0': true,
+      'w-xs h-xs rounded-s ring-inset': isSummaryItem,
+      'rounded-full': !isSummaryItem,
+      'focus-outline-none focus-ring-2 ring-error-50': true,
+      'text-tertiary hover-text-error': !this.disabled,
+      'hover-bg-error-10': isSummaryItem && !this.disabled,
       'cursor-default text-disabled': this.disabled,
       'flex items-center justify-center': !this.readonly,
       'hidden': this.readonly,
-      'mr-xs': !isSummaryItem,
     });
 
     const itemClass = classMap({
@@ -82,7 +109,32 @@ export class InternalEditableListControl extends InternalEditableControl {
       'text-secondary': this.readonly,
       'text-disabled': this.disabled,
       'border border-contrast-10 rounded-s': isSummaryItem,
-      'h-m': !isSummaryItem,
+      'leading-xs bg-contrast-5': !isSummaryItem,
+    });
+
+    const isSortable = this.sortable && isInteractive && this._value.length > 1;
+
+    const entries = this._value.map((item, index) => ({ item, index }));
+    if (isSortable && this.__dragIndex !== null && this.__dropTarget !== null) {
+      entries.splice(this.__dropTarget, 0, ...entries.splice(this.__dragIndex, 1));
+    }
+
+    const moveItem = (from: number, to: number) => {
+      const newValue = [...this._value];
+      newValue.splice(to, 0, ...newValue.splice(from, 1));
+      this._value = newValue;
+    };
+
+    const endDrag = () => {
+      this.__dragIndex = null;
+      this.__dropTarget = null;
+    };
+
+    const handleClass = classMap({
+      'mr-s rounded-s flex-shrink-0 flex items-center justify-center cursor-grab': true,
+      'w-xs h-xs': isSummaryItem,
+      'text-tertiary hover-text-body transition-colors': true,
+      'focus-outline-none focus-ring-2 ring-inset ring-primary-50': true,
     });
 
     const isAddButtonDisabled = this.disabled || !this.__newItem;
@@ -97,7 +149,7 @@ export class InternalEditableListControl extends InternalEditableControl {
         .map(code => code.trim())
         .filter(code => code.length > 0)
         .forEach(value => {
-          if (!newValue.some(item => item.value === value)) {
+          if (this.allowDuplicates || !newValue.some(item => item.value === value)) {
             newValue.push({ value, unit });
           }
         });
@@ -123,37 +175,143 @@ export class InternalEditableListControl extends InternalEditableControl {
 
       <div
         class=${classMap({
-          'bg-contrast-5 rounded': !isSummaryItem,
+          'rounded overflow-hidden grid': !isSummaryItem,
           'mt-s': isSummaryItem,
         })}
+        style=${isSummaryItem ? '' : 'gap: 1px'}
       >
         <ol
           class=${classMap({
             'transition-colors font-medium': true,
-            'divide-y divide-contrast-10': !isSummaryItem,
+            'grid': !isSummaryItem,
+            'hidden': !isSummaryItem && this._value.length === 0,
             'flex flex-wrap gap-s': isSummaryItem,
           })}
+          style=${isSummaryItem ? '' : 'gap: 1px'}
         >
           ${repeat(
-            this._value,
-            item => item.value,
-            (item, index) => {
+            entries,
+            ({ item, index }) => (this.allowDuplicates ? index : item.value),
+            ({ item, index }, position) => {
               return html`
                 <li
                   class=${itemClass}
-                  style="padding-left: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)"
+                  style="${isSummaryItem
+                    ? 'padding-left: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)'
+                    : rowPadding};${isSortable && this.__dragIndex === index
+                    ? ' opacity: 0.4'
+                    : ''}"
+                  @dragover=${(evt: DragEvent) => {
+                    if (this.__dragIndex === null) return;
+                    evt.preventDefault();
+                    this.__dropTarget = position;
+                  }}
+                  @drop=${(evt: DragEvent) => {
+                    if (this.__dragIndex === null) return;
+                    evt.preventDefault();
+                    moveItem(this.__dragIndex, position);
+                    endDrag();
+                  }}
                 >
-                  <div class="flex-1 mr-s">${item.label ?? item.value}</div>
+                  ${isSortable
+                    ? html`
+                        <span
+                          data-testid="handle"
+                          role="button"
+                          tabindex="0"
+                          draggable="true"
+                          aria-label=${this.t('drag')}
+                          title=${this.t('drag')}
+                          class=${handleClass}
+                          style=${lineSize}
+                          @dragstart=${(evt: DragEvent) => {
+                            const li = (evt.currentTarget as HTMLElement).closest('li');
+                            evt.dataTransfer?.setData('text/plain', String(index));
+                            if (evt.dataTransfer) evt.dataTransfer.effectAllowed = 'move';
+                            if (li) evt.dataTransfer?.setDragImage(li, 16, 16);
+                            this.__dragIndex = index;
+                          }}
+                          @dragend=${endDrag}
+                          @keydown=${async (evt: KeyboardEvent) => {
+                            const step = ['ArrowUp', 'ArrowLeft'].includes(evt.key)
+                              ? -1
+                              : ['ArrowDown', 'ArrowRight'].includes(evt.key)
+                              ? 1
+                              : 0;
+
+                            const to = index + step;
+                            if (step === 0) return;
+                            evt.preventDefault();
+                            if (to < 0 || to >= this._value.length) return;
+
+                            moveItem(index, to);
+                            await this.updateComplete;
+                            const handles =
+                              this.renderRoot.querySelectorAll<HTMLElement>(
+                                '[data-testid="handle"]'
+                              );
+                            handles[to]?.focus();
+                          }}
+                        >
+                          <svg
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            aria-hidden="true"
+                            style="width: 1em; height: 1em"
+                          >
+                            <path d="M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01" />
+                          </svg>
+                        </span>
+                      `
+                    : ''}
+                  ${this.editableItems && isInteractive && item.label === undefined
+                    ? html`
+                        <input
+                          class="flex-1 min-w-0 mr-s bg-transparent appearance-none font-medium focus-outline-none"
+                          data-testid="item-input"
+                          aria-label=${item.value}
+                          .value=${live(item.value)}
+                          @input=${(evt: Event) => evt.stopPropagation()}
+                          @keydown=${(evt: KeyboardEvent) => {
+                            if (evt.key === 'Enter') (evt.currentTarget as HTMLInputElement).blur();
+                          }}
+                          @change=${(evt: Event) => {
+                            evt.stopPropagation();
+                            const input = evt.currentTarget as HTMLInputElement;
+                            const newValue = input.value.trim();
+                            const taken = this._value.some(
+                              (other, i) => i !== index && other.value === newValue
+                            );
+                            if (!newValue) {
+                              this._value = this._value.filter((_, i) => i !== index);
+                            } else if (taken && !this.allowDuplicates) {
+                              input.value = item.value;
+                            } else {
+                              this._value = this._value.map((other, i) =>
+                                i === index ? { ...other, value: newValue } : other
+                              );
+                            }
+                          }}
+                        />
+                      `
+                    : html`<div class="flex-1 mr-s">${item.label ?? item.value}</div>`}
 
                   <button
                     aria-label=${this.t('delete')}
                     class=${deleteButtonClass}
+                    style=${isSummaryItem ? '' : 'width: 1em; height: 1em'}
                     ?disabled=${this.disabled}
                     @click=${() => {
                       this._value = this._value.filter((_, i) => i !== index);
                     }}
                   >
-                    <iron-icon icon="lumo:cross" class="icon-inline text-xl"></iron-icon>
+                    ${isSummaryItem
+                      ? html`<iron-icon icon="lumo:cross" class="icon-inline text-xl"></iron-icon>`
+                      : // The same × as a summary text row's clear button, at the same size.
+                        svg`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="width: 1em; height: 1em; transform: scale(1.25); margin-right: -0.16em"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg>`}
                   </button>
                 </li>
               `;
@@ -162,18 +320,21 @@ export class InternalEditableListControl extends InternalEditableControl {
         </ol>
 
         <div
-          style="padding-left: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)"
+          style=${isSummaryItem
+            ? 'padding-left: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)'
+            : rowPadding}
           class=${classMap({
-            'transition-colors h-m flex items-center gap-xs': true,
-            'focus-within-ring-2 focus-within-ring-primary-50': !isSummaryItem,
+            'transition-colors flex items-center gap-xs': true,
+            'h-m': isSummaryItem,
+            'leading-xs': !isSummaryItem,
+            'focus-within-ring-2 focus-within-ring-inset focus-within-ring-primary-50':
+              !isSummaryItem,
             'bg-contrast-5 hover-bg-contrast-10': !isSummaryItem && isInteractive,
             'bg-contrast-5': !isSummaryItem && this.disabled,
             'flex': !this.readonly,
             'hidden': this.readonly,
             'rounded-s border border-contrast-10': isSummaryItem,
             'mt-s': isSummaryItem && this._value.length > 0,
-            'rounded': !isSummaryItem && this._value.length === 0,
-            'rounded-b': !isSummaryItem && this._value.length > 0,
           })}
         >
           ${this.range
@@ -183,7 +344,8 @@ export class InternalEditableListControl extends InternalEditableControl {
                 <input
                   placeholder=${this.placeholder}
                   class=${classMap({
-                    'bg-transparent appearance-none h-m font-medium focus-outline-none': true,
+                    'bg-transparent appearance-none font-medium focus-outline-none': true,
+                    'h-m': isSummaryItem,
                     'text-disabled': this.disabled,
                   })}
                   list="list"
@@ -217,7 +379,8 @@ export class InternalEditableListControl extends InternalEditableControl {
                 <input
                   placeholder=${this.placeholder}
                   class=${classMap({
-                    'bg-transparent appearance-none h-m font-medium focus-outline-none': true,
+                    'bg-transparent appearance-none font-medium focus-outline-none': true,
+                    'h-m': isSummaryItem,
                     'text-disabled': this.disabled,
                   })}
                   list="list"
@@ -250,8 +413,8 @@ export class InternalEditableListControl extends InternalEditableControl {
                 <input
                   placeholder=${this.placeholder}
                   class=${classMap({
-                    'w-full bg-transparent appearance-none h-m font-medium focus-outline-none':
-                      true,
+                    'w-full bg-transparent appearance-none font-medium focus-outline-none': true,
+                    'h-m': isSummaryItem,
                     'text-disabled': this.disabled,
                   })}
                   list="list"
@@ -307,11 +470,16 @@ export class InternalEditableListControl extends InternalEditableControl {
             })}
           </datalist>
 
-          <div class="mr-xs ml-auto" ?hidden=${!this.__newItem}>
+          <div
+            class=${classMap({ 'ml-auto': true, 'mr-xs': isSummaryItem })}
+            ?hidden=${!this.__newItem}
+          >
             <button
               aria-label=${this.t('submit')}
+              style=${lineSize}
               class=${classMap({
-                'w-xs h-xs flex-shrink-0 ring-inset ring-success-50 focus-outline-none': true,
+                'flex-shrink-0 ring-inset ring-success-50 focus-outline-none': true,
+                'w-xs h-xs': isSummaryItem,
                 'flex items-center justify-center rounded-s transition-colors': true,
                 'bg-contrast-5 text-disabled cursor-default': isAddButtonDisabled,
                 'bg-contrast-5 text-body cursor-pointer': !isAddButtonDisabled,
