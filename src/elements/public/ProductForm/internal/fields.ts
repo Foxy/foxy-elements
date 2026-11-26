@@ -331,6 +331,7 @@ export function listActions(params: ListActionsParams): TemplateResult {
             <button
               class="text-primary"
               type="button"
+              data-testid="move-up"
               ?disabled=${locked}
               @click=${() => onMove(index, index - 1)}
             >
@@ -343,6 +344,7 @@ export function listActions(params: ListActionsParams): TemplateResult {
             <button
               class="text-primary"
               type="button"
+              data-testid="move-down"
               ?disabled=${locked}
               @click=${() => onMove(index, index + 1)}
             >
@@ -350,7 +352,13 @@ export function listActions(params: ListActionsParams): TemplateResult {
             </button>
           `
         : ''}
-      <button class="text-error" type="button" ?disabled=${locked} @click=${onRemove}>
+      <button
+        class="text-error"
+        type="button"
+        data-testid="remove"
+        ?disabled=${locked}
+        @click=${onRemove}
+      >
         ${t('remove')}
       </button>
     </div>

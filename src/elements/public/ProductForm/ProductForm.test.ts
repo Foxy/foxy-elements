@@ -2302,6 +2302,41 @@ describe('ProductForm', () => {
       };
     };
 
+    /** The value dialog's window. */
+    const valueRoot = (options: Control) =>
+      (options.renderRoot.querySelector('[data-testid="value-dialog"]') as Control).renderRoot;
+
+    /** The edited option's values, with the value the value dialog edits in its place. */
+    const valuesOf = (options: Control) => {
+      const values = [...working(options)![0].values];
+      const { __valueDraft: draft, __valueIndex: at } = options as unknown as {
+        __valueDraft: (typeof values)[number] | null;
+        __valueIndex: number | null;
+      };
+      if (draft) values[at ?? values.length] = draft;
+      return values;
+    };
+
+    /** Opens the value dialog on the value at `index` of the option the dialog edits. */
+    async function openValue(element: ProductForm, options: Control, index: number) {
+      byTestId(editorRoot(options), 'option-value-open')[index].click();
+      await settle(element, options);
+    }
+
+    /** Opens the value dialog on a new value, types it, and creates it. */
+    async function createValue(element: ProductForm, options: Control, value: string) {
+      byTestId(editorRoot(options), 'add-value')[0].click();
+      await settle(element, options);
+      await textRow(options, 'value-value').type(element, value);
+      await saveValue(element, options);
+    }
+
+    /** Presses the value dialog's Save or Create. */
+    async function saveValue(element: ProductForm, options: Control) {
+      (valueRoot(options).querySelector('[data-testid="save-button"]') as HTMLElement).click();
+      await settle(element, options);
+    }
+
     /** Presses the option dialog's Save or Create. */
     async function saveOption(element: ProductForm, options: Control) {
       byTestId(options.renderRoot, 'save-button')[0].click();
@@ -2340,7 +2375,7 @@ describe('ProductForm', () => {
       expect((await load(4)).element.renderRoot.querySelector(options)).to.not.exist;
     });
 
-    it('adds, edits and reorders options and their values', async () => {
+    it('adds and edits options and their values', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       element.edit({ definition: { name: 'Organic Cotton Tee' } });
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
@@ -2349,35 +2384,18 @@ describe('ProductForm', () => {
       await settle(element, options);
       await textRow(options, 'option-name').type(element, 'size');
 
-      const value = byTestId(options.renderRoot, 'value-value')[0] as HTMLInputElement;
-      value.value = 'M';
-      value.dispatchEvent(new Event('change'));
+      await createValue(element, options, 'M');
+      byTestId(editorRoot(options), 'add-value')[0].click();
       await settle(element, options);
-      byTestId(options.renderRoot, 'add-value')[0].click();
-      await settle(element, options);
-      const second = byTestId(options.renderRoot, 'value-value')[1] as HTMLInputElement;
-      second.value = '2XL';
-      second.dispatchEvent(new Event('change'));
-      await settle(element, options);
-      // Price and weight changes are tucked away until asked for.
-      expect(byTestId(options.renderRoot, 'value-price-mod')).to.have.length(0);
-      const amounts = byTestId(options.renderRoot, 'value-amounts')[1];
-      expect(amounts).to.have.attribute('aria-expanded', 'false');
-      expect(amounts.textContent!.trim()).to.equal('amounts_none');
-      amounts.click();
-      await settle(element, options);
-      const price = byTestId(options.renderRoot, 'value-price-mod')[0] as HTMLInputElement;
-      price.value = ' 2.35 ';
-      price.dispatchEvent(new Event('change'));
-      await settle(element, options);
-      const weight = byTestId(options.renderRoot, 'value-weight-mod')[0] as HTMLInputElement;
-      weight.value = '0.15';
-      weight.dispatchEvent(new Event('change'));
-      await settle(element, options);
-      byTestId(options.renderRoot, 'value-amounts')[1].click();
-      await settle(element, options);
-      expect(byTestId(options.renderRoot, 'value-price-mod')).to.have.length(0);
-      expect(byTestId(options.renderRoot, 'value-amounts')[1].textContent!.trim()).to.equal(
+      await textRow(options, 'value-value').type(element, '2XL');
+      // Price and weight are rows like the rest, kept as typed until Save.
+      await textRow(options, 'value-price-mod').type(element, ' 2.35 ');
+      await textRow(options, 'value-weight-mod').type(element, '0.');
+      expect(textRow(options, 'value-weight-mod').value(), 'a decimal can be typed').to.equal('0.');
+      await textRow(options, 'value-weight-mod').type(element, '0.15');
+      await saveValue(element, options);
+      // Its row in the option dialog sums the amounts up too.
+      expect(byTestId(editorRoot(options), 'option-value-amounts')[1].textContent!.trim()).to.equal(
         'amounts_price · amounts_weight'
       );
 
@@ -2389,17 +2407,12 @@ describe('ProductForm', () => {
         },
       ]);
 
-      const actions = byTestId(options.renderRoot, 'value-actions')[0];
-      expect(
-        Array.from(actions.querySelectorAll('button')).map(b => b.getAttribute('aria-label'))
-      ).to.deep.equal(['move_up', 'move_down', 'remove']);
-      byTestId(actions, 'move-down')[0].click();
-      expect(working(options)![0].values.map(v => v.value)).to.deep.equal(['2XL', 'M']);
+      expect(byTestId(valueRoot(options), 'value-actions'), 'no move buttons').to.be.empty;
 
       await saveOption(element, options);
       expect(element.form.definition?.options?.[0].values.map(v => v.value)).to.deep.equal([
-        '2XL',
         'M',
+        '2XL',
       ]);
       expect(element.form.definition?.name).to.equal('Organic Cotton Tee');
     });
@@ -2430,18 +2443,17 @@ describe('ProductForm', () => {
       const root = options.renderRoot;
       // With no parameter name of its own, a missing name shows on the display name.
       const name = () => textRow(options, 'option-label');
-      const marked = () => byTestId(root, 'row-errors').map(node => node.textContent!.trim());
 
       void options.addOption(opener());
       await settle(element, options);
       expect(name().invalid(), 'fresh name').to.be.false;
-      expect(marked(), 'fresh value').to.deep.equal([]);
+      expect(byTestId(root, 'option-values-error'), 'no values yet, unmarked').to.be.empty;
 
       name().row.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }));
       await settle(element, options);
       expect(name().invalid(), 'name left empty').to.be.true;
       expect(name().error()).to.include('v8n_');
-      expect(marked(), 'value not reached yet').to.deep.equal([]);
+      expect(byTestId(root, 'option-values-error'), 'values not reached yet').to.be.empty;
 
       // Create shows what is still missing, and waits.
       const dialog = options.renderRoot.querySelector(
@@ -2451,7 +2463,7 @@ describe('ProductForm', () => {
       };
       await saveOption(element, options);
       expect(dialog.open, 'still open').to.be.true;
-      expect(marked()[0]).to.include('v8n_value_required');
+      expect(byTestId(root, 'option-values-error')[0]).to.include.text('v8n_');
       expect(element.form.definition?.options, 'not created').to.be.undefined;
     });
 
@@ -2502,7 +2514,8 @@ describe('ProductForm', () => {
       chips[1].click();
       await settle(element, options);
       expect(dialog.open).to.be.true;
-      expect(dialog.alert && dialog.wide, 'a wide modal').to.be.true;
+      expect(dialog.alert, 'a modal').to.be.true;
+      expect(dialog.wide, 'of regular width').to.be.false;
       expect(dialog.header).to.equal('option_header');
 
       // Only the clicked option, with no list of the others.
@@ -2514,11 +2527,137 @@ describe('ProductForm', () => {
       );
       expect(byTestId(window, 'add-option'), 'no add button in it').to.be.empty;
 
-      // Removing it there closes the dialog, which has nothing else to show.
-      byTestId(byTestId(window, 'option-actions')[0], 'remove')[0].click();
+      // No moving in it: the chips do that.
+      expect(byTestId(window, 'option-actions')).to.be.empty;
+      // Titled as images are, so Reorder can sit on the title's line.
+      const title = byTestId(window, 'option-values-title')[0];
+      expect(title).to.have.class('text-l');
+      expect(title).to.include.text('values_label');
+      expect(window.textContent).to.not.include('values_helper_text');
+
+      // Remove looks as a form's Delete does, and removes the option at once.
+      const remove = byTestId(window, 'remove-option')[0];
+      expect(remove.localName).to.equal('foxy-internal-button');
+      expect(remove).to.have.attribute('theme', 'error');
+      expect(remove).to.include.text('remove');
+      remove.click();
       await settle(element, options);
       expect(dialog.open).to.be.false;
       expect(element.form.definition!.options!.map(o => o.name)).to.deep.equal(['color']);
+    });
+
+    it('reorders values as images are: Reorder, then drag a row or use the arrow keys', async () => {
+      const { element } = await load(1);
+      const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
+      void options.openEditor(1, opener());
+      await settle(element, options);
+      const window = editorRoot(options);
+      const rows = () => byTestId(window, 'option-value');
+      const order = () => working(options)![1].values.map(v => v.value);
+      expect(order()).to.deep.equal(['S', 'M', 'L', '2XL']);
+      expect(rows()[0]).to.not.have.attribute('draggable');
+
+      const toggle = byTestId(window, 'values-edit-toggle')[0];
+      expect(toggle).to.include.text('reorder');
+      toggle.click();
+      await settle(element, options);
+      expect(toggle).to.have.attribute('aria-pressed', 'true');
+      expect(toggle).to.include.text('done');
+      expect(rows()[0]).to.have.attribute('draggable', 'true');
+      expect(byTestId(window, 'option-value-open'), 'rows open nothing while reordering').to.be
+        .empty;
+
+      const list = byTestId(window, 'option-values')[0];
+      const tops = rows().map(row => row.getBoundingClientRect().top);
+      const transfer = new DataTransfer();
+      const drag = (type: string, target: HTMLElement, clientY = 0) =>
+        target.dispatchEvent(
+          new DragEvent(type, { dataTransfer: transfer, bubbles: true, cancelable: true, clientY })
+        );
+      drag('dragstart', rows()[0]);
+      await settle(element, options);
+      drag('dragover', list, tops[2] + 4);
+      await settle(element, options);
+      expect(rows()[1].style.transform, 'M slides up').to.include('-100%');
+      expect(order(), 'nothing moves before the drop').to.deep.equal(['S', 'M', 'L', '2XL']);
+      drag('drop', list, tops[2] + 4);
+      await settle(element, options);
+      expect(order()).to.deep.equal(['M', 'L', 'S', '2XL']);
+      expect(element.form.definition!.options![1].values[0].value, 'the option waits').to.equal(
+        'S'
+      );
+
+      rows()[3].focus();
+      rows()[3].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+      await settle(element, options);
+      expect(order()).to.deep.equal(['M', 'L', '2XL', 'S']);
+      expect(window.activeElement, 'the moved row keeps focus').to.equal(rows()[2]);
+
+      toggle.click();
+      await settle(element, options);
+      expect(byTestId(window, 'option-value-open'), 'rows open values again').to.have.length(4);
+    });
+
+    it('reorders options by dragging a chip onto another, or with Alt and an arrow key', async () => {
+      const { element } = await load(1);
+      const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
+      await settle(element, options);
+      const chips = () => byTestId(options.renderRoot, 'option-chip');
+      const names = () => element.form.definition!.options!.map(o => o.name);
+      expect(chips()[0]).to.have.attribute('draggable', 'true');
+
+      // As with images, the chips the dragged one passes slide out of its way until the drop.
+      const transfer = new DataTransfer();
+      const [colourAt, sizeAt] = chips().map(chip => chip.getBoundingClientRect());
+      const drag = (type: string, target: HTMLElement, clientX = 0) =>
+        target.dispatchEvent(
+          new DragEvent(type, {
+            dataTransfer: transfer,
+            bubbles: true,
+            cancelable: true,
+            clientX,
+            clientY: colourAt.top + colourAt.height / 2,
+          })
+        );
+      const list = byTestId(options.renderRoot, 'option-chips')[0];
+      const shift = (chip: HTMLElement) => new DOMMatrix(getComputedStyle(chip).transform).m41;
+      drag('dragstart', chips()[0]);
+      await settle(element, options);
+      expect(chips()[0]).to.have.class('pd-option-chip-dragging');
+      drag('dragover', list, sizeAt.right - 2);
+      await settle(element, options);
+      await new Promise(resolve => setTimeout(resolve, 200));
+      expect(chips()[1]).to.have.class('pd-option-chip-sorting');
+      expect(shift(chips()[1]), 'Size slides to where Colour was').to.be.closeTo(
+        colourAt.left - sizeAt.left,
+        1
+      );
+      expect(shift(chips()[0]), 'Colour sits after it').to.be.above(0);
+      expect(names(), 'nothing moves before the drop').to.deep.equal(['color', 'size']);
+
+      drag('drop', list, sizeAt.right - 2);
+      await settle(element, options);
+      expect(names(), 'taken at once').to.deep.equal(['size', 'color']);
+      expect(chips().map(chip => chip.style.transform)).to.deep.equal(['', '']);
+      expect(chips().some(chip => chip.classList.contains('pd-option-chip-sorting'))).to.be.false;
+
+      const colour = chips()[1].querySelector('button')!;
+      colour.focus();
+      colour.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true })
+      );
+      await settle(element, options);
+      expect(names()).to.deep.equal(['color', 'size']);
+      expect(options.renderRoot.activeElement, 'the moved chip keeps focus').to.equal(
+        chips()[0].querySelector('button')
+      );
+
+      // A plain arrow key moves nothing.
+      chips()[0]
+        .querySelector('button')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      await settle(element, options);
+      expect(names()).to.deep.equal(['color', 'size']);
     });
 
     it('removes an option from its chip, and adds one from the add chip up to the limit', async () => {
@@ -2602,10 +2741,7 @@ describe('ProductForm', () => {
         await settle(element, options);
         await textRow(options, 'option-label').type(element, label);
         if (name) await textRow(options, 'option-name').type(element, name);
-        const value = byTestId(options.renderRoot, 'value-value')[0] as HTMLInputElement;
-        value.value = 'M';
-        value.dispatchEvent(new Event('change'));
-        await settle(element, options);
+        await createValue(element, options, 'M');
       };
 
       await create('Gift Size');
@@ -2626,19 +2762,89 @@ describe('ProductForm', () => {
       });
     });
 
-    it('opens an option editor on request, with a new empty value focused if asked', async () => {
+    it('lists values as rows that open their own dialog, focused on a new one', async () => {
       const { element } = await load(1);
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
-      const before = element.form.definition!.options![1].values.length;
-
-      await options.openEditor(1, opener(), true);
+      void options.openEditor(1, opener());
       await settle(element, options);
-      const values = working(options)![1].values;
-      expect(values).to.have.length(before + 1);
-      expect(values[before]).to.deep.equal({ value: '' });
-      const fields = byTestId(options.renderRoot, 'value-value') as HTMLInputElement[];
-      expect(fields).to.have.length(before + 1);
-      expect(editorRoot(options).activeElement).to.equal(fields[before]);
+
+      const list = byTestId(editorRoot(options), 'option-values')[0];
+      expect(list.localName).to.equal('foxy-internal-summary-control');
+      const rows = byTestId(list, 'option-value');
+      expect(rows.map(row => row.textContent!.replace(/\s+/g, ' ').trim())).to.deep.equal([
+        'S',
+        'M',
+        'L',
+        '2XL amounts_price · amounts_weight',
+      ]);
+      expect(byTestId(list, 'value-value'), 'no fields in the list').to.be.empty;
+
+      // As with images, Remove sits behind each row in swipe actions.
+      const swipes = byTestId(list, 'value-swipe');
+      expect(swipes.map(swipe => swipe.localName)).to.deep.equal(
+        Array(4).fill('foxy-swipe-actions')
+      );
+      const remove = byTestId(swipes[0], 'value-remove')[0];
+      expect(remove).to.have.attribute('slot', 'action');
+      expect(remove).to.include.text('remove');
+      remove.click();
+      await settle(element, options);
+      expect(
+        working(options)![1].values.map(v => v.value),
+        'in the dialog only'
+      ).to.deep.equal(['M', 'L', '2XL']);
+      expect(element.form.definition!.options![1].values).to.have.length(4);
+      expect(byTestId(editorRoot(options), 'removed-value')[0]).to.include.text('S');
+      byTestId(editorRoot(options), 'undo-value')[0].click();
+      await settle(element, options);
+
+      const dialog = options.renderRoot.querySelector('[data-testid="value-dialog"]') as Control & {
+        open: boolean;
+        header: string;
+      };
+      await openValue(element, options, 1);
+      expect(dialog.open).to.be.true;
+      expect((dialog as unknown as { wide: boolean }).wide, 'of regular width').to.be.false;
+      expect(dialog.header).to.equal('value_header');
+      expect(dialog).to.have.attribute('save-key', 'save');
+      expect(textRow(options, 'value-value').value()).to.equal('M');
+      (dialog as unknown as { hide: (c: boolean) => Promise<void> }).hide(true);
+      await settle(element, options);
+
+      byTestId(list, 'add-value')[0].click();
+      await settle(element, options);
+      expect(dialog.header).to.equal('new_value');
+      expect(dialog).to.have.attribute('save-key', 'create');
+      await waitUntil(
+        () => valueRoot(options).activeElement?.getAttribute('data-testid') === 'value-value'
+      );
+    });
+
+    it("keeps a value's edits in its dialog until Save, and Enter saves", async () => {
+      const { element } = await load(1);
+      const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
+      void options.openEditor(1, opener());
+      await settle(element, options);
+
+      await openValue(element, options, 1);
+      const label = textRow(options, 'value-label');
+      await label.type(element, 'Medium ');
+      expect(working(options)![1].values[1].label, 'not yet').to.be.undefined;
+      (valueRoot(options).querySelector('#close-button') as HTMLElement).click();
+      await settle(element, options);
+      expect(working(options)![1].values[1].label, 'cancelled').to.be.undefined;
+
+      await openValue(element, options, 1);
+      await textRow(options, 'value-label').type(element, 'Medium ');
+      const input = textRow(options, 'value-label').row.renderRoot.querySelector('input')!;
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true })
+      );
+      await settle(element, options);
+      expect(element.in('busy'), 'no product save').to.be.false;
+      expect(working(options)![1].values[1].label, 'saved, trimmed').to.equal('Medium');
+      expect(element.form.definition!.options![1].values[1].label, 'the option waits').to.be
+        .undefined;
     });
 
     it('says by the button that an option has a mistake, shown in its row in the dialog', async () => {
@@ -2675,8 +2881,11 @@ describe('ProductForm', () => {
 
     it('drops a removed option from the chips, with nothing else left in its place', async () => {
       const { element, options } = await withSwatches();
-      const actions = byTestId(options.renderRoot, 'option-actions')[0];
-      byTestId(actions, 'remove')[0].click();
+      const dialog = byTestId(options.renderRoot, 'option-dialog')[0] as HTMLElement & {
+        hide: (cancelled?: boolean) => Promise<void>;
+      };
+      await dialog.hide(true);
+      byTestId(options.renderRoot, 'option-chip-remove')[0].click();
       await settle(element, options);
       expect(element.form.definition!.options).to.be.undefined;
       expect(byTestId(options.renderRoot, 'option-chip')).to.be.empty;
@@ -2705,6 +2914,7 @@ describe('ProductForm', () => {
       expect(dialog).to.have.attribute('save-key', 'create');
       expect(element.form.definition?.options, 'nothing in the form yet').to.be.undefined;
       expect(byTestId(options.renderRoot, 'option-editor'), 'its editor open').to.have.length(1);
+      expect(byTestId(options.renderRoot, 'remove-option'), 'nothing to remove yet').to.be.empty;
 
       // Cancel adds nothing.
       await dialog.hide(true);
@@ -2732,49 +2942,30 @@ describe('ProductForm', () => {
       await settle(element, modifiers);
       expect(textRow(options, 'option-label').invalid()).to.be.true;
       expect(textRow(options, 'option-name').invalid(), 'not on the generated one').to.be.false;
-      expect(byTestId(options.renderRoot, 'row-errors')).to.have.length(1);
+      expect(byTestId(options.renderRoot, 'option-values-error')).to.have.length(1);
       expect(invalid(modifiers, 'modifier-name')).to.be.true;
     });
 
-    it('leaves a value added to a saved option unmarked until it is left', async () => {
+    it('leaves a new value unmarked until it is left, and creates it on Create', async () => {
       const { element, options } = await withSwatches();
-      (byTestId(options.renderRoot, 'add-value')[0] as HTMLElement).click();
+      byTestId(editorRoot(options), 'add-value')[0].click();
       await settle(element, options);
-      expect(byTestId(options.renderRoot, 'option-value')).to.have.length(3);
-      expect(byTestId(options.renderRoot, 'row-errors')).to.have.length(0);
+      const value = textRow(options, 'value-value');
+      expect(value.invalid()).to.be.false;
 
-      const added = byTestId(options.renderRoot, 'value-value')[2];
-      added.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }));
+      value.row.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }));
       await settle(element, options);
-      expect(added).to.have.attribute('aria-invalid', 'true');
-    });
+      expect(value.invalid()).to.be.true;
+      expect(working(options)![0].values, 'not in the option yet').to.have.length(2);
 
-    it('adds a value without losing the one still being typed', async () => {
-      const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
-      const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
-      void options.addOption(opener());
-      await settle(element, options);
-
-      // Typed but not yet saved: a field saves when focus leaves it.
-      const value = byTestId(options.renderRoot, 'value-value')[0] as HTMLInputElement;
-      value.focus();
-      value.value = 'Natural Sunburst';
-      const add = byTestId(options.renderRoot, 'add-value')[0];
-      const pressed = new MouseEvent('mousedown', { cancelable: true, bubbles: true });
-      add.dispatchEvent(pressed);
-      expect(pressed.defaultPrevented).to.be.true;
-      value.addEventListener('blur', () => value.dispatchEvent(new Event('change')), {
-        once: true,
-      });
-      add.click();
-      await settle(element, options);
-
-      expect(working(options)![0].values).to.deep.equal([
-        { value: 'Natural Sunburst' },
-        { value: '' },
+      await value.type(element, 'Natural Sunburst');
+      await saveValue(element, options);
+      expect(working(options)![0].values.map(v => v.value)).to.deep.equal([
+        'Swift Blue',
+        'Hot Merlot',
+        'Natural Sunburst',
       ]);
-      const fields = byTestId(options.renderRoot, 'value-value') as HTMLInputElement[];
-      expect(fields.map(field => field.value)).to.deep.equal(['Natural Sunburst', '']);
+      expect(byTestId(editorRoot(options), 'option-value')).to.have.length(3);
     });
 
     async function withSwatches(uploadLink = true) {
@@ -2804,30 +2995,59 @@ describe('ProductForm', () => {
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
       void options.openEditor(0, opener());
       await settle(element, options);
-      const values = () => working(options)![0].values;
+      const values = () => valuesOf(options);
       return { element, options, values };
     }
 
-    it('lays a value out as its main fields, then its swatch, then price and weight', async () => {
-      const { options } = await withSwatches();
-      const row = byTestId(options.renderRoot, 'option-value')[1];
+    it('lays a value out as a summary list of its fields, then its swatch, then Remove', async () => {
+      const { element, options } = await withSwatches();
+      await openValue(element, options, 1);
+      const row = byTestId(valueRoot(options), 'value-editor')[0];
 
-      const main = row.querySelector('.pd-value-main')!;
-      expect(
-        Array.from(main.querySelectorAll('input')).map(input => input.dataset.testid)
-      ).to.deep.equal(['value-value', 'value-label', 'value-sku-code']);
-      for (const input of Array.from(main.querySelectorAll('input'))) {
-        expect(input.getAttribute('aria-label')).to.be.a('string').and.not.be.empty;
+      // Summary lists of rows: the value's names, then its amounts, then its swatch.
+      const rowsOf = (list: HTMLElement) =>
+        Array.from(list.children).map(child => {
+          const node = child.querySelector('[data-testid]') ?? child;
+          return (node as HTMLElement).dataset.testid;
+        });
+      const list = (testid: string) => byTestId(row, testid)[0];
+      for (const testid of ['value-fields', 'value-amounts', 'value-swatch']) {
+        expect(list(testid).localName, testid).to.equal('foxy-internal-summary-control');
       }
+      expect(rowsOf(list('value-fields'))).to.deep.equal([
+        'value-value',
+        'value-label',
+        'value-sku-code',
+      ]);
+      expect(rowsOf(list('value-amounts')), 'untitled').to.deep.equal([
+        'value-price-mod',
+        'value-weight-mod',
+      ]);
+      expect((list('value-amounts') as HTMLElement & { label: string }).label).to.equal('');
+      expect(textRow(options, 'value-price-mod').value()).to.equal('79.50');
 
-      const appearance = byTestId(row, 'value-appearance')[0];
-      expect(appearance).to.have.attribute('role', 'group');
-      expect(byTestId(appearance, 'value-color')).to.have.length(1);
-      expect(byTestId(appearance, 'value-image-upload')).to.have.length(1);
-      expect(byTestId(row, 'value-image-alt'), 'no alt text without an image').to.have.length(0);
+      // The swatch: Color, then the image, two rows of one list under the "Swatch" title.
+      expect(byTestId(row, 'value-swatch-title')[0]).to.include.text('swatch');
+      const swatch = list('value-swatch');
+      expect(rowsOf(swatch)).to.deep.equal(['value-color', 'value-image']);
+      const color = byTestId(swatch, 'value-color')[0];
+      expect(color.localName).to.equal('input');
+      expect(color).to.have.attribute('type', 'color');
 
-      expect(byTestId(row, 'value-amounts')[0].textContent!.trim()).to.equal('amounts_price');
-      expect(byTestId(row, 'value-price-mod'), 'closed until asked for').to.have.length(0);
+      // The image is added and shown as product images are, one at most, as a row.
+      const image = byTestId(swatch, 'value-image')[0] as HTMLElement & {
+        limit: number;
+        queue: boolean;
+      };
+      expect(image.localName).to.equal('foxy-internal-product-form-images-control');
+      expect(image).to.have.attribute('layout', 'summary-item');
+      expect(image.limit).to.equal(1);
+      expect(image.queue).to.be.false;
+
+      // Remove looks as the option dialog's does; nothing moves the value from here.
+      const remove = byTestId(row, 'remove-value')[0];
+      expect(remove).to.have.attribute('theme', 'error');
+      expect(byTestId(row, 'value-actions')).to.be.empty;
 
       // Nothing in a row is wider than the row, so the list never scrolls sideways.
       const box = row.getBoundingClientRect();
@@ -2836,7 +3056,7 @@ describe('ProductForm', () => {
       }
     });
 
-    it('opens the price and weight fields of a value with a mistake in them', async () => {
+    it("shows what is wrong with a value's price, in its row and in its dialog", async () => {
       const { element, options, values } = await withSwatches();
       const [blue, merlot] = values();
       element.edit({
@@ -2848,142 +3068,132 @@ describe('ProductForm', () => {
       // The dialog edits a copy, so it opens again on the changed option.
       void options.openEditor(0, opener());
       await settle(element, options);
+      const rows = byTestId(editorRoot(options), 'option-value');
+      expect(byTestId(rows[1], 'option-value-error')[0]).to.include.text('v8n_amount_invalid');
 
-      const rows = byTestId(options.renderRoot, 'option-value');
-      expect(byTestId(rows[0], 'value-price-mod')).to.have.length(0);
-      const price = byTestId(rows[1], 'value-price-mod')[0];
-      expect(price).to.have.attribute('aria-invalid', 'true');
-      expect(price.closest('label')).to.include.text('v8n_amount_invalid');
+      await openValue(element, options, 1);
+      const price = textRow(options, 'value-price-mod');
+      expect(price.invalid()).to.be.true;
+      expect(price.error()).to.include('v8n_amount_invalid');
     });
 
-    it("picks a value's swatch color in the color picker", async () => {
+    it("picks a value's swatch color in the browser's color input, and clears it", async () => {
       const { element, options, values } = await withSwatches();
-      const pickers = byTestId(options.renderRoot, 'value-color') as (HTMLElement & {
-        value: string;
-        label: string;
-      })[];
-      expect(pickers.map(picker => picker.localName)).to.deep.equal([
-        'foxy-internal-color-picker',
-        'foxy-internal-color-picker',
-      ]);
-      expect(pickers.map(picker => picker.value)).to.deep.equal(['#1f7a8c', '']);
-      expect(pickers[0].label).to.equal('color_label');
+      const input = () => byTestId(valueRoot(options), 'value-color')[0] as HTMLInputElement;
+      const text = () => byTestId(valueRoot(options), 'value-color-text')[0].textContent!.trim();
+      const clear = () => byTestId(valueRoot(options), 'value-color-clear')[0];
+      const pick = async (color: string) => {
+        input().value = color;
+        input().dispatchEvent(new Event('input'));
+        await settle(element, options);
+      };
 
-      pickers[1].value = '#6b1f2e';
-      pickers[1].dispatchEvent(new Event('change'));
+      await openValue(element, options, 1);
+      expect(input().type).to.equal('color');
+      expect(valueRoot(options).querySelector(`label[for="${input().id}"]`)).to.include.text(
+        'color_label'
+      );
+      expect(text(), 'no color yet').to.equal('no_color');
+      expect(clear()).to.have.attribute('hidden');
+
+      await pick('#6b1f2e');
       expect(values()[1]).to.deep.equal({
         value: 'Hot Merlot',
         sku_code: 'HML',
         price_mod: '79.50',
         color: '#6b1f2e',
       });
+      expect(text()).to.equal('#6b1f2e');
+      await saveValue(element, options);
 
+      await openValue(element, options, 0);
+      expect(input().value).to.equal('#1f7a8c');
+      expect(clear()).to.not.have.attribute('hidden');
+      clear().click();
       await settle(element, options);
-      pickers[0].value = '';
-      pickers[0].dispatchEvent(new Event('change'));
       expect(values()[0], 'no color leaves the field out').to.deep.equal({
         value: 'Swift Blue',
         sku_code: 'SWB',
       });
     });
 
-    it("uploads a value's swatch image as product images upload, then clears it", async () => {
+    it('shows a short hex color in the color input as its long form', async () => {
       const { element, options, values } = await withSwatches();
-      const createUploadUrl = element.data!._links['fx:create_upload_url']!.href;
-      const uploadUrl = 'https://uploads.example.test/';
-      const uploadFields = {
-        'key': '01K2TQ9W3E.png',
-        'Content-Type': 'image/png',
-        'Policy': 'eyJleHBpcmF0aW9uIjoiMjAyNi0xMS0xOVQwMDoxNTowMFoifQ==',
-        'X-Amz-Signature': '9f2c4e61b7a05d3388c1e4f7a2b6d09c5e7f1a3b',
+      const [blue, merlot] = values();
+      element.edit({
+        definition: {
+          ...element.form.definition,
+          options: [{ name: 'finish', values: [{ ...blue, color: '#ABC' }, merlot] }],
+        },
+      });
+      void options.openEditor(0, opener());
+      await settle(element, options);
+      await openValue(element, options, 0);
+      const input = byTestId(valueRoot(options), 'value-color')[0] as HTMLInputElement;
+      expect(input.value).to.equal('#aabbcc');
+      expect(byTestId(valueRoot(options), 'value-color-text')[0]).to.include.text('#ABC');
+    });
+
+    /** The value dialog's swatch image control, and its add dialog opened. */
+    async function openSwatchAdd(element: ProductForm, options: Control) {
+      const images = byTestId(valueRoot(options), 'value-image')[0] as Control;
+      await images.updateComplete;
+      const dialog = images.renderRoot.querySelector(
+        '[data-testid="images-add-dialog"]'
+      ) as Control & {
+        open: boolean;
       };
+      const find = <T extends HTMLElement = HTMLElement>(testid: string) =>
+        dialog.renderRoot?.querySelector<T>(`[data-testid="${testid}"]`) ?? null;
+      images.renderRoot.querySelector<HTMLElement>('[data-testid="images-add"]')!.click();
+      await waitUntil(() => dialog.open && !!find('images-url-input'), 'the add dialog opens');
+      const typeUrl = async (value: string) => {
+        const field = find('images-url-input') as Control;
+        await field.updateComplete;
+        const input = field.renderRoot.querySelector('input')!;
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        await settle(element, options);
+      };
+      return { images, dialog, find, typeUrl };
+    }
+
+    it("uploads a value's swatch image as product images upload, one at most", async () => {
+      const { element, options, values } = await withSwatches();
       const imageUrl = 'https://images.example.test/01K2TQ9W3E.png';
-      // A small version that loads, so the swatch keeps it rather than falling back to a placeholder.
-      const thumbnail =
-        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
-      element.getThumbnailUrl = src => (src === imageUrl ? thumbnail : src);
+      const uploaded: File[] = [];
+      element.uploadImage = async (file: File) => {
+        uploaded.push(file);
+        return imageUrl;
+      };
 
-      const posts: Request[] = [];
-      element.addEventListener('fetch', (evt: Event) => {
-        const fetchEvent = evt as FetchEvent;
-        fetchEvent.preventDefault();
-        if (fetchEvent.request.url !== createUploadUrl) {
-          fetchEvent.respondWith(Promise.resolve(new Response(null, { status: 404 })));
-          return;
-        }
-        posts.push(fetchEvent.request);
-        fetchEvent.respondWith(
-          Promise.resolve(
-            new Response(
-              JSON.stringify({
-                upload_url: uploadUrl,
-                upload_fields: uploadFields,
-                max_bytes: 10485760,
-                image_url: imageUrl,
-              })
-            )
-          )
-        );
-      });
+      await openValue(element, options, 0);
+      const { images, find } = await openSwatchAdd(element, options);
+      const input = find<HTMLInputElement>('add-images-input')!;
+      expect(input.type).to.equal('file');
+      expect(input.multiple, 'one swatch image').to.be.false;
+      const picked = new DataTransfer();
+      picked.items.add(new File(['png'], 'swift-blue.png', { type: 'image/png' }));
+      picked.items.add(new File(['png'], 'second.png', { type: 'image/png' }));
+      input.files = picked.files;
+      input.dispatchEvent(new Event('change'));
+      await waitUntil(() => !!values()[0].image);
 
-      const originalFetch = window.fetch;
-      const puts: { url: string; init?: RequestInit }[] = [];
-      window.fetch = (async (url: string, init?: RequestInit) => {
-        puts.push({ url, init });
-        return new Response(null, { status: 200 });
-      }) as typeof window.fetch;
-
-      const file = new File(['png'], 'swift-blue.png', { type: 'image/png' });
-      try {
-        const input = byTestId(options.renderRoot, 'value-image-upload')[0].querySelector('input')!;
-        expect(input.type).to.equal('file');
-        expect(input.accept).to.equal('image/jpeg,image/png,image/gif,image/webp');
-        expect(input.disabled).to.be.false;
-        const picked = new DataTransfer();
-        picked.items.add(file);
-        input.files = picked.files;
-        input.dispatchEvent(new Event('change'));
-        await waitUntil(() => !!values()[0].image);
-      } finally {
-        window.fetch = originalFetch;
-      }
-
-      expect(posts).to.have.length(1);
-      expect(await posts[0].json()).to.deep.equal({ type: 'image/png', size: 3 });
-      expect(puts).to.have.length(1);
-      expect(puts[0].url).to.equal(uploadUrl);
-      expect(puts[0].init?.method).to.equal('POST');
-      const sent = puts[0].init?.body as FormData;
-      expect(Array.from(sent.keys())).to.deep.equal([...Object.keys(uploadFields), 'file']);
-      expect((sent.get('file') as File).name).to.equal(file.name);
-      expect(values()[0]).to.deep.equal({
-        value: 'Swift Blue',
-        sku_code: 'SWB',
-        color: '#1f7a8c',
-        image: { src: imageUrl },
-      });
-      expect(element.errors).to.not.include('options:v8n_invalid');
-
-      await settle(element, options);
-      const row = byTestId(options.renderRoot, 'option-value')[0];
-      expect(row.querySelector('img.pd-swatch-image')).to.have.attribute('src', thumbnail);
-      const alt = byTestId(row, 'value-image-alt')[0] as HTMLInputElement;
-      alt.value = 'Swift Blue finish, close up';
-      alt.dispatchEvent(new Event('change'));
-      expect(values()[0].image).to.deep.equal({
+      expect(
+        uploaded.map(file => file.name),
+        'only as many as it takes'
+      ).to.deep.equal(['swift-blue.png']);
+      expect(values()[0].image!.src).to.equal(imageUrl);
+      expect(element.form.definition!.images ?? [], 'not a product image').to.not.deep.include({
         src: imageUrl,
-        alt: 'Swift Blue finish, close up',
       });
-
       await settle(element, options);
-      const remove = byTestId(options.renderRoot, 'value-image-remove')[0];
-      expect(remove).to.have.attribute('aria-label', 'image_remove');
-      remove.click();
-      expect(values()[0]).to.deep.equal({
-        value: 'Swift Blue',
-        sku_code: 'SWB',
-        color: '#1f7a8c',
-      });
+      expect(images.renderRoot.querySelector('[data-testid="images-add"]'), 'full').to.not.exist;
+
+      // Delete behind the image's row clears the swatch image.
+      images.renderRoot.querySelector<HTMLElement>('[data-testid="image-remove"]')!.click();
+      await settle(element, options);
+      expect(values()[0].image).to.be.undefined;
     });
 
     it("says so when a value's image fails to upload, and keeps the value as it was", async () => {
@@ -2992,77 +3202,47 @@ describe('ProductForm', () => {
         throw new Error('Image upload failed with 403.');
       };
 
-      const input = byTestId(options.renderRoot, 'value-image-upload')[1].querySelector('input')!;
+      await openValue(element, options, 1);
+      const { images, find } = await openSwatchAdd(element, options);
+      const input = find<HTMLInputElement>('add-images-input')!;
       const picked = new DataTransfer();
       picked.items.add(new File(['gif'], 'hot-merlot.gif', { type: 'image/gif' }));
       input.files = picked.files;
       input.dispatchEvent(new Event('change'));
 
-      await waitUntil(() => byTestId(options.renderRoot, 'value-image-error').length > 0);
-      expect(byTestId(options.renderRoot, 'value-image-error')[0]).to.include.text(
-        'image_error_upload'
-      );
+      await waitUntil(() => (images.renderRoot.textContent ?? '').includes('error_upload'));
       expect(values()[1].image).to.be.undefined;
     });
 
-    it("gives a value's swatch an image by URL in place of an upload", async () => {
+    it("gives a value's swatch an image by URL, as product images take one", async () => {
       const { element, options, values } = await withSwatches(false);
-      const row = () => byTestId(options.renderRoot, 'option-value')[1];
-      const toggle = byTestId(row(), 'value-image-by-url')[0] as HTMLButtonElement;
-      expect(toggle.disabled, 'offered without an upload link').to.be.false;
-      expect(toggle).to.have.attribute('aria-label', 'image_by_url');
+      await openValue(element, options, 1);
+      const { dialog, find, typeUrl } = await openSwatchAdd(element, options);
 
-      toggle.click();
+      await typeUrl('http://cdn.example.test/merlot.png');
+      find('images-url-add')!.click();
       await settle(element, options);
-      expect(byTestId(row(), 'value-image-upload'), 'the URL field takes its place').to.have.length(
-        0
-      );
-      const input = byTestId(row(), 'value-image-url-input')[0] as HTMLInputElement;
-      expect(editorRoot(options).activeElement).to.equal(input);
-
-      input.value = 'http://cdn.example.test/merlot.png';
-      byTestId(row(), 'value-image-url-add')[0].click();
-      await settle(element, options);
-      expect(byTestId(row(), 'value-image-url-error')[0]).to.include.text('image_url_invalid');
+      expect(find('images-url-error')).to.include.text('url_invalid');
       expect(values()[1].image).to.be.undefined;
 
-      (byTestId(row(), 'value-image-url-input')[0] as HTMLInputElement).value =
-        'https://cdn.example.test/swatches/hot-merlot.png';
-      byTestId(row(), 'value-image-url-add')[0].click();
+      await typeUrl('https://cdn.example.test/swatches/hot-merlot.png');
+      find('images-url-add')!.click();
       await settle(element, options);
-      expect(values()[1]).to.deep.equal({
-        value: 'Hot Merlot',
-        sku_code: 'HML',
-        price_mod: '79.50',
-        image: { src: 'https://cdn.example.test/swatches/hot-merlot.png' },
-      });
-      expect(element.errors).to.not.include('options:v8n_invalid');
-      expect(byTestId(row(), 'value-image-upload')).to.have.length(1);
-      expect(editorRoot(options).activeElement).to.equal(byTestId(row(), 'value-image-by-url')[0]);
+      expect(values()[1].image!.src).to.equal('https://cdn.example.test/swatches/hot-merlot.png');
+      expect(dialog.open).to.be.false;
 
-      element.getThumbnailUrl = src => `https://img.example.test/80/${encodeURIComponent(src)}`;
+      // Cancel drops it with the rest of the value's edits.
+      (valueRoot(options).querySelector('#close-button') as HTMLElement).click();
       await settle(element, options);
-      expect(row().querySelector('img.pd-swatch-image')).to.have.attribute(
-        'src',
-        `https://img.example.test/80/${encodeURIComponent(
-          'https://cdn.example.test/swatches/hot-merlot.png'
-        )}`
-      );
-
-      byTestId(row(), 'value-image-by-url')[0].click();
-      await settle(element, options);
-      byTestId(row(), 'value-image-url-input')[0].dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
-      );
-      await settle(element, options);
-      expect(byTestId(row(), 'value-image-url-input')).to.have.length(0);
+      expect(working(options)![0].values[1].image).to.be.undefined;
     });
 
     it('offers no swatch image upload until the product can take one', async () => {
-      const { options } = await withSwatches(false);
-      const upload = byTestId(options.renderRoot, 'value-image-upload')[0];
-      expect(upload).to.have.attribute('aria-disabled', 'true');
-      expect(upload.querySelector('input')!.disabled).to.be.true;
+      const { element, options } = await withSwatches(false);
+      await openValue(element, options, 0);
+      const { find } = await openSwatchAdd(element, options);
+      expect(find('add-images-input')).to.not.exist;
+      expect(find('save-first')).to.exist;
     });
 
     it('refuses a reserved option name before it reaches the API', async () => {
@@ -3747,14 +3927,16 @@ describe('ProductForm', () => {
 
       void options.openEditor(0, opener());
       await settle(element, options);
-      const used = byTestId(root, 'value-used-by').map(node => node.textContent!.trim());
-      expect(used).to.include('used_by');
-      expect(used).to.include('used_by_none');
-
       const color = element.data!.definition.options![0];
       const red = color.values.findIndex(v => v.value === 'Red');
+      await openValue(element, options, red);
+      expect(byTestId(valueRoot(options), 'value-used-by'), 'no "used by" line').to.be.empty;
+      await saveValue(element, options);
+
+      // Removing a value in its dialog closes it, and doesn't wait for its Save.
       const remove = async () => {
-        byTestId(byTestId(root, 'value-actions')[red], 'remove')[0].click();
+        await openValue(element, options, red);
+        byTestId(valueRoot(options), 'remove-value')[0].click();
         await settle(element, options);
       };
       await remove();

@@ -41,6 +41,9 @@ export class InternalProductFormImagesControl extends InternalControl {
       __editMode: { attribute: false },
       getImages: { attribute: false },
       setImages: { attribute: false },
+      limit: { type: Number },
+      queue: { attribute: false },
+      layout: {},
     };
   }
 
@@ -105,6 +108,15 @@ export class InternalProductFormImagesControl extends InternalControl {
 
         .pd-image.pd-editing:hover .pd-grip {
           color: var(--lumo-body-text-color);
+        }
+
+        /* As a row of another list: no box of its own, and each row pads itself. */
+        :host([layout='summary-item']) {
+          display: block;
+        }
+
+        .pd-rows > :not(.pd-swipe) {
+          padding: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px);
         }
 
         /* Out of reordering, a row sits in swipe actions with Delete behind it. Swipe actions
@@ -222,6 +234,21 @@ export class InternalProductFormImagesControl extends InternalControl {
   /** Keeps the images that `getImages` reads. */
   setImages: ((images: ProductDefinitionImage[]) => void) | null = null;
 
+  /** How many images it takes, such as one for an option value's swatch; null for no limit. */
+  limit: number | null = null;
+
+  /**
+   * Whether a product that isn't created yet keeps picked files for its save to upload, as
+   * its own images. Off, such a product takes images by URL only.
+   */
+  queue = true;
+
+  /**
+   * `summary-item` draws only the rows, with no title or box of their own, so the control
+   * can be a row of another summary list, such as a value's swatch beside its color.
+   */
+  layout: 'summary-item' | null = null;
+
   /** Files being uploaded, in order: a local preview each, and whether it is under way. */
   private __pending: { id: number; name: string; preview: string; uploading: boolean }[] = [];
 
@@ -261,22 +288,80 @@ export class InternalProductFormImagesControl extends InternalControl {
     const locked = this.disabled || this.readonly;
     // A product that isn't created yet keeps the files, and its save uploads them.
     const isNew = !form?.data;
-    const canUpload = (isNew || !!form?.data?._links['fx:create_upload_url']) && !locked;
-    const failed = form?.failedImageUploads ?? [];
+    const canUpload =
+      ((isNew && this.queue) || !!form?.data?._links['fx:create_upload_url']) && !locked;
+    // Queued files and their failed uploads are the product's own images.
+    const failed = this.queue ? form?.failedImageUploads ?? [] : [];
+    const full = this.limit !== null && images.length + this.__pending.length >= this.limit;
     const error =
       this.__error ||
       (failed.length ? this.t('error_upload_after_save', { files: failed.join(', ') }) : '');
 
     const note =
-      images.length === 0 && inherited.length > 0
+      images.length === 0 && inherited.length > 0 && !this.getImages
         ? this.t('inherited', { count: inherited.length })
         : '';
 
+    // With no title of its own, such as an option value's swatch image under "Swatch".
+    const title = this.t('label');
+    const reorderable = images.length > 1 && !locked;
+
+    const rows = html`
+      ${images.map((image, index) => this.__renderImage(image, index, images, locked))}
+      ${this.__pending.map(pending => this.__renderPending(pending))}
+      ${(this.queue ? form?.queuedImages ?? [] : []).map(queued =>
+        this.__renderQueued(queued, locked)
+      )}
+      ${locked || full
+        ? ''
+        : html`
+            <div class="flex flex-wrap items-center" style="gap: 0.5rem">
+              <foxy-internal-button
+                theme="tertiary-inline"
+                class="text-m"
+                data-testid="images-add"
+                aria-haspopup="dialog"
+                @click=${(evt: Event) => this.__openAdd(evt.currentTarget as HTMLElement)}
+              >
+                ${this.t('add')} ${inlineIcon('add', 'images-add-icon')}
+              </foxy-internal-button>
+              ${error ? html`<p class="text-s text-error w-full" role="alert">${error}</p>` : ''}
+            </div>
+          `}
+    `;
+
+    const dialogs = html`
+      <foxy-form-dialog
+        infer=""
+        header="add"
+        data-testid="images-add-dialog"
+        alert
+        closable
+        .form=${() => this.__renderAddDialogBody(canUpload)}
+      >
+      </foxy-form-dialog>
+      <foxy-form-dialog
+        infer=""
+        header="edit"
+        data-testid="images-edit-dialog"
+        alert
+        closable
+        .form=${() => this.__renderEditDialogBody()}
+      >
+      </foxy-form-dialog>
+    `;
+
+    // A row of another list: the rows alone, each padding itself as that list's rows are.
+    if (this.layout === 'summary-item') {
+      return html`<div class="pd-rows grid" style="gap: 1px">${rows}</div>
+        ${dialogs}`;
+    }
+
     return html`
-      <div class="leading-s mb-s">
+      <div class="leading-s mb-s" ?hidden=${!title && !reorderable && !note}>
         <div class="flex items-center justify-between gap-s">
-          <p class="font-medium text-body text-l" data-testid="images-title">${this.t('label')}</p>
-          ${images.length > 1 && !locked
+          <p class="font-medium text-body text-l" data-testid="images-title">${title}</p>
+          ${reorderable
             ? html`
                 <foxy-internal-button
                   theme="tertiary-inline"
@@ -313,44 +398,9 @@ export class InternalProductFormImagesControl extends InternalControl {
           if (from !== to) this.__changeImages(move(images, from, to));
         }}
       >
-        ${images.map((image, index) => this.__renderImage(image, index, images, locked))}
-        ${this.__pending.map(pending => this.__renderPending(pending))}
-        ${(form?.queuedImages ?? []).map(queued => this.__renderQueued(queued, locked))}
-        ${locked
-          ? ''
-          : html`
-              <div class="flex flex-wrap items-center" style="gap: 0.5rem">
-                <foxy-internal-button
-                  theme="tertiary-inline"
-                  class="text-m"
-                  data-testid="images-add"
-                  aria-haspopup="dialog"
-                  @click=${(evt: Event) => this.__openAdd(evt.currentTarget as HTMLElement)}
-                >
-                  ${this.t('add')} ${inlineIcon('add', 'images-add-icon')}
-                </foxy-internal-button>
-                ${error ? html`<p class="text-s text-error w-full" role="alert">${error}</p>` : ''}
-              </div>
-            `}
+        ${rows}
       </foxy-internal-summary-control>
-      <foxy-form-dialog
-        infer=""
-        header="add"
-        data-testid="images-add-dialog"
-        alert
-        closable
-        .form=${() => this.__renderAddDialogBody(canUpload)}
-      >
-      </foxy-form-dialog>
-      <foxy-form-dialog
-        infer=""
-        header="edit"
-        data-testid="images-edit-dialog"
-        alert
-        closable
-        .form=${() => this.__renderEditDialogBody()}
-      >
-      </foxy-form-dialog>
+      ${dialogs}
     `;
   }
 
@@ -416,7 +466,7 @@ export class InternalProductFormImagesControl extends InternalControl {
                   type="file"
                   data-testid="add-images-input"
                   accept=${ACCEPTED_IMAGE_TYPES}
-                  multiple
+                  ?multiple=${this.limit !== 1}
                   @change=${(evt: Event) => {
                     const input = evt.currentTarget as HTMLInputElement;
                     this.__takeFiles(input.files);
@@ -767,7 +817,8 @@ export class InternalProductFormImagesControl extends InternalControl {
       return;
     }
     const alt = this.__alt.trim() || this.__defaultAlt;
-    this.__changeImages([...this.__images, { src, alt }]);
+    const images = [...this.__images, { src, alt }];
+    this.__changeImages(this.limit === null ? images : images.slice(-this.limit));
     this.__addDialog?.hide();
   }
 
@@ -830,13 +881,14 @@ export class InternalProductFormImagesControl extends InternalControl {
    * that isn't created yet keeps them for its save to upload.
    */
   private __takeFiles(list: FileList | null | undefined) {
-    const files = Array.from(list ?? []);
+    const room = this.limit === null ? Infinity : this.limit - this.__images.length;
+    const files = Array.from(list ?? []).slice(0, Math.max(0, room));
     const form = this.nucleon as ProductForm | null;
     if (files.length === 0 || !form) return;
 
     if (form.data) {
       this.__upload(files);
-    } else {
+    } else if (this.queue) {
       const [tooLarge] = form.queueImages(files);
       this.__error = tooLarge ? this.t('error_too_large', { file: tooLarge.name }) : '';
     }

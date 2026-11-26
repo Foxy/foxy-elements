@@ -32,10 +32,6 @@ export const groups = [
     files: './src/elements/internal/InternalCheckboxGroupControl/**/*.test.ts',
   },
   {
-    name: 'foxy-internal-color-picker',
-    files: './src/elements/internal/InternalColorPicker/**/*.test.ts',
-  },
-  {
     name: 'foxy-internal-confirm-dialog',
     files: './src/elements/internal/InternalConfirmDialog/**/*.test.ts',
   },

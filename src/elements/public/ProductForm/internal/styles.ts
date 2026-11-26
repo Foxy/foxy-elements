@@ -106,8 +106,7 @@ export const rowStyles = css`
   }
 
   .pd-icon-button:focus-visible,
-  .pd-text-button:focus-visible,
-  .pd-file:focus-within {
+  .pd-text-button:focus-visible {
     outline: 2px solid var(--lumo-primary-color-50pct);
     outline-offset: 1px;
   }
@@ -190,25 +189,7 @@ export const rowStyles = css`
     font-size: var(--lumo-font-size-xs);
   }
 
-  .pd-appearance {
-    display: flex;
-    flex: 1 1 14rem;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.375rem 0.5rem;
-    min-width: 0;
-  }
-
-  .pd-swatch-image {
-    width: 1.875rem;
-    height: 1.875rem;
-    object-fit: cover;
-    border-radius: var(--lumo-border-radius-s);
-    box-shadow: inset 0 0 0 1px var(--lumo-contrast-20pct);
-  }
-
-  .pd-text-button,
-  .pd-file {
+  .pd-text-button {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
@@ -221,24 +202,13 @@ export const rowStyles = css`
     cursor: pointer;
   }
 
-  .pd-file {
-    border: 1px dashed var(--lumo-contrast-30pct);
-    background: var(--lumo-base-color);
-  }
-
-  .pd-text-button:hover,
-  .pd-file:hover {
+  .pd-text-button:hover {
     color: var(--lumo-body-text-color);
   }
 
   .pd-text-button.pd-set {
     color: var(--lumo-body-text-color);
     font-weight: 500;
-  }
-
-  .pd-file[aria-disabled='true'] {
-    opacity: 0.5;
-    cursor: default;
   }
 
   .pd-text-button > svg {
@@ -296,6 +266,125 @@ export const rowStyles = css`
     height: 1em;
     margin-left: 0.25em;
     vertical-align: -0.125em;
+  }
+
+  /* Out of reordering, a row sits in swipe actions with Remove behind it, as image rows
+     do. Swipe actions are the summary's row then, so the row inside pads itself and the
+     swipe actions don't. */
+  .pd-swipe {
+    display: block;
+    padding: 0;
+  }
+
+  /* A color row, laid out as a summary list's text rows are: its label, then the color. */
+  .pd-color-row {
+    display: flex;
+    align-items: center;
+    gap: var(--lumo-space-s);
+    line-height: var(--lumo-line-height-xs);
+  }
+
+  .pd-color-input {
+    flex-shrink: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .pd-color-input:disabled {
+    cursor: default;
+  }
+
+  .pd-color-input::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+
+  .pd-color-input::-webkit-color-swatch {
+    border: 0;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1px var(--lumo-contrast-20pct);
+  }
+
+  .pd-color-input::-moz-color-swatch {
+    border: 0;
+    border-radius: 999px;
+  }
+
+  .pd-color-input:focus-visible {
+    outline: 2px solid var(--lumo-primary-color-50pct);
+    outline-offset: 2px;
+  }
+
+  .pd-color-clear {
+    display: inline-flex;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--lumo-tertiary-text-color);
+    cursor: pointer;
+  }
+
+  .pd-color-clear:hover {
+    color: var(--lumo-body-text-color);
+  }
+
+  .pd-color-clear .pd-inline-icon {
+    margin-left: 0;
+  }
+
+  /* A row of a summary list that pads its own rows, such as a swatch's image. */
+  .pd-bare {
+    padding: 0;
+  }
+
+  .pd-swipe > .pd-swipe-row {
+    padding: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px);
+  }
+
+  /* A row while its list is reordered, as image rows are: the whole row is the drag
+     handle, and while one is dragged the rows between it and where it would land slide out
+     of the way. Only then: a drop changes the order and drops the transforms in one
+     render, which must not animate. */
+  .pd-sortable {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    cursor: grab;
+    outline: none;
+  }
+
+  .pd-sortable:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--lumo-primary-color-50pct);
+  }
+
+  .pd-sortable.pd-sorting {
+    position: relative;
+    transition: transform 0.15s ease;
+  }
+
+  .pd-sortable.pd-dragging {
+    z-index: 1;
+    opacity: 0.4;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pd-sortable.pd-sorting {
+      transition: none;
+    }
+  }
+
+  .pd-grip {
+    display: inline-flex;
+    color: var(--lumo-tertiary-text-color);
+  }
+
+  .pd-sortable:hover .pd-grip {
+    color: var(--lumo-body-text-color);
   }
 
   /* A summary row that opens something: its label, a value, and a chevron. */
