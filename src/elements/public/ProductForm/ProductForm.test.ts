@@ -2281,6 +2281,27 @@ describe('ProductForm', () => {
       (options as unknown as { __draft: NonNullable<Data['definition']['options']> | null })
         .__draft;
 
+    /** A text row of the option dialog, such as `option-name`: its value, and whether it's marked. */
+    const textRow = (options: Control, testid: string) => {
+      const row = byTestId(options.renderRoot, testid)[0] as HTMLElement & {
+        getValue: () => string;
+        renderRoot: ShadowRoot;
+      };
+      return {
+        row,
+        value: () => row.getValue(),
+        invalid: () => row.parentElement!.dataset.invalid === 'true',
+        error: () => byTestId(options.renderRoot, `${testid}-error`)[0]?.textContent!.trim(),
+        type: async (element: ProductForm, value: string) => {
+          await (row as unknown as LitElement).updateComplete;
+          const input = row.renderRoot.querySelector('input')!;
+          input.value = value;
+          input.dispatchEvent(new Event('input'));
+          await settle(element, options);
+        },
+      };
+    };
+
     /** Presses the option dialog's Save or Create. */
     async function saveOption(element: ProductForm, options: Control) {
       byTestId(options.renderRoot, 'save-button')[0].click();
@@ -2326,10 +2347,7 @@ describe('ProductForm', () => {
 
       void options.addOption(opener());
       await settle(element, options);
-      const name = byTestId(options.renderRoot, 'option-name')[0] as HTMLInputElement;
-      name.value = 'size';
-      name.dispatchEvent(new Event('change'));
-      await settle(element, options);
+      await textRow(options, 'option-name').type(element, 'size');
 
       const value = byTestId(options.renderRoot, 'value-value')[0] as HTMLInputElement;
       value.value = 'M';
@@ -2410,17 +2428,19 @@ describe('ProductForm', () => {
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
       await settle(element, options);
       const root = options.renderRoot;
-      const name = () => byTestId(root, 'option-name')[0] as HTMLElement & { invalid: boolean };
+      // With no parameter name of its own, a missing name shows on the display name.
+      const name = () => textRow(options, 'option-label');
       const marked = () => byTestId(root, 'row-errors').map(node => node.textContent!.trim());
 
       void options.addOption(opener());
       await settle(element, options);
-      expect(name().invalid, 'fresh name').to.be.false;
+      expect(name().invalid(), 'fresh name').to.be.false;
       expect(marked(), 'fresh value').to.deep.equal([]);
 
-      name().dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }));
+      name().row.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }));
       await settle(element, options);
-      expect(name().invalid, 'name left empty').to.be.true;
+      expect(name().invalid(), 'name left empty').to.be.true;
+      expect(name().error()).to.include('v8n_');
       expect(marked(), 'value not reached yet').to.deep.equal([]);
 
       // Create shows what is still missing, and waits.
@@ -2488,11 +2508,10 @@ describe('ProductForm', () => {
       // Only the clicked option, with no list of the others.
       const window = editorRoot(options);
       expect(byTestId(window, 'option-editor')).to.have.length(1);
-      const names = byTestId(window, 'option-name') as HTMLInputElement[];
-      expect(
-        names.map(input => input.value),
-        "the clicked option's editor"
-      ).to.deep.equal(['size']);
+      expect(byTestId(window, 'option-name')).to.have.length(1);
+      expect(textRow(options, 'option-name').value(), "the clicked option's editor").to.equal(
+        'size'
+      );
       expect(byTestId(window, 'add-option'), 'no add button in it').to.be.empty;
 
       // Removing it there closes the dialog, which has nothing else to show.
@@ -2539,6 +2558,74 @@ describe('ProductForm', () => {
       expect(add().disabled, 'at the limit').to.be.true;
     });
 
+    it('edits the name and label as rows of a summary list, where Enter saves', async () => {
+      const { element } = await load(1);
+      const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
+      void options.openEditor(1, opener());
+      await settle(element, options);
+
+      const list = byTestId(options.renderRoot, 'option-fields')[0] as HTMLElement & {
+        label: string;
+      };
+      expect(list.localName).to.equal('foxy-internal-summary-control');
+      expect(list.label).to.equal('');
+      // "Name" is the display name, then the parameter name made from it.
+      const label = textRow(options, 'option-label');
+      const name = textRow(options, 'option-name');
+      expect(label.row.compareDocumentPosition(name.row) & Node.DOCUMENT_POSITION_FOLLOWING).to.be
+        .ok;
+      for (const { row } of [name, label]) {
+        expect(row.localName).to.equal('foxy-internal-text-control');
+        expect(row).to.have.attribute('layout', 'summary-item');
+        expect(list.contains(row)).to.be.true;
+        expect((row as unknown as { helperText: string }).helperText, 'no description').to.equal(
+          ''
+        );
+      }
+      expect(label.value()).to.equal('Size');
+
+      await label.type(element, 'Sizes ');
+      expect(element.form.definition!.options![1].label, 'not yet').to.equal('Size');
+      const input = label.row.renderRoot.querySelector('input')!;
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true });
+      input.dispatchEvent(enter);
+      await settle(element, options);
+      expect(element.in('busy'), 'no product save').to.be.false;
+      expect(element.form.definition!.options![1].label, 'saved, trimmed').to.equal('Sizes');
+    });
+
+    it("makes a new option's parameter name from its name, unless one is typed", async () => {
+      const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
+      const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
+      const create = async (label: string, name?: string) => {
+        void options.addOption(opener());
+        await settle(element, options);
+        await textRow(options, 'option-label').type(element, label);
+        if (name) await textRow(options, 'option-name').type(element, name);
+        const value = byTestId(options.renderRoot, 'value-value')[0] as HTMLInputElement;
+        value.value = 'M';
+        value.dispatchEvent(new Event('change'));
+        await settle(element, options);
+      };
+
+      await create('Gift Size');
+      const name = textRow(options, 'option-name');
+      expect(name.value(), 'nothing typed').to.equal('');
+      expect((name.row as unknown as { placeholder: string }).placeholder).to.equal('gift_size');
+      await saveOption(element, options);
+      expect(element.form.definition!.options![0]).to.deep.include({
+        name: 'gift_size',
+        label: 'Gift Size',
+      });
+
+      await create('Fabric', 'cloth');
+      await saveOption(element, options);
+      expect(element.form.definition!.options![1]).to.deep.include({
+        name: 'cloth',
+        label: 'Fabric',
+      });
+    });
+
     it('opens an option editor on request, with a new empty value focused if asked', async () => {
       const { element } = await load(1);
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
@@ -2583,8 +2670,7 @@ describe('ProductForm', () => {
         open: boolean;
       };
       await waitUntil(() => dialog.open, '', { timeout: 5000 });
-      const names = byTestId(editorRoot(options), 'option-name') as HTMLInputElement[];
-      expect(names.map(input => input.value)).to.deep.equal(['quantity']);
+      expect(textRow(options, 'option-name').value()).to.equal('quantity');
     });
 
     it('drops a removed option from the chips, with nothing else left in its place', async () => {
@@ -2638,13 +2724,14 @@ describe('ProductForm', () => {
 
       const invalid = (ctrl: Control, testid: string) =>
         (byTestId(ctrl.renderRoot, testid)[0] as HTMLElement & { invalid: boolean }).invalid;
-      expect(invalid(options, 'option-name')).to.be.false;
+      expect(textRow(options, 'option-label').invalid()).to.be.false;
       expect(invalid(modifiers, 'modifier-name')).to.be.false;
 
       element.submit();
       await settle(element, options);
       await settle(element, modifiers);
-      expect(invalid(options, 'option-name')).to.be.true;
+      expect(textRow(options, 'option-label').invalid()).to.be.true;
+      expect(textRow(options, 'option-name').invalid(), 'not on the generated one').to.be.false;
       expect(byTestId(options.renderRoot, 'row-errors')).to.have.length(1);
       expect(invalid(modifiers, 'modifier-name')).to.be.true;
     });
@@ -2987,12 +3074,11 @@ describe('ProductForm', () => {
       expect(element.errors).to.include('options:v8n_invalid');
 
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
-      const name = byTestId(options.renderRoot, 'option-name')[0] as HTMLElement & {
-        errorMessage: string;
-        invalid: boolean;
-      };
-      expect(name.invalid).to.be.true;
-      expect(name.errorMessage).to.equal('v8n_name_reserved');
+      void options.openEditor(0, opener());
+      await settle(element, options);
+      const name = textRow(options, 'option-name');
+      expect(name.invalid()).to.be.true;
+      expect(name.error()).to.equal('v8n_name_reserved');
 
       element.edit({
         definition: { name: 'Tee', options: [{ name: 'size', values: [{ value: 'M' }] }] },

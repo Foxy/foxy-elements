@@ -12,6 +12,7 @@ import {
   defaultSkuCode,
   defaultSkuPattern,
   isImageUrl,
+  nameFromLabel,
   skuPatternError,
   validateOptions,
 } from '../../catalog';
@@ -32,7 +33,6 @@ import {
   previewSrc,
   rowErrors,
   rowField,
-  textField,
   urlField,
   withField,
 } from '../fields';
@@ -197,7 +197,9 @@ export class InternalProductFormOptionsControl extends InternalControl {
     const errors = validateOptions(options, this.modifierNames);
     const error = this.__errorOf(errors);
     const draft = this.__draft;
-    const draftError = this.__errorOf(draft ? validateOptions(draft, this.modifierNames) : []);
+    const draftError = this.__errorOf(
+      draft ? validateOptions(withNames(draft), this.modifierNames) : []
+    );
     const creating = this.__origin === null;
 
     const shownMistake = errors.some(e => !!error(e.path));
@@ -382,7 +384,11 @@ export class InternalProductFormOptionsControl extends InternalControl {
 
   private readonly __handleFocusOut = (evt: Event) => {
     const path = leftField(evt);
-    if (path && !isShown(path, this.__shown)) this.__shown = [...this.__shown, path];
+    if (!path) return;
+    // Leaving the display name is done with the parameter name made from it, too.
+    const paths = path.endsWith('.label') ? [path, path.replace(/\.label$/, '.name')] : [path];
+    const added = paths.filter(p => !isShown(p, this.__shown));
+    if (added.length) this.__shown = [...this.__shown, ...added];
   };
 
   /** How many active variants have this value for this option. */
@@ -399,6 +405,51 @@ export class InternalProductFormOptionsControl extends InternalControl {
       v => !values.some(kept => kept.value.toLowerCase() === v.value.toLowerCase())
     );
   }
+
+  /**
+   * A text row of a summary list, as the form's own fields are. Its mistake shows under it,
+   * since the option it edits is the dialog's copy and not yet the form's.
+   */
+  private __renderSummaryText(params: {
+    label: string;
+    placeholder: string;
+    value: string | undefined;
+    error: string | undefined;
+    path: string;
+    locked: boolean;
+    testid: string;
+    onChange: (value: string) => void;
+  }) {
+    return html`
+      <div data-field=${params.path} data-invalid=${params.error ? 'true' : 'false'}>
+        <foxy-internal-text-control
+          layout="summary-item"
+          infer=""
+          data-testid=${params.testid}
+          .label=${params.label}
+          .helperText=${''}
+          .placeholder=${params.placeholder}
+          .getValue=${() => params.value ?? ''}
+          .setValue=${params.onChange}
+          ?disabled=${params.locked}
+        >
+        </foxy-internal-text-control>
+        ${params.error
+          ? html`<p class="text-xs text-error" data-testid="${params.testid}-error">
+              ${params.error}
+            </p>`
+          : ''}
+      </div>
+    `;
+  }
+
+  /** Enter in a text row presses Save or Create, rather than submitting the product form. */
+  private readonly __handleFieldKeyDown = (evt: KeyboardEvent) => {
+    if (evt.key !== 'Enter') return;
+    evt.stopPropagation();
+    evt.preventDefault();
+    void this.__dialog?.save();
+  };
 
   private __renderOptionEditor(
     option: ProductOption,
@@ -418,33 +469,35 @@ export class InternalProductFormOptionsControl extends InternalControl {
 
     return html`
       <div class="grid gap-m" data-testid="option-editor">
-        <div
-          class="grid gap-s"
-          style="grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr))"
+        <foxy-internal-summary-control
+          infer=""
+          data-testid="option-fields"
+          .label=${''}
+          .helperText=${''}
+          @keydown=${{ handleEvent: this.__handleFieldKeyDown, capture: true }}
         >
-          ${textField({
-            label: this.t('name_label'),
-            helperText: this.t('name_helper_text'),
-            placeholder: 'color',
-            value: option.name,
-            error: error(`${path}.name`),
-            path: `${path}.name`,
-            locked,
-            testid: 'option-name',
-            onChange: name => setOption({ ...option, name }),
-          })}
-          ${textField({
+          ${this.__renderSummaryText({
             label: this.t('option_label_label'),
-            helperText: this.t('option_label_helper_text'),
-            placeholder: option.name || 'Color',
+            placeholder: 'Color',
             value: option.label,
-            error: error(`${path}.label`),
+            // While the parameter name comes from this one, what's wrong with it shows here.
+            error: error(`${path}.label`) ?? (option.name ? undefined : error(`${path}.name`)),
             path: `${path}.label`,
             locked,
             testid: 'option-label',
             onChange: label => setOption(withField(option, 'label', label)),
           })}
-        </div>
+          ${this.__renderSummaryText({
+            label: this.t('name_label'),
+            placeholder: nameFromLabel(option.label ?? '') || 'color',
+            value: option.name,
+            error: option.name ? error(`${path}.name`) : undefined,
+            path: `${path}.name`,
+            locked,
+            testid: 'option-name',
+            onChange: name => setOption({ ...option, name }),
+          })}
+        </foxy-internal-summary-control>
 
         <div class="grid gap-s">
           <div>
@@ -771,7 +824,10 @@ export class InternalProductFormOptionsControl extends InternalControl {
   updated(changes: Map<keyof this, unknown>): void {
     super.updated(changes);
     // Once nothing is wrong, a field added later starts out unmarked again.
-    if (this.__shown.length && !validateOptions(this.__working, this.modifierNames).length) {
+    if (
+      this.__shown.length &&
+      !validateOptions(withNames(this.__working), this.modifierNames).length
+    ) {
       this.__shown = [];
     }
     if (!this.__focusNext) return;
@@ -890,7 +946,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
   private __canSave(): boolean {
     this.__commitField();
     const editing = this.__editing;
-    const wrong = validateOptions(this.__working, this.modifierNames).some(
+    const wrong = validateOptions(withNames(this.__working), this.modifierNames).some(
       e => e.path === 'options' || e.path.startsWith(`options.${editing}.`)
     );
     if (wrong) this.__shown = [''];
@@ -908,7 +964,14 @@ export class InternalProductFormOptionsControl extends InternalControl {
     this.__editing = null;
     this.__session++;
     if (cancelled || !draft || editing === null) return;
-    const option = draft[editing];
+    const typed = draft[editing];
+    // Text rows keep spaces as typed; the saved name and label don't.
+    const option = typed && {
+      ...typed,
+      name: typed.name.trim(),
+      ...(typed.label === undefined ? {} : { label: typed.label.trim() }),
+    };
+    if (option) draft[editing] = withNames([option])[0];
     const untouched =
       this.__origin === null &&
       !!option &&
@@ -952,4 +1015,11 @@ export class InternalProductFormOptionsControl extends InternalControl {
     else delete definition.options;
     form.edit({ definition });
   }
+}
+
+/** Options with no parameter name of their own take one made from their display name. */
+function withNames(options: ProductOption[]): ProductOption[] {
+  return options.map(option =>
+    option.name ? option : { ...option, name: nameFromLabel(option.label ?? '') }
+  );
 }

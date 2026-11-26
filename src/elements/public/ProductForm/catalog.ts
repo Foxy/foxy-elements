@@ -272,6 +272,20 @@ export function validateModifiers(
   return errors;
 }
 
+/**
+ * A parameter name made from a display name, such as `gift_wrap` from "Gift Wrap": lowercase
+ * letters, digits and underscores, accents dropped. Empty when nothing in it fits.
+ */
+export function nameFromLabel(label: string): string {
+  return label
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, LIMITS.nameLength);
+}
+
 /** Fallback SKU code for a value, as the API derives it. */
 export function defaultSkuCode(value: string): string {
   return value.toUpperCase().replace(/[^A-Z0-9]+/g, '-');

@@ -9,6 +9,7 @@ import {
   exampleSku,
   isReservedName,
   mergeModifiers,
+  nameFromLabel,
   skuForCombination,
   skuPatternError,
   validateModifiers,
@@ -179,6 +180,17 @@ describe('ProductForm catalog rules', () => {
     ).to.equal(
       'https://acme.foxycart.com/cart?sku=TEE%26ORG&color=Natural%20(undyed)&engraving=J%2BK%204ever%20%26%20100%25'
     );
+  });
+});
+
+describe('nameFromLabel', () => {
+  it('makes a valid parameter name from a display name', () => {
+    expect(nameFromLabel('Gift Wrap')).to.equal('gift_wrap');
+    expect(nameFromLabel('  Natural (undyed) ')).to.equal('natural_undyed');
+    expect(nameFromLabel('Crème brûlée 2')).to.equal('creme_brulee_2');
+    expect(nameFromLabel('—')).to.equal('');
+    expect(validateOptions([{ name: nameFromLabel('Größe XL'), values: [{ value: 'M' }] }], [])).to
+      .be.empty;
   });
 });
 
