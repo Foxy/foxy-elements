@@ -869,7 +869,9 @@ export class ProductForm extends Base<Data> {
             .optionNames=${optionNames}
           >
           </foxy-internal-product-form-modifiers-control>
-        `
+        `,
+        // The list draws its own title, as images do, so Reorder can sit on its line.
+        false
       )}
       ${this.__renderSection(
         'properties',

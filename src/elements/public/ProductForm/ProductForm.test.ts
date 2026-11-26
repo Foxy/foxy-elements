@@ -307,7 +307,8 @@ describe('ProductForm', () => {
 
       for (const section of sections) {
         const key = section.dataset.testid!.replace('section-', '');
-        const titled = key !== 'general';
+        // General is the product itself; Modifiers draws its own title, as images do.
+        const titled = !['general', 'modifiers'].includes(key);
         // Inventory keeps its title, without a description.
         const described = titled && key !== 'inventory';
         expect(section).to.have.attribute('layout', 'section');
@@ -3461,8 +3462,11 @@ describe('ProductForm', () => {
         values: [{ value: 'Yes' }],
       });
 
-      // Own modifiers reorder as images do.
+      // Own modifiers reorder as images do, from the list's title line.
+      expect(byTestId(root, 'modifiers-title')[0]).to.include.text('title');
+      expect(byTestId(root, 'modifiers-description')[0]).to.include.text('description');
       const toggle = byTestId(root, 'modifiers-edit-toggle')[0];
+      expect(toggle.parentElement!.contains(byTestId(root, 'modifiers-title')[0])).to.be.true;
       toggle.click();
       await settle(element, modifiers);
       const sortable = byTestId(root, 'modifier');

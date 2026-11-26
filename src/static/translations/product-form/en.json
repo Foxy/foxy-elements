@@ -371,6 +371,8 @@
     "clear": "Clear"
   },
   "modifiers": {
+    "title": "Modifiers",
+    "description": "Choices shoppers make when adding to cart, such as a gift message. Up to 25.",
     "add_modifier": "Add modifier",
     "removed_badge": "Off here",
     "override_badge": "Changed here",
@@ -805,10 +807,6 @@
     "variants": {
       "title": "Variants",
       "description": "Sell this product in sizes, colors and the like. Each combination has its own SKU, price and stock."
-    },
-    "modifiers": {
-      "title": "Modifiers",
-      "description": "Choices shoppers make when adding to cart, such as a gift message. Up to 25."
     },
     "properties": {
       "title": "Properties",

@@ -125,6 +125,31 @@ export class InternalProductFormModifiersControl extends InternalControl {
     const on = rows.filter(row => row.kind !== 'removed' && row.kind !== 'stale').length;
 
     return html`
+      <!-- The title is drawn here, as images draw theirs, so Reorder can sit on its line. -->
+      <div class="leading-s mb-s">
+        <div class="flex items-center justify-between gap-s">
+          <p class="font-medium text-body text-l" data-testid="modifiers-title">
+            ${this.t('title')}
+          </p>
+          ${ownRows.length > 1 && !locked
+            ? html`
+                <foxy-internal-button
+                  theme="tertiary-inline"
+                  class="text-m"
+                  data-testid="modifiers-edit-toggle"
+                  aria-pressed=${reordering ? 'true' : 'false'}
+                  @click=${() => this.__setReordering(!reordering)}
+                >
+                  ${this.t(reordering ? 'done' : 'reorder')}
+                  ${inlineIcon(reordering ? 'done' : 'reorder', 'modifiers-edit-toggle-icon')}
+                </foxy-internal-button>
+              `
+            : ''}
+        </div>
+        <p class="text-s text-secondary" data-testid="modifiers-description">
+          ${this.t('description')}
+        </p>
+      </div>
       <div class="grid gap-s" @focusout=${this.__handleFocusOut}>
         ${error('modifiers')
           ? html`<p class="text-s text-error" data-testid="modifiers-error">
@@ -183,19 +208,6 @@ export class InternalProductFormModifiersControl extends InternalControl {
             <span class="text-s text-secondary" data-testid="modifiers-on">
               ${this.t('on_count', { count: on, limit: LIMITS.modifiers })}
             </span>
-            ${ownRows.length > 1 && !locked
-              ? html`
-                  <foxy-internal-button
-                    theme="tertiary-inline"
-                    data-testid="modifiers-edit-toggle"
-                    aria-pressed=${reordering ? 'true' : 'false'}
-                    @click=${() => this.__setReordering(!reordering)}
-                  >
-                    ${this.t(reordering ? 'done' : 'reorder')}
-                    ${inlineIcon(reordering ? 'done' : 'reorder', 'modifiers-edit-toggle-icon')}
-                  </foxy-internal-button>
-                `
-              : ''}
           </div>
         </foxy-internal-summary-control>
       </div>
