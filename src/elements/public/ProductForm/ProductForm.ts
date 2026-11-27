@@ -123,6 +123,19 @@ export class ProductForm extends Base<Data> {
         .pd-invalid {
           background-color: var(--lumo-error-color-10pct);
         }
+
+        /* The variant dialog has no box of its own, so the Variants section's spacing
+           gives it no gap after the combinations. A stylesheet, since the dialog resets
+           its own inline display on every update. */
+        [data-testid='variant-dialog'] {
+          display: contents;
+        }
+
+        /* Groups in a section as far apart as the sections are: the section's own grid puts
+           1px between its rows, so each margin is 1px less. */
+        .pd-section > :not([hidden]) ~ :not([hidden]) {
+          margin-top: calc(var(--lumo-space-m) - 1px);
+        }
       `,
     ];
   }
@@ -1513,7 +1526,7 @@ export class ProductForm extends Base<Data> {
       <foxy-internal-summary-control
         infer=""
         layout="section"
-        class="space-y-m"
+        class="pd-section"
         data-testid="section-${key}"
         label=${titled ? this.t(`sections.${key}.title`) : ''}
         helper-text=${described ? this.t(`sections.${key}.description`) : ''}
