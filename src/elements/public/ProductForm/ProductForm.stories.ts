@@ -38,14 +38,17 @@ const summary: Summary = {
   },
 };
 
+// The collection picker lists these; the form cannot find them on its own.
+const ext = 'product-collections="https://demo.api/hapi/product_collections?store_id=0"';
+
 export default getMeta(summary);
 
-export const Playground = getStory({ ...summary, code: true });
-export const Empty = getStory(summary);
-export const Error = getStory(summary);
-export const Busy = getStory(summary);
-export const Parent = getStory({ ...summary, href: 'https://demo.api/hapi/products/1' });
-export const Variant = getStory({ ...summary, href: 'https://demo.api/hapi/products/2' });
+export const Playground = getStory({ ...summary, ext, code: true });
+export const Empty = getStory({ ...summary, ext });
+export const Error = getStory({ ...summary, ext });
+export const Busy = getStory({ ...summary, ext });
+export const Parent = getStory({ ...summary, ext, href: 'https://demo.api/hapi/products/1' });
+export const Variant = getStory({ ...summary, ext, href: 'https://demo.api/hapi/products/2' });
 
 Empty.args.href = '';
 Error.args.href = 'https://demo.api/virtual/empty?status=404';

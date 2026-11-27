@@ -29,12 +29,22 @@ export function createCollectionGetHandler(router: Router, dataset: Dataset) {
       )
     ).filter(doc => {
       return filtersAsArray.every(([field, value]) => {
-        const path = field
-          .split(':')
-          .map((v, i, a) => (i === a.length - 1 ? v : `_embedded['fx:${v}']`))
-          .join('.');
+        // As in the API: `a=x|b=y` matches either, `*` is any text, and
+        // `field:not=value` matches every value but that one.
+        const [first, ...others] = value.split('|');
+        const clauses = [
+          [field, first],
+          ...others.map(o => (o.includes('=') ? o.split(/=(.*)/s, 2) : [field, o])),
+        ];
+        return clauses.some(([field, value]) => {
+          const not = field.endsWith(':not');
+          const path = (not ? field.slice(0, -4) : field)
+            .split(':')
+            .map((v, i, a) => (i === a.length - 1 ? v : `_embedded['fx:${v}']`))
+            .join('.');
 
-        return get(doc, path) == value;
+          return matches(get(doc, path), value) !== not;
+        });
       });
     });
 
@@ -69,4 +79,10 @@ export function createCollectionGetHandler(router: Router, dataset: Dataset) {
 
     return new Response(JSON.stringify(responseBody));
   };
+}
+
+function matches(actual: unknown, expected: string): boolean {
+  if (!expected.includes('*')) return actual == expected;
+  const escaped = expected.split('*').map(part => part.replace(/[.+?^${}()[\]\\]/g, '\\$&'));
+  return new RegExp(`^${escaped.join('.*')}$`, 'i').test(String(actual ?? ''));
 }

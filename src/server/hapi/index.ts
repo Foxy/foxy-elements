@@ -1,4 +1,4 @@
-import { Router } from 'service-worker-router';
+import { HandleResult, Router } from 'service-worker-router';
 import { createRouter as createBaseRouter } from '../router/createRouter';
 import { createGenerateVariantsHandler } from './createGenerateVariantsHandler';
 import { createProductPatchHandler } from './createProductPatchHandler';
@@ -15,6 +15,14 @@ export function createRouter(): Router {
     createGenerateVariantsHandler(router, dataset, defaults)
   );
   router.patch('/:prefix/products/:id', createProductPatchHandler(router, dataset));
+  // A store's own collections, such as /stores/0/item_categories, are the top-level
+  // ones with that store's id.
+  router.get('/:prefix/stores/:id/:collection', async ({ params, url }) => {
+    const target = new URL(`/${params.prefix}/${params.collection}${url.search}`, url);
+    target.searchParams.set('store_id', params.id);
+    const result = router.handleRequest(new Request(target.toString())) as HandleResult;
+    return result.handlerPromise;
+  });
   // An image upload. Storage is the virtual empty route, which takes the form, waits 3s and
   // keeps nothing, so the image shown is a placeholder rather than the file picked.
   router.post('/:prefix/products/:id/create_upload_url', async ({ params }) => {
