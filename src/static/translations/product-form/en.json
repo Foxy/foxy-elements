@@ -235,6 +235,7 @@
   "images": {
     "label": "Images",
     "add": "Add images",
+    "add_button": "Add",
     "drop_title": "Drop images here, or click to choose",
     "drop_hint": "JPEG, PNG, GIF or WebP, up to 10 MB each",
     "or": "or add by URL",
@@ -257,12 +258,11 @@
     "remove": "Remove image",
     "delete": "Delete",
     "edit": "Edit image",
-    "reorder": "Reorder",
     "done": "Done",
     "no_alt": "No alt text",
     "error_upload": "Couldn’t upload {{file}}. Try again, or use a JPEG, PNG, GIF or WebP.",
     "error_upload_after_save": "The product is saved, but {{files}} couldn't be uploaded. Add them again.",
-    "drag": "Drag to reorder, or press the up and down arrow keys",
+    "drag": "Drag to reorder, or press the arrow keys",
     "error_too_large": "{{file}} is too large. Images can be at most 10 MB."
   },
   "properties": {

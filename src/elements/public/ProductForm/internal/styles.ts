@@ -8,9 +8,14 @@ export const sectionStyles = css`
   .pd-description {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'text' 'body';
+    grid-template-areas: 'text';
     align-items: start;
     gap: var(--lumo-space-s) var(--lumo-space-l);
+  }
+
+  /* A row for the preview only when there is one, so an empty row adds no gap. */
+  .pd-description:has(> :nth-child(2)) {
+    grid-template-areas: 'text' 'body';
   }
 
   .pd-description > foxy-internal-summary-control {

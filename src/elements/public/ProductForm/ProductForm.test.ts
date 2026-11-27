@@ -1628,8 +1628,8 @@ describe('ProductForm', () => {
       return { dialog, find, opener, typeUrl };
     }
 
-    /** A form with three images, with the list's editing on unless asked otherwise. */
-    async function withImages(uploadLink = false, editing = true) {
+    /** A form with three images. */
+    async function withImages(uploadLink = false) {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const product = await getTestData<Data>('https://demo.api/hapi/products/0', createRouter());
       // The mock product has an upload link; these tests add their own when they want one.
@@ -1661,274 +1661,198 @@ describe('ProductForm', () => {
         await element.requestUpdate();
         await control.requestUpdate();
       };
-      if (editing) {
-        all('images-edit-toggle')[0].click();
-        await control.requestUpdate();
-      }
       return { element, control, all, settle };
     }
 
-    it('opens an image from its row, and drags and removes only while editing', async () => {
-      const { control, all } = await withImages(false, false);
-      const toggle = all('images-edit-toggle')[0];
-      expect(toggle).to.have.attribute('aria-pressed', 'false');
-      expect(toggle).to.include.text('reorder');
+    it('shows the images as a grid of square tiles, with an Add tile last', async () => {
+      const { element, control, all } = await withImages();
+      const grid = control.renderRoot.querySelector<HTMLElement>('[data-testid="images"]')!;
+      expect(grid.localName).to.equal('div');
+      expect(getComputedStyle(grid).display).to.equal('grid');
       const title = control.renderRoot.querySelector('[data-testid="images-title"]')!;
       expect(title).to.include.text('label');
-      const middle = (el: Element) => {
-        const box = el.getBoundingClientRect();
-        return box.top + box.height / 2;
+      expect(title.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).to.be.ok;
+      // One row of a summary, as the Description field is, with the title as its label.
+      const box = control.renderRoot.querySelector('[data-testid="images-box"]') as HTMLElement & {
+        label: string;
+        layout: string | null;
       };
-      expect(middle(toggle), 'centred on the title line').to.be.closeTo(middle(title), 1);
-      expect(toggle.localName).to.equal('foxy-internal-button');
-      expect(toggle).to.have.attribute('theme', 'tertiary-inline');
-      expect(getComputedStyle(toggle).fontSize, 'body text size').to.equal(
-        getComputedStyle(control.renderRoot.querySelector('[data-testid="image-alt"]')!).fontSize
+      expect(box.localName).to.equal('foxy-internal-summary-control');
+      expect(box.label).to.equal('');
+      expect(box.layout).to.be.null;
+      const row = title.parentElement!;
+      expect(row.parentElement, "the row is the box's child").to.equal(box);
+      expect(row.contains(grid)).to.be.true;
+      expect(title).to.have.class('text-m');
+      expect(all('images-edit-toggle'), 'reordering is always on').to.have.length(0);
+
+      const tiles = Array.from(grid.children);
+      expect(tiles.slice(0, 3)).to.deep.equal(all('image-tile'));
+      const add = all('images-add')[0];
+      expect(tiles[3], 'then the Add tile').to.equal(add);
+      expect(add.localName).to.equal('button');
+      expect(add).to.have.attribute('aria-haspopup', 'dialog');
+      expect(add.textContent!.trim(), 'just "Add"').to.equal('add_button');
+      expect(getComputedStyle(add).fontSize, 'body text').to.equal(
+        getComputedStyle(element.renderRoot.querySelector('foxy-internal-text-control')!).fontSize
       );
-      expect(title.parentElement!.getBoundingClientRect().height, 'no taller for it').to.equal(
-        title.getBoundingClientRect().height
+      expect(getComputedStyle(add).fontWeight).to.equal('500');
+      expect(add.querySelector('[data-testid="images-add-icon"]')).to.exist;
+
+      for (const [index, tile] of all('image-tile').entries()) {
+        const box = tile.getBoundingClientRect();
+        expect(box.width, 'square').to.be.closeTo(box.height, 1);
+        const image = tile.querySelector('[data-testid="image"]')!;
+        expect(image.localName, 'the image opens its dialog').to.equal('button');
+        expect(image.querySelector('img')).to.exist;
+        expect(image.textContent!.trim(), 'no alt text or URL on it').to.equal('');
+        const alt = [front, back, detail][index].alt!;
+        expect(image.getAttribute('aria-label'), 'its alt text for screen readers').to.contain(alt);
+
+        // A grip that shows it can be dragged, and an x that deletes it.
+        const grip = tile.querySelector('[data-testid="image-grip"]')!;
+        expect(grip).to.have.attribute('aria-hidden', 'true');
+        expect(getComputedStyle(grip).pointerEvents, 'clicks pass to the image').to.equal('none');
+        const remove = tile.querySelector('[data-testid="image-remove"]')!;
+        expect(remove.localName).to.equal('button');
+        expect(remove.getAttribute('aria-label')).to.contain(alt);
+        expect(image.contains(remove), 'not a button in a button').to.be.false;
+      }
+      expect(all('image-alt')).to.have.length(0);
+      expect(all('image-url')).to.have.length(0);
+      const addBox = add.getBoundingClientRect();
+      expect(addBox.width, 'as big as an image').to.be.closeTo(
+        all('image')[0].getBoundingClientRect().width,
+        1
       );
-
-      // An icon after the words, as tall as the letters.
-      const icon = toggle.querySelector<SVGElement>('[data-testid="images-edit-toggle-icon"]')!;
-      expect(toggle.lastElementChild, 'after the words').to.equal(icon);
-      const fontSize = parseFloat(getComputedStyle(toggle).fontSize);
-      expect(icon.getBoundingClientRect().height).to.be.closeTo(fontSize, 1);
-      const add = control.renderRoot.querySelector('[data-testid="images-add"]')!;
-      const plus = add.querySelector<SVGElement>('[data-testid="images-add-icon"]')!;
-      expect(add.lastElementChild, 'a plus after Add images').to.equal(plus);
-      expect(plus.getBoundingClientRect().height).to.be.closeTo(fontSize, 1);
-      const before = icon.querySelector('path')!.getAttribute('d');
-      expect(all('image')).to.have.length(3);
-      for (const row of all('image')) {
-        expect(row, 'nothing to drag').to.not.have.attribute('draggable');
-        expect(row.parentElement!.localName, 'Delete sits behind the row').to.equal(
-          'foxy-swipe-actions'
-        );
-      }
-      expect(all('image-remove').map(button => button.getAttribute('slot'))).to.deep.equal([
-        'action',
-        'action',
-        'action',
-      ]);
-      for (const button of all('image-remove')) {
-        expect(button).to.have.attribute('theme', 'primary error');
-        expect(button).to.include.text('delete');
-      }
-      expect(all('image-open'), 'each row opens its image').to.have.length(3);
-      for (const opener of all('image-open')) {
-        expect(opener.querySelector('svg'), 'with no chevron').to.not.exist;
-      }
-      for (const row of all('image')) {
-        expect(row, 'and lights up under the pointer').to.have.class('pd-viewing');
-      }
-      expect(all('image-alt').map(alt => alt.textContent!.trim())).to.deep.equal([
-        front.alt,
-        back.alt,
-        detail.alt,
-      ]);
-
-      toggle.click();
-      await control.requestUpdate();
-      expect(all('images-edit-toggle')[0]).to.have.attribute('aria-pressed', 'true');
-      expect(all('images-edit-toggle')[0]).to.include.text('done');
-      expect(
-        all('images-edit-toggle')[0].querySelector('path')!.getAttribute('d'),
-        'a check while reordering'
-      ).to.not.equal(before);
-      for (const row of all('image')) {
-        expect(row, 'the whole row is the drag handle').to.have.attribute('draggable', 'true');
-        expect(row.parentElement!.localName, 'no swipe actions').to.not.equal('foxy-swipe-actions');
-      }
-      expect(all('image-remove'), 'no Delete while reordering').to.have.length(0);
-      expect(all('image-open'), 'rows open nothing while reordering').to.have.length(0);
-      expect(all('image')[0]).to.not.have.class('pd-viewing');
-
-      all('images-edit-toggle')[0].click();
-      await control.requestUpdate();
-      expect(all('image')[0]).to.not.have.attribute('draggable');
-      expect(all('image-remove')).to.have.length(3);
     });
 
-    it('deletes an image with the swipe action behind its row', async () => {
-      const { element, all } = await withImages(false, false);
+    it('deletes an image with the x on its tile, without opening its dialog', async () => {
+      const { element, control, all } = await withImages();
+      const dialog = control.renderRoot.querySelector(
+        '[data-testid="images-edit-dialog"]'
+      ) as AddDialog;
       all('image-remove')[1].click();
       expect(element.form.definition?.images).to.deep.equal([front, detail]);
+      expect(dialog.open).to.be.false;
     });
 
-    it('offers no reordering for a single image, and ends it when one is left', async () => {
-      const { element, control, all, settle } = await withImages(false, true);
-      expect(all('image')[0], 'reordering three').to.have.attribute('draggable', 'true');
-
-      // Down to one: Reorder goes, and so does reordering.
-      element.edit({ definition: { ...element.form.definition, images: [front] } });
-      await settle();
-      await control.updateComplete;
-      expect(all('images-edit-toggle'), 'nothing to reorder').to.have.length(0);
-      expect(all('image')[0], 'nothing to drag').to.not.have.attribute('draggable');
-      expect(all('image-open'), 'it opens as usual').to.have.length(1);
-      expect(all('image-remove'), 'and can be deleted').to.have.length(1);
-
-      // A second image comes back to the usual list, not to reordering.
-      element.edit({ definition: { ...element.form.definition, images: [front, back] } });
-      await settle();
-      expect(all('images-edit-toggle')[0]).to.have.attribute('aria-pressed', 'false');
-      expect(all('image')[0]).to.not.have.attribute('draggable');
-    });
-
-    it('offers no editing toggle with no images', async () => {
+    it('shows only the Add tile with no images', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const control = element.renderRoot.querySelector(
         'foxy-internal-product-form-images-control'
       ) as ImagesControl;
       await control.updateComplete;
-      expect(control.renderRoot.querySelector('[data-testid="images-edit-toggle"]')).to.not.exist;
+      const grid = control.renderRoot.querySelector('[data-testid="images"]')!;
+      expect(
+        Array.from(grid.children).map(child => child.getAttribute('data-testid'))
+      ).to.deep.equal(['images-add']);
     });
 
-    it('lists the images as rows of an Images summary', async () => {
-      const { control, all } = await withImages();
-      const summary = control.renderRoot.querySelector('[data-testid="images"]') as HTMLElement & {
-        label: string;
-        layout: string | null;
-      };
-      expect(summary.localName).to.equal('foxy-internal-summary-control');
-      expect(summary.label, 'its title is drawn above it, beside Reorder').to.equal('');
-      expect(summary.layout, 'rows, not a bare section').to.be.null;
-      const title = control.renderRoot.querySelector('[data-testid="images-title"]')!;
-      expect(title).to.include.text('label');
-      expect(title.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).to.be.ok;
-
-      const rows = Array.from(summary.children);
-      expect(rows.slice(0, 3)).to.deep.equal(all('image'));
-      expect(rows[3].querySelector('[data-testid="images-add"]'), 'then the add row').to.exist;
-      for (const row of all('image')) {
-        expect(row.querySelector('img')).to.exist;
-        expect(row.querySelector('[data-testid="image-alt"]')).to.exist;
-      }
-    });
-
-    it('moves an image with the arrow keys on its row while reordering', async () => {
+    it('drags an image to a new place, showing where it would land until the drop', async () => {
       const { element, control, all, settle } = await withImages();
-
-      expect(all('image-move-up'), 'no arrow buttons').to.have.length(0);
-      expect(all('image-move-down'), 'no arrow buttons').to.have.length(0);
-      const handles = () => all('image') as HTMLElement[];
-      expect(handles()).to.have.length(3);
-      for (const handle of handles()) {
-        expect(handle).to.have.attribute('role', 'button');
-        expect(handle).to.have.attribute('tabindex', '0');
-        expect(handle).to.have.attribute('draggable', 'true');
-        expect(handle.getAttribute('aria-label')).to.contain('drag');
-      }
-
-      const key = (target: HTMLElement, name: string) => {
-        const evt = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
-        target.dispatchEvent(evt);
-        return evt;
+      const tiles = () => all('image-tile') as HTMLElement[];
+      const grid = control.renderRoot.querySelector<HTMLElement>('[data-testid="images"]')!;
+      const centre = (tile: HTMLElement) => {
+        const box = tile.getBoundingClientRect();
+        return { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
       };
-
-      handles()[0].focus();
-      expect(key(handles()[0], 'ArrowDown').defaultPrevented).to.be.true;
-      expect(element.form.definition?.images).to.deep.equal([back, front, detail]);
-      await settle();
-      expect(control.renderRoot.activeElement, 'focus follows the image').to.equal(handles()[1]);
-
-      key(handles()[2], 'ArrowUp');
-      expect(element.form.definition?.images).to.deep.equal([back, detail, front]);
-      await settle();
-
-      key(handles()[0], 'ArrowUp');
-      key(handles()[2], 'ArrowDown');
-      expect(element.form.definition?.images, 'nothing past either end').to.deep.equal([
-        back,
-        detail,
-        front,
-      ]);
-      expect(key(handles()[1], 'ArrowLeft').defaultPrevented, 'other keys pass').to.be.false;
-    });
-
-    it('shows a small thumbnail with no star, about the height of the text beside it', async () => {
-      const { all } = await withImages();
-      expect(all('image-main'), 'the first image is the main one, unmarked').to.have.length(0);
-
-      const row = all('image')[0];
-      const img = row.querySelector('img')!.getBoundingClientRect();
-      const alt = all('image-alt')[0].getBoundingClientRect();
-      const url = all('image-url')[0].getBoundingClientRect();
-      const text = url.bottom - alt.top;
-      expect(img.height).to.be.within(text - 8, text + 8);
-      expect(img.width).to.equal(img.height);
-    });
-
-    it("shows each image's URL under its alt text", async () => {
-      const { all } = await withImages();
-      const urls = all('image-url') as HTMLElement[];
-      expect(urls.map(url => url.textContent!.trim())).to.deep.equal(
-        [front, back, detail].map(image => image.src)
-      );
-
-      const alt = all('image-alt')[0].getBoundingClientRect();
-      const url = urls[0].getBoundingClientRect();
-      expect(url.top, 'under the alt text').to.be.at.least(alt.bottom);
-      expect(url.left).to.equal(alt.left);
-    });
-
-    it('slides the rows out of the way while an image is dragged, then drops it', async () => {
-      const { element, control, all, settle } = await withImages();
-      const cards = () => all('image') as HTMLElement[];
-      const middle = (card: HTMLElement) => {
-        const box = card.getBoundingClientRect();
-        return box.top + box.height / 2;
-      };
-      const drag = (type: string, clientY = 0) =>
+      const drag = (type: string, at = { clientX: 0, clientY: 0 }) =>
         new DragEvent(type, {
           bubbles: true,
           cancelable: true,
-          clientY,
+          ...at,
           dataTransfer: new DataTransfer(),
         });
 
-      const firstRow = middle(cards()[0]);
-      cards()[2].dispatchEvent(drag('dragstart'));
+      for (const tile of tiles()) expect(tile).to.have.attribute('draggable', 'true');
+      const first = centre(tiles()[0]);
+      tiles()[2].dispatchEvent(drag('dragstart'));
       await control.requestUpdate();
-      expect(cards()[2]).to.have.class('pd-dragging');
+      expect(tiles()[2]).to.have.class('pd-dragging');
 
-      const over = drag('dragover', firstRow);
-      cards()[0].dispatchEvent(over);
-      expect(over.defaultPrevented, 'the list takes the drop').to.be.true;
+      const over = drag('dragover', first);
+      grid.dispatchEvent(over);
+      expect(over.defaultPrevented, 'the grid takes the drop').to.be.true;
       await control.requestUpdate();
-      // The two above move down a row, and the dragged one up to the top.
-      const [first, second, dragged] = cards().map(card => card.style.transform);
-      for (const down of [first, second]) {
-        expect(down).to.include('translateY').and.not.include('-');
-      }
-      expect(dragged).to.include('translateY').and.include('-');
+      // The tiles show the order a drop there gives, the dragged one faded where it would land.
+      expect(all('image').map(image => image.getAttribute('aria-label'))).to.deep.equal(
+        [detail, front, back].map(image => `${image.alt}. drag`)
+      );
+      expect(tiles()[0]).to.have.class('pd-dragging');
       expect(element.form.definition?.images, 'nothing changes until the drop').to.deep.equal([
         front,
         back,
         detail,
       ]);
 
-      cards()[1].dispatchEvent(drag('drop', firstRow));
+      grid.dispatchEvent(drag('drop', first));
       expect(element.form.definition?.images).to.deep.equal([detail, front, back]);
       await settle();
-      expect(control.renderRoot.querySelector('.pd-dragging, .pd-sorting')).to.not.exist;
-      expect(cards().map(card => card.style.transform)).to.deep.equal(['', '', '']);
+      expect(control.renderRoot.querySelector('.pd-dragging')).to.not.exist;
 
       // Something else dragged over the images, such as a file, is not theirs to take.
-      const foreign = drag('dragover', firstRow);
-      cards()[1].dispatchEvent(foreign);
+      const foreign = drag('dragover', first);
+      grid.dispatchEvent(foreign);
       expect(foreign.defaultPrevented).to.be.false;
     });
 
-    it('shows alt text in each row, and edits it, the URL and removal in a dialog', async () => {
-      const { element, control, all, settle } = await withImages(false, false);
-      expect(all('image-alt').map(alt => alt.textContent!.trim())).to.deep.equal([
-        front.alt,
-        back.alt,
-        detail.alt,
+    it('moves an image with the arrow keys on its tile', async () => {
+      const { element, control, all, settle } = await withImages();
+      const tiles = () => all('image') as HTMLElement[];
+      const key = (target: HTMLElement, name: string) => {
+        const evt = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
+        target.dispatchEvent(evt);
+        return evt;
+      };
+
+      tiles()[0].focus();
+      expect(key(tiles()[0], 'ArrowRight').defaultPrevented).to.be.true;
+      expect(element.form.definition?.images).to.deep.equal([back, front, detail]);
+      await settle();
+      expect(control.renderRoot.activeElement, 'focus follows the image').to.equal(tiles()[1]);
+
+      key(tiles()[1], 'ArrowDown');
+      expect(element.form.definition?.images).to.deep.equal([back, detail, front]);
+      await settle();
+
+      key(tiles()[2], 'ArrowLeft');
+      expect(element.form.definition?.images).to.deep.equal([back, front, detail]);
+      await settle();
+
+      key(tiles()[1], 'ArrowUp');
+      expect(element.form.definition?.images).to.deep.equal([front, back, detail]);
+      await settle();
+
+      key(tiles()[0], 'ArrowLeft');
+      key(tiles()[2], 'ArrowRight');
+      expect(element.form.definition?.images, 'nothing past either end').to.deep.equal([
+        front,
+        back,
+        detail,
       ]);
-      expect(control.renderRoot.querySelector('input, textarea'), 'no fields in the list').to.not
+      expect(key(tiles()[1], 'Home').defaultPrevented, 'other keys pass').to.be.false;
+    });
+
+    it('offers no dragging for a single image, which still opens', async () => {
+      const { element, control, all, settle } = await withImages();
+      element.edit({ definition: { ...element.form.definition, images: [front] } });
+      await settle();
+      await control.updateComplete;
+      expect(all('image-tile')[0], 'nothing to drag').to.have.attribute('draggable', 'false');
+      expect(all('image-grip'), 'so no grip').to.have.length(0);
+      expect(all('image-remove'), 'but it can be deleted').to.have.length(1);
+      const tile = all('image')[0];
+      expect(tile.getAttribute('aria-label')).to.equal(front.alt);
+      const evt = new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true });
+      tile.dispatchEvent(evt);
+      expect(evt.defaultPrevented).to.be.false;
+      expect(tile.localName, 'it opens as usual').to.equal('button');
+    });
+
+    it("opens an image's dialog from its tile, and edits its URL, alt text and removal", async () => {
+      const { element, control, all, settle } = await withImages();
+      expect(control.renderRoot.querySelector('input, textarea'), 'no fields in the grid').to.not
         .exist;
 
       const dialog = control.renderRoot.querySelector(
@@ -1949,11 +1873,8 @@ describe('ProductForm', () => {
         await (dialog as unknown as ImagesControl).updateComplete;
       };
       const open = async (index: number) => {
-        const opener = all('image-open')[index];
-        expect(opener.localName, 'the row is a button').to.equal('button');
-        opener.click();
+        all('image')[index].click();
         await waitUntil(() => dialog.open && !!find('images-edit-done'), 'the dialog opens');
-        return opener;
       };
       const value = async (testid: string, tag: string) => {
         const field = find<Field>(testid)!;
@@ -1961,9 +1882,7 @@ describe('ProductForm', () => {
         return field.renderRoot.querySelector<HTMLInputElement>(tag)!.value;
       };
 
-      // A click anywhere in the row, not only on its button, opens the image.
-      all('image')[1].click();
-      await waitUntil(() => dialog.open && !!find('images-edit-done'), 'the dialog opens');
+      await open(1);
       expect(await value('images-url-input', 'input')).to.equal(back.src);
       expect(await value('images-alt-input', 'textarea')).to.equal(back.alt);
       expect(find<HTMLImageElement>('images-edit-preview')!.getAttribute('src')).to.equal(back.src);
@@ -1985,7 +1904,7 @@ describe('ProductForm', () => {
         { src: 'https://cdn.example.test/tee-back-2.jpg', alt: 'Black tee, back, on a hanger' },
         detail,
       ]);
-      expect(all('image-alt')[1]).to.include.text('Black tee, back, on a hanger');
+      expect(all('image')[1].getAttribute('aria-label')).to.contain('Black tee, back, on a hanger');
       await waitUntil(() => !find('images-edit-done'), 'the dialog leaves');
 
       // Closing leaves the image as it was.
@@ -2007,20 +1926,22 @@ describe('ProductForm', () => {
       ]);
     });
 
-    it('says when an image has no alt text, and opens nothing when the form is read-only', async () => {
+    it('names an image with no alt text, and opens nothing when the form is read-only', async () => {
       const { element, control, all, settle } = await withImages();
       element.edit({ definition: { ...element.form.definition, images: [{ src: front.src }] } });
       await settle();
-      expect(all('image-alt')[0]).to.include.text('no_alt');
-      expect(all('image-alt')[0]).to.have.class('pd-no-alt');
+      expect(all('image')[0].getAttribute('aria-label')).to.equal('no_alt');
 
       element.readonly = true;
       await settle();
       await control.requestUpdate();
-      expect(all('image-open'), 'rows open nothing').to.have.length(0);
-      expect(all('image')[0]).to.not.have.attribute('draggable');
-      expect(all('image-remove')).to.have.length(0);
-      expect(all('images-edit-toggle'), 'and there is nothing to switch on').to.have.length(0);
+      const tile = all('image')[0];
+      expect(tile.localName, 'a picture, not a button').to.equal('div');
+      expect(tile).to.have.attribute('role', 'img');
+      expect(tile).to.not.have.attribute('draggable');
+      expect(all('image-remove'), 'nothing to delete').to.have.length(0);
+      expect(all('image-grip'), 'or drag').to.have.length(0);
+      expect(all('images-add'), 'and nothing to add').to.have.length(0);
     });
 
     it('comes after the name, SKU, price and description', async () => {
@@ -2109,12 +2030,14 @@ describe('ProductForm', () => {
       expect(control.renderRoot.querySelector('[role="alert"]')).to.include.text('error_too_large');
       const rows = all('image-queued');
       expect(rows).to.have.length(1);
-      expect(rows[0].querySelector('[data-testid="image-queued-name"], .pd-alt')).to.include.text(
+      expect(rows[0].querySelector('[data-testid="image-pending-name"]')).to.include.text(
         'tee-flat.jpg'
       );
-      expect(rows[0]).to.include.text('upload_on_save');
+      expect(rows[0].querySelector('[data-testid="image-pending-state"]')).to.include.text(
+        'upload_on_save'
+      );
       expect(rows[0].querySelector('img')!.getAttribute('src')).to.match(/^blob:/);
-      expect(rows[0].parentElement!.localName, 'Delete behind it').to.equal('foxy-swipe-actions');
+      expect(all('image-queued-remove')[0].parentElement, 'an x on its tile').to.equal(rows[0]);
 
       all('image-queued-remove')[0].click();
       await element.requestUpdate();
@@ -2252,8 +2175,8 @@ describe('ProductForm', () => {
       expect(control.renderRoot.querySelector('[role="alert"]')).to.include.text('error_upload');
     });
 
-    it('shows a row for each file while it uploads, one at a time, in the order picked', async () => {
-      const { element, control, all, settle } = await withImages(true, false);
+    it('shows a tile for each file while it uploads, one at a time, in the order picked', async () => {
+      const { element, control, all, settle } = await withImages(true);
       const pending: { resolve: (src: string) => void; reject: (err: Error) => void }[] = [];
       element.uploadImage = () =>
         new Promise<string>((resolve, reject) => pending.push({ resolve, reject }));
@@ -2283,9 +2206,12 @@ describe('ProductForm', () => {
         /^blob:/
       );
       expect(all('image').length, 'after the images').to.equal(3);
-      const summary = control.renderRoot.querySelector('[data-testid="images"]')!;
-      const children = Array.from(summary.children);
+      const grid = control.renderRoot.querySelector('[data-testid="images"]')!;
+      const children = Array.from(grid.children);
       expect(children.indexOf(rows()[0])).to.equal(3);
+      expect(children[children.length - 1], 'the Add tile stays last').to.equal(
+        all('images-add')[0]
+      );
       expect(all('images-add')[0], 'the button keeps its words').to.include.text('add');
 
       pending[0].resolve('https://images.example.test/tee-flat.jpg');
@@ -2340,6 +2266,58 @@ describe('ProductForm', () => {
       expect(element.form.definition?.images?.[3]?.src).to.equal(
         'https://images.example.test/tee-tag.png'
       );
+    });
+
+    it('uploads images dropped on the Images box, and lights it up while files are over it', async () => {
+      const { element, control, settle } = await withImages(true);
+      const uploaded: string[] = [];
+      element.uploadImage = async (file: File) => {
+        uploaded.push(file.name);
+        return `https://images.example.test/${file.name}`;
+      };
+
+      const box = control.renderRoot.querySelector<HTMLElement>('[data-testid="images-drop"]')!;
+      const grid = control.renderRoot.querySelector('[data-testid="images"]')!;
+      expect(box.contains(grid), 'the whole box, the grid included').to.be.true;
+      const files = new DataTransfer();
+      files.items.add(new File(['png'], 'tee-tag.png', { type: 'image/png' }));
+      const drag = (type: string, dataTransfer = files) =>
+        new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer });
+
+      const text = new DataTransfer();
+      text.setData('text/plain', 'not a file');
+      const foreign = drag('dragenter', text);
+      box.dispatchEvent(foreign);
+      expect(foreign.defaultPrevented, 'only files are taken').to.be.false;
+
+      const enter = drag('dragenter');
+      grid.dispatchEvent(enter);
+      expect(enter.defaultPrevented).to.be.true;
+      await control.requestUpdate();
+      expect(box).to.have.class('pd-files-over');
+
+      grid.dispatchEvent(drag('drop'));
+      await control.requestUpdate();
+      expect(box).to.not.have.class('pd-files-over');
+      await waitUntil(() => uploaded.length === 1);
+      await settle();
+      expect(element.form.definition?.images?.[3]?.src).to.equal(
+        'https://images.example.test/tee-tag.png'
+      );
+    });
+
+    it('takes no dropped files where it cannot upload them', async () => {
+      const { control } = await withImages(false);
+      const box = control.renderRoot.querySelector<HTMLElement>('[data-testid="images-drop"]')!;
+      const files = new DataTransfer();
+      files.items.add(new File(['png'], 'tee-tag.png', { type: 'image/png' }));
+      const enter = new DragEvent('dragenter', {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: files,
+      });
+      box.dispatchEvent(enter);
+      expect(enter.defaultPrevented, 'no upload link, no drop').to.be.false;
     });
 
     it('adds an image by its URL in a foxy-form-dialog alert, without an upload link', async () => {
