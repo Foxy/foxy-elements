@@ -5,7 +5,6 @@ import type { BooleanSelector, Resource } from '@foxy.io/sdk/core';
 import type { Rels } from '@foxy.io/sdk/backend';
 import type { ListedCollection } from '../ProductList/listing';
 import type { DescriptionPreview } from './internal/InternalProductFormDescriptionPreviewControl/InternalProductFormDescriptionPreviewControl';
-import type { InternalSummaryControl } from '../../internal/InternalSummaryControl/InternalSummaryControl';
 import type { FormDialog } from '../FormDialog/FormDialog';
 import type {
   Data,
@@ -53,20 +52,8 @@ const Base = TranslatableMixin(InternalForm, NS);
 
 type SectionKey = 'general' | 'inventory' | 'stock-rules' | 'variants' | 'modifiers' | 'storefront';
 
-/** Codes that identify the product in feeds and search, shown on asking. */
+/** Codes that identify the product in feeds and search. */
 const IDENTIFIERS = ['brand', 'gtin', 'mpn'] as const;
-
-const IDENTIFIERS_KEY = 'foxy-product-form-identifiers';
-
-/** Whether the merchant last showed or hid them, if they did. */
-function storedIdentifiersShown(): boolean | null {
-  try {
-    const stored = localStorage.getItem(IDENTIFIERS_KEY);
-    return stored === 'shown' ? true : stored === 'hidden' ? false : null;
-  } catch {
-    return null;
-  }
-}
 
 /** The label each item category weight unit goes by. */
 const WEIGHT_UNITS: Record<string, string> = { LBS: 'lb', KGS: 'kg' };
@@ -106,7 +93,6 @@ export class ProductForm extends Base<Data> {
       __saveAttempted: { attribute: false },
       __confirming: { attribute: false },
       __variants: { attribute: false },
-      __identifiersShown: { attribute: false },
       __queuedImages: { attribute: false },
       __ticked: { attribute: false },
       __declined: { attribute: false },
@@ -261,8 +247,6 @@ export class ProductForm extends Base<Data> {
   private __savingCombinations = false;
 
   private __nextQueuedImageId = 0;
-
-  private __identifiersShown = storedIdentifiersShown();
 
   private __confirming = false;
 
@@ -617,30 +601,23 @@ export class ProductForm extends Base<Data> {
 
           <foxy-internal-summary-control
             infer="general"
-            layout="details"
             data-testid="identifiers"
-            .label=${this.t('general.identifiers_button')}
+            .label=${''}
             .helperText=${''}
-            .open=${this.__identifiersOpen}
-            @toggle=${(evt: Event) => {
-              const open = (evt.currentTarget as InternalSummaryControl).open;
-              if (open !== this.__identifiersOpen) this.__showIdentifiers(open);
-            }}
           >
-            ${this.__identifiersOpen
-              ? IDENTIFIERS.map(
-                  key => html`
-                    <foxy-internal-text-control
-                      layout="summary-item"
-                      infer=${key}
-                      placeholder=${ifDefined(inherited?.[key] || undefined)}
-                      .getValue=${() => this.form.definition?.[key] ?? ''}
-                      .setValue=${(value: string) => this.__setDefinitionText(key, value)}
-                    >
-                    </foxy-internal-text-control>
-                  `
-                )
-              : ''}
+            ${IDENTIFIERS.map(
+              key => html`
+                <foxy-internal-text-control
+                  layout="summary-item"
+                  infer=${key}
+                  helper-text-as-tooltip
+                  placeholder=${ifDefined(inherited?.[key] || undefined)}
+                  .getValue=${() => this.form.definition?.[key] ?? ''}
+                  .setValue=${(value: string) => this.__setDefinitionText(key, value)}
+                >
+                </foxy-internal-text-control>
+              `
+            )}
           </foxy-internal-summary-control>
 
           <foxy-internal-summary-control
@@ -1412,22 +1389,6 @@ export class ProductForm extends Base<Data> {
     const code = this.form.definition?.category_code || this.__inheritedCategory?.code || 'DEFAULT';
     const unit = WEIGHT_UNITS[this.__categoryUnits.get(code) ?? ''];
     return unit ? this.t('general.weight.label_in', { unit }) : null;
-  }
-
-  /** Shown as the merchant last left them; until then, when the product has any of them, its own or inherited. */
-  private get __identifiersOpen(): boolean {
-    if (this.__identifiersShown !== null) return this.__identifiersShown;
-    const inherited = this.__inherited;
-    return IDENTIFIERS.some(key => !!(this.form.definition?.[key] || inherited?.[key]));
-  }
-
-  private __showIdentifiers(shown: boolean) {
-    this.__identifiersShown = shown;
-    try {
-      localStorage.setItem(IDENTIFIERS_KEY, shown ? 'shown' : 'hidden');
-    } catch {
-      // Only the next visit loses it.
-    }
   }
 
   // An emptied field is left out, so the product inherits it again.

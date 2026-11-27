@@ -152,20 +152,19 @@
       "helper_text": "",
       "label_in": "Weight ({{unit}})"
     },
-    "identifiers_button": "Brand, GTIN and MPN",
     "brand": {
       "label": "Brand",
-      "placeholder": "The maker, such as Acme",
+      "placeholder": "Optional",
       "helper_text": "The maker or label. The storefront elements show it by the product's name and in a product page's details, and pass it to search engines and to your analytics."
     },
     "gtin": {
-      "label": "GTIN",
-      "placeholder": "The barcode number",
+      "label": "Barcode number",
+      "placeholder": "Optional",
       "helper_text": "The number under the barcode: a UPC, EAN, ISBN or GTIN-14. A product page lists it in its details and gives it to search engines, which use it to match the product to shopping listings."
     },
     "mpn": {
-      "label": "MPN",
-      "placeholder": "The maker's part number",
+      "label": "Manufacturer Part Number",
+      "placeholder": "Optional",
       "helper_text": "The maker's own part number, for a product without a GTIN. A product page lists it in its details and gives it to search engines, which use it with the brand to match the product."
     },
     "category": {

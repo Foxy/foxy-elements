@@ -1293,11 +1293,7 @@ describe('ProductForm', () => {
   });
 
   describe('brand, GTIN and MPN', () => {
-    const KEY = 'foxy-product-form-identifiers';
     type Control = LitElement & { placeholder: string; setValue: (value: string) => void };
-
-    beforeEach(() => localStorage.removeItem(KEY));
-    afterEach(() => localStorage.removeItem(KEY));
 
     async function mount(definition: Record<string, unknown> = {}, parent?: Partial<Data>) {
       const element = await fixture<ProductForm>(html`
@@ -1310,61 +1306,34 @@ describe('ProductForm', () => {
         root.querySelector('[data-testid="identifiers"]') as LitElement & {
           label: string;
           helperText: string;
-          open: boolean;
         };
       await section().updateComplete;
-      const toggle = () => section().renderRoot.querySelector('summary') as HTMLElement;
       const fields = () =>
         Array.from(root.querySelectorAll('[data-testid="identifiers"] > [infer]')) as Control[];
-      // The native toggle event comes a task after the click.
-      const click = async (count: number) => {
-        toggle().click();
-        await waitUntil(() => fields().length === count, `${count} fields`);
-      };
-      return { element, section, toggle, fields, click };
+      return { element, section, fields };
     }
 
-    it('keeps them in a collapsible summary after the basics, remembering when shown', async () => {
-      const { element, section, fields, click } = await mount();
-      const basics = element.renderRoot.querySelector('[data-testid="basics"]')!;
+    it('keeps them in an untitled group after the description, always shown', async () => {
+      const { section, fields } = await mount();
       expect(section().localName).to.equal('foxy-internal-summary-control');
-      expect(section()).to.have.attribute('layout', 'details');
-      expect(section().label).to.equal('general.identifiers_button');
+      expect(section()).to.not.have.attribute('layout');
+      expect(section().label).to.equal('');
       expect(section().helperText).to.equal('');
-      expect(section().previousElementSibling).to.equal(basics);
-      expect(section().open).to.be.false;
-      expect(fields()).to.deep.equal([]);
-      expect(localStorage.getItem(KEY)).to.be.null;
-
-      await click(3);
-      expect(section().open).to.be.true;
+      expect(section().previousElementSibling).to.have.class('pd-description');
+      expect(section().renderRoot.querySelector('summary')).to.not.exist;
       expect(fields().map(field => field.getAttribute('infer'))).to.deep.equal([
         'brand',
         'gtin',
         'mpn',
       ]);
-      expect(localStorage.getItem(KEY)).to.equal('shown');
-
-      const again = await mount();
-      expect(again.section().open).to.be.true;
-      expect(again.fields()).to.have.length(3);
-
-      await again.click(0);
-      expect(again.section().open).to.be.false;
-      expect(localStorage.getItem(KEY)).to.equal('hidden');
     });
 
-    it('adds them as summary rows, each explained in its helper text', async () => {
-      localStorage.setItem(KEY, 'shown');
+    it('adds them as summary rows, each explained behind a (?) icon', async () => {
       const { element, fields } = await mount();
-      expect(fields().map(field => field.getAttribute('infer'))).to.deep.equal([
-        'brand',
-        'gtin',
-        'mpn',
-      ]);
       for (const field of fields()) {
         const key = field.getAttribute('infer')!;
         expect(field, key).to.have.attribute('layout', 'summary-item');
+        expect(field, key).to.have.property('helperTextAsTooltip', true);
         expect((field as unknown as { helperText: string }).helperText, key).to.equal(
           'helper_text'
         );
@@ -1372,31 +1341,7 @@ describe('ProductForm', () => {
       }
     });
 
-    it('shows them when the product has one, its own or inherited, until the merchant hides them', async () => {
-      const own = await mount({ gtin: '00850006493012' });
-      expect(own.section().open).to.be.true;
-      expect(own.fields()).to.have.length(3);
-      // Opening on its own is not the merchant's choice. Its toggle event comes a task later.
-      await new Promise(resolve => setTimeout(resolve, 50));
-      expect(localStorage.getItem(KEY)).to.be.null;
-
-      const parent = {
-        product_type: 'template',
-        compiled_definition: { name: 'Coffee', brand: 'Foxy Roasting Co.' },
-      } as unknown as Partial<Data>;
-      const inherited = await mount({}, parent);
-      expect(inherited.fields()).to.have.length(3);
-
-      await inherited.click(0);
-      expect(localStorage.getItem(KEY)).to.equal('hidden');
-
-      const later = await mount({ gtin: '00850006493012' });
-      expect(later.fields()).to.deep.equal([]);
-      expect(later.element.form.definition).to.include({ gtin: '00850006493012' });
-    });
-
     it('keeps product fields from password managers', async () => {
-      localStorage.setItem(KEY, 'shown');
       const { element, fields } = await mount();
       await Promise.all(fields().map(field => field.updateComplete));
       await element.requestUpdate();
@@ -1419,7 +1364,6 @@ describe('ProductForm', () => {
     });
 
     it('saves each in the definition, leaving out an emptied one, and shows inherited ones as placeholders', async () => {
-      localStorage.setItem(KEY, 'shown');
       const parent = {
         product_type: 'template',
         compiled_definition: { name: 'Coffee', brand: 'Foxy Roasting Co.' },
