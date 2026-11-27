@@ -3904,11 +3904,8 @@ describe('ProductForm', () => {
       element.edit({ stock_level: 7 });
       await element.requestUpdate();
 
-      const stock = () =>
-        element.renderRoot.querySelector(
-          'foxy-internal-summary-control[infer="stock"]:not([data-testid])'
-        )!;
-      const alert = () => element.renderRoot.querySelector('[data-testid="low-stock-alert"]');
+      const stock = () => element.renderRoot.querySelector('[data-testid="stock"]')!;
+      const alert = () => stock().querySelector('[infer="low-stock-alert"]');
       const fields = () => Array.from(stock().children).map(child => child.getAttribute('infer'));
       const toggle = () =>
         stock().querySelector(
@@ -3918,8 +3915,18 @@ describe('ProductForm', () => {
           setValue: (on: boolean) => void;
         };
 
-      expect(fields(), 'the switch first').to.deep.equal(['track-stock', 'stock-level']);
-      expect(alert(), 'the low-stock alert in a summary of its own').to.exist;
+      // One group: tracking, the count, then the low-stock alert and its count.
+      expect(fields(), 'the switch first').to.deep.equal([
+        'track-stock',
+        'stock-level',
+        'low-stock-alert',
+        'low-stock-threshold',
+      ]);
+      expect(
+        element.renderRoot.querySelectorAll('foxy-internal-summary-control[infer="stock"]'),
+        'no second group'
+      ).to.have.length(1);
+      expect(alert()).to.exist;
       expect(toggle().getValue()).to.be.true;
 
       toggle().setValue(false);
@@ -3933,7 +3940,7 @@ describe('ProductForm', () => {
       expect(element.form.stock_level, 'back to the saved count').to.equal(
         element.data!.stock_level ?? 0
       );
-      expect(fields()).to.have.length(2);
+      expect(fields()).to.have.length(4);
       expect(alert()).to.exist;
 
       // Emptying the count keeps tracking on, at none.
@@ -3952,11 +3959,14 @@ describe('ProductForm', () => {
       await element.requestUpdate();
 
       const section = () =>
-        element.renderRoot.querySelector('[data-testid="low-stock-alert"]') as HTMLElement & {
+        element.renderRoot.querySelector('[data-testid="stock"]') as HTMLElement & {
           label: string;
           helperText: string;
         };
-      const rows = () => Array.from(section().children).map(child => child.getAttribute('infer'));
+      const rows = () =>
+        Array.from(section().children)
+          .map(child => child.getAttribute('infer'))
+          .filter(infer => infer?.startsWith('low-stock'));
       const toggle = () =>
         section().querySelector('[infer="low-stock-alert"]') as HTMLElement & {
           getValue: () => boolean;
@@ -3992,7 +4002,7 @@ describe('ProductForm', () => {
       expect(Array.from(stock.children).map(child => child.getAttribute('infer'))).to.deep.equal([
         'track-stock',
       ]);
-      expect(element.renderRoot.querySelector('[data-testid="low-stock-alert"]')).to.not.exist;
+      expect(element.renderRoot.querySelector('[infer="low-stock-alert"]')).to.not.exist;
     });
 
     it("shows a parent's options, then its combinations once it has options, in one Variants section", async () => {

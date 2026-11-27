@@ -55,7 +55,7 @@ export class InternalProductFormPropertiesControl extends ResponsiveMixin(Intern
         layout="details"
         data-testid="properties"
         .label=${this.t('label')}
-        .helperText=${this.t('helper_text')}
+        .helperText=${''}
         .count=${Object.keys(this.__properties).length}
       >
         ${Object.entries(this.__properties).map(([name, value]) => {

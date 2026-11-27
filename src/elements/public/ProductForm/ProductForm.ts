@@ -754,7 +754,13 @@ export class ProductForm extends Base<Data> {
       ${this.__renderSection(
         'inventory',
         html`
-          <foxy-internal-summary-control infer="stock" .label=${''} .helperText=${''}>
+          <!-- One group: tracking, the count, and the low-stock alert with the count it goes off at. -->
+          <foxy-internal-summary-control
+            infer="stock"
+            data-testid="stock"
+            .label=${''}
+            .helperText=${''}
+          >
             <foxy-internal-switch-control
               infer="track-stock"
               .getValue=${() => this.__tracksStock}
@@ -764,8 +770,8 @@ export class ProductForm extends Base<Data> {
             >
             </foxy-internal-switch-control>
             ${this.__tracksStock ? this.__renderStockLevel(isTemplate) : ''}
+            ${this.__tracksStock ? this.__renderLowStockAlert(inherited) : ''}
           </foxy-internal-summary-control>
-          ${this.__tracksStock ? this.__renderLowStockAlert(inherited) : ''}
           ${this.inventoryHref
             ? html`<a class="text-s text-primary font-medium" href=${this.inventoryHref}>
                 ${this.t('sections.inventory.open_inventory')}
@@ -1466,7 +1472,7 @@ export class ProductForm extends Base<Data> {
   }
 
   /**
-   * The low-stock alert, in a summary of its own: a switch, and the count it
+   * The low-stock alert's rows, under the stock count: a switch, and the count it
    * goes off at while on. Off is a threshold of 0, which the API takes as never
    * low; on, a blank count uses the one inherited or the store's.
    */
@@ -1475,40 +1481,33 @@ export class ProductForm extends Base<Data> {
     const on = threshold !== 0;
 
     return html`
-      <foxy-internal-summary-control
-        infer="stock"
-        data-testid="low-stock-alert"
-        .label=${''}
-        .helperText=${''}
+      <foxy-internal-switch-control
+        infer="low-stock-alert"
+        .getValue=${() => on}
+        .setValue=${(value: boolean) => {
+          // Back on, the saved count if it had one, else the inherited or the store's.
+          const saved = (this.data?.definition as ProductDefinition | undefined)
+            ?.low_stock_threshold;
+          const back = typeof saved === 'number' && saved > 0 ? saved : NaN;
+          this.__setDefinitionNumber('low_stock_threshold', value ? back : 0);
+        }}
       >
-        <foxy-internal-switch-control
-          infer="low-stock-alert"
-          .getValue=${() => on}
-          .setValue=${(value: boolean) => {
-            // Back on, the saved count if it had one, else the inherited or the store's.
-            const saved = (this.data?.definition as ProductDefinition | undefined)
-              ?.low_stock_threshold;
-            const back = typeof saved === 'number' && saved > 0 ? saved : NaN;
-            this.__setDefinitionNumber('low_stock_threshold', value ? back : 0);
-          }}
-        >
-        </foxy-internal-switch-control>
-        ${on
-          ? html`
-              <foxy-internal-number-control
-                layout="summary-item"
-                infer="low-stock-threshold"
-                step="1"
-                min="1"
-                placeholder=${String(inherited?.low_stock_threshold ?? this.lowStockThreshold)}
-                .getValue=${() => this.form.definition?.low_stock_threshold ?? undefined}
-                .setValue=${(value: number) =>
-                  this.__setDefinitionNumber('low_stock_threshold', value)}
-              >
-              </foxy-internal-number-control>
-            `
-          : ''}
-      </foxy-internal-summary-control>
+      </foxy-internal-switch-control>
+      ${on
+        ? html`
+            <foxy-internal-number-control
+              layout="summary-item"
+              infer="low-stock-threshold"
+              step="1"
+              min="1"
+              placeholder=${String(inherited?.low_stock_threshold ?? this.lowStockThreshold)}
+              .getValue=${() => this.form.definition?.low_stock_threshold ?? undefined}
+              .setValue=${(value: number) =>
+                this.__setDefinitionNumber('low_stock_threshold', value)}
+            >
+            </foxy-internal-number-control>
+          `
+        : ''}
     `;
   }
 
