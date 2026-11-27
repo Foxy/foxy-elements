@@ -1,3 +1,4 @@
+import '@vaadin-component-factory/vcf-tooltip';
 import '../InternalButton/index';
 
 import '../InternalAsyncListControl/index';

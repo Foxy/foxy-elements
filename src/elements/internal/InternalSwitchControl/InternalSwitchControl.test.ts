@@ -293,4 +293,24 @@ describe('InternalSwitchControl', () => {
 
     clickStub.restore();
   });
+
+  it('does not toggle when clicking the (?) icon', async () => {
+    const control = await fixture<Control>(html`
+      <foxy-internal-switch-control helper-text="Foo bar test" helper-text-as-tooltip>
+      </foxy-internal-switch-control>
+    `);
+
+    const input = control.renderRoot.querySelector('input')!;
+    const help = control.renderRoot.querySelector('#help')!;
+    const clickStub = stub(input, 'click');
+    const mockEvent = new MouseEvent('click', { bubbles: true });
+    Object.defineProperty(mockEvent, 'composedPath', { value: () => [help, control] });
+
+    // @ts-expect-error accessing protected member for testing purposes
+    control._handleHostClick(mockEvent);
+
+    expect(help).to.exist;
+    expect(clickStub).to.not.have.been.called;
+    clickStub.restore();
+  });
 });

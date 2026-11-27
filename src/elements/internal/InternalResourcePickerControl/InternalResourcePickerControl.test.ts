@@ -658,6 +658,53 @@ describe('InternalResourcePickerControl', () => {
     expect(form.renderRoot.querySelector('[data-testid="search"]')).to.not.exist;
   });
 
+  it('puts helper text behind a (?) icon in summary item layout with "helper-text-as-tooltip"', async () => {
+    const control = await fixture<Control>(html`
+      <foxy-internal-resource-picker-control layout="summary-item" helper-text-as-tooltip>
+      </foxy-internal-resource-picker-control>
+    `);
+
+    control.helperText = 'Test helper text';
+    await control.requestUpdate();
+
+    const tooltip = control.renderRoot.querySelector('vcf-tooltip');
+    const below = Array.from(control.renderRoot.querySelectorAll('div')).find(
+      div => div.textContent?.trim() === 'Test helper text'
+    );
+
+    expect(control).to.have.property('helperTextAsTooltip', true);
+    expect(control.renderRoot.querySelector('#help')).to.exist;
+    expect(tooltip).to.have.attribute('for', 'help');
+    expect(tooltip).to.include.text('Test helper text');
+    expect(below).to.have.attribute('hidden');
+
+    control.helperText = '';
+    await control.requestUpdate();
+    expect(control.renderRoot.querySelector('#help')).to.not.exist;
+  });
+
+  it('does not open the picker when clicking the (?) icon in summary-item layout', async () => {
+    const control = await fixture<Control>(html`
+      <foxy-internal-resource-picker-control layout="summary-item" helper-text-as-tooltip>
+      </foxy-internal-resource-picker-control>
+    `);
+
+    control.helperText = 'Test helper text';
+    await control.requestUpdate();
+
+    const button = control.renderRoot.querySelector('button')!;
+    const help = control.renderRoot.querySelector('#help')!;
+    const clickStub = stub(button, 'click');
+    const mockEvent = new MouseEvent('click', { bubbles: true });
+    Object.defineProperty(mockEvent, 'composedPath', { value: () => [help, control] });
+
+    // @ts-expect-error accessing protected member for testing purposes
+    control._handleHostClick(mockEvent);
+
+    expect(clickStub).to.not.have.been.called;
+    clickStub.restore();
+  });
+
   it('clicks button when clicking outside BUTTON in summary-item layout', async () => {
     const control = await fixture<Control>(html`
       <foxy-internal-resource-picker-control

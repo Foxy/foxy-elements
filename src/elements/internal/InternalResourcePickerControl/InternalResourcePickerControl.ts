@@ -16,6 +16,7 @@ import { uniqueId } from 'lodash-es';
 import { spread } from '@open-wc/lit-helpers';
 
 import memoize from 'lodash-es/memoize';
+import { isHelpClick, renderHelpTooltip } from '../../../utils/render-help-tooltip';
 
 type DisplayValueOptionsCb = (resource: HALJSONResource) => Record<string, unknown>;
 
@@ -24,6 +25,7 @@ export class InternalResourcePickerControl extends InternalEditableControl {
     return {
       ...super.properties,
       getDisplayValueOptions: { attribute: false },
+      helperTextAsTooltip: { type: Boolean, attribute: 'helper-text-as-tooltip' },
       showCopyIdButton: { type: Boolean, attribute: 'show-copy-id-button' },
       virtualHost: {},
       getItemUrl: { attribute: false },
@@ -56,6 +58,12 @@ export class InternalResourcePickerControl extends InternalEditableControl {
 
   /** Function to extend the filters applied to the dataset query without making it obvious to the user. */
   extendFilter: ((params: URLSearchParams) => void) | null = null;
+
+  /**
+   * In the `summary-item` layout, puts the helper text behind a (?) icon at
+   * the end of the row instead of under it.
+   */
+  helperTextAsTooltip = false;
 
   layout: 'summary-item' | 'standalone' | null = null;
 
@@ -127,7 +135,7 @@ export class InternalResourcePickerControl extends InternalEditableControl {
     if (this.layout !== 'summary-item') return;
     const composedPath = evt.composedPath() as HTMLElement[];
     const noOp = new Set(['BUTTON']);
-    if (!composedPath.some(el => noOp.has(el.tagName))) {
+    if (!isHelpClick(evt) && !composedPath.some(el => noOp.has(el.tagName))) {
       this.renderRoot.querySelector('button')?.click();
       super._handleHostClick(evt);
     }
@@ -139,6 +147,7 @@ export class InternalResourcePickerControl extends InternalEditableControl {
   }
 
   private __renderSummaryItemLayout() {
+    const tooltip = this.helperTextAsTooltip && !!this.helperText;
     const resource = this.renderRoot.querySelector<NucleonElement<any>>('#value');
     const onClick = (evt: Event) => {
       if (this.disabled || this.readonly) return;
@@ -199,10 +208,12 @@ export class InternalResourcePickerControl extends InternalEditableControl {
           >
             ${svg`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="width: 1em; height: 1em; transform: scale(1.25); margin-right: -0.16em"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg>`}
           </button>
+
+          ${tooltip ? renderHelpTooltip(this.helperText) : ''}
         </div>
 
         <div style="max-width: 32rem">
-          <div class="text-xs text-secondary">${this.helperText}</div>
+          <div class="text-xs text-secondary" ?hidden=${tooltip}>${this.helperText}</div>
           <div
             class="text-xs text-error"
             ?hidden=${this.disabled || this.readonly || !this.__isErrorVisible}

@@ -6,6 +6,7 @@ import { html, css, svg } from 'lit-element';
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { classMap } from '../../../utils/class-map';
 import { live } from 'lit-html/directives/live';
+import { isHelpClick, renderHelpTooltip } from '../../../utils/render-help-tooltip';
 
 /**
  * Internal control displaying a basic text box.
@@ -99,8 +100,7 @@ export class InternalTextControl extends InternalEditableControl {
     if (this.layout !== 'summary-item') return;
     const composedPath = evt.composedPath() as HTMLElement[];
     const noOp = new Set(['INPUT', 'LABEL', 'BUTTON']);
-    const isHelp = composedPath.some(el => el.id === 'help');
-    if (!isHelp && !composedPath.some(el => noOp.has(el.tagName))) {
+    if (!isHelpClick(evt) && !composedPath.some(el => noOp.has(el.tagName))) {
       this.renderRoot.querySelector('input')?.focus();
       super._handleHostClick(evt);
     }
@@ -159,7 +159,7 @@ export class InternalTextControl extends InternalEditableControl {
             ${svg`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="width: 1em; height: 1em; transform: scale(1.25); margin-right: -0.16em"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg>`}
           </button>
 
-          ${tooltip ? this.__renderHelp() : ''}
+          ${tooltip ? renderHelpTooltip(this.helperText) : ''}
         </div>
 
         <div style="max-width: 32rem">
@@ -172,27 +172,6 @@ export class InternalTextControl extends InternalEditableControl {
           </p>
         </div>
       </div>
-    `;
-  }
-
-  /** The (?) icon and its tooltip, as in the switch control. */
-  private __renderHelp() {
-    return html`
-      <div
-        class="transition-colors text-tertiary flex-shrink-0 cursor-pointer hover-text-body"
-        id="help"
-      >
-        ${svg`<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width: calc(1em * var(--lumo-line-height-xs)); height: calc(1em * var(--lumo-line-height-xs)); margin-right: -0.12em"><path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z" /></svg>`}
-      </div>
-      <vcf-tooltip
-        for="help"
-        style="--lumo-base-color: black; max-width: 30rem"
-        class="mt-s"
-        theme="light"
-        position="bottom"
-      >
-        <span class="text-s" style="color: white">${this.helperText}</span>
-      </vcf-tooltip>
     `;
   }
 
