@@ -9,20 +9,20 @@ const NS = 'product-tag-card';
 const Base = TranslatableMixin(InternalCard, NS);
 
 /**
- * Minimal card displaying a product tag as a chip.
+ * Minimal card displaying a product tag as `#tag`, in a card title's text.
  *
  * @element foxy-product-tag-card
  * @since 1.62.0
  */
 export class ProductTagCard extends Base<Data> {
   renderBody(): TemplateResult {
+    // A tag saved with its # keeps just the one.
+    const tag = this.data?.tag.replace(/^#/, '');
+
     return html`
-      <span
-        class="inline-block px-s py-xs rounded-s bg-contrast-10 text-s leading-xs"
-        data-testid="tag"
-      >
-        ${this.data?.tag ?? ''}
-      </span>
+      <div class="font-medium truncate text-body text-m leading-xs" data-testid="tag">
+        ${tag ? `#${tag}` : ''}&ZeroWidthSpace;
+      </div>
     `;
   }
 }

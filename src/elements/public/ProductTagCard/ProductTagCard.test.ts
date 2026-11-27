@@ -32,7 +32,7 @@ describe('ProductTagCard', () => {
     expect(new ProductTagCard()).to.be.instanceOf(InternalCard);
   });
 
-  it('renders the tag string', async () => {
+  it('renders the tag as #tag', async () => {
     const router = createRouter();
     const href = 'https://demo.api/hapi/product_tags/0';
     const data = await getTestData<Data>(href, router);
@@ -41,6 +41,12 @@ describe('ProductTagCard', () => {
       </foxy-product-tag-card>
     `);
     await waitUntil(() => element.isBodyReady);
-    expect((await getByTestId(element, 'tag'))?.textContent?.trim()).to.equal(data.tag);
+    const text = (await getByTestId(element, 'tag'))?.textContent?.replace('\u200b', '').trim();
+    expect(text).to.equal(`#${data.tag}`);
+
+    element.data = { ...data, tag: '#sale' };
+    await element.requestUpdate();
+    const saved = (await getByTestId(element, 'tag'))?.textContent?.replace('\u200b', '').trim();
+    expect(saved, 'one # only').to.equal('#sale');
   });
 });
