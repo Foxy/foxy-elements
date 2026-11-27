@@ -2,6 +2,7 @@
   "header": {
     "title_existing": "Product",
     "title_new": "New product",
+    "title_new_template": "New product template",
     "title_name_sku": "{{name}} ({{sku}})",
     "title_name": "{{name}}",
     "title_sku": "{{sku}}",
@@ -29,8 +30,11 @@
     "label": "General",
     "helper_text": "Core product details.",
     "kind": {
-      "label": "Use as a template",
-      "helper_text": "A template holds details shared by products that aren't variants of each other. It's never sold or listed in the catalog."
+      "label": "Type",
+      "helper_text_product": "Something shoppers buy. It can have variants, and can start from a template.",
+      "helper_text_template": "Details other products can start from. Never sold or listed.",
+      "option_product": "Product",
+      "option_template": "Template"
     },
     "name": {
       "label": "Name",

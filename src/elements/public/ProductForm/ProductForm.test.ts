@@ -349,7 +349,7 @@ describe('ProductForm', () => {
       expect(title().context).to.equal('existing');
     });
 
-    it('creates a template when "Use as a template" is switched on, in an untitled summary of its own', async () => {
+    it('picks a product or a template with a Type select, the template to start from below it', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const group = element.renderRoot.querySelector('[data-testid="kind"]') as HTMLElement & {
         label: string;
@@ -360,20 +360,58 @@ describe('ProductForm', () => {
       expect(group.label).to.equal('');
       expect(group.helperText).to.equal('');
       const children = Array.from(group.children);
-      expect(children).to.have.length(1);
-      const kind = children[0] as HTMLElement & {
-        setValue: (v: boolean) => void;
-        getValue: () => boolean;
+      expect(children.map(child => child.getAttribute('infer'))).to.deep.equal([
+        'kind',
+        'template',
+      ]);
+      expect(children[1].localName).to.equal('foxy-internal-resource-picker-control');
+      type Select = HTMLElement & {
+        setValue: (v: string) => void;
+        getValue: () => string;
+        options: { value: string; label: string }[];
+        helperText: string;
       };
-      expect(kind.localName).to.equal('foxy-internal-switch-control');
-      expect(kind).to.have.attribute('infer', 'kind');
+      const kind = () => group.querySelector('[infer="kind"]') as Select;
+      expect(kind().localName).to.equal('foxy-internal-select-control');
+      expect(kind()).to.have.attribute('layout', 'summary-item');
+      expect(kind(), 'its description behind a (?) icon').to.have.attribute(
+        'helper-text-as-tooltip'
+      );
+      expect(kind().options).to.deep.equal([
+        { value: 'standalone', label: 'option_product' },
+        { value: 'template', label: 'option_template' },
+      ]);
 
-      expect(kind.getValue()).to.be.false;
-      kind.setValue(true);
+      // A product by default, described as one.
+      const title = () =>
+        element.renderRoot.querySelector('foxy-i18n[infer="header"]')!.getAttribute('options')!;
+      const templatePicker = () =>
+        element.renderRoot.querySelector(
+          'foxy-internal-resource-picker-control[infer="template"]'
+        ) as HTMLElement & { hidden: boolean };
+      expect(kind().getValue()).to.equal('standalone');
+      expect(kind().helperText).to.equal('general.kind.helper_text_product');
+      expect(templatePicker().parentElement, 'under Type, not in Catalog').to.equal(group);
+      expect(JSON.parse(title()).context).to.equal('new');
+      expect(templatePicker().hidden).to.be.false;
+
+      // A template: titled and described as one, with no template of its own to pick.
+      element.edit({ inherit_from_id: 4 });
+      kind().setValue('template');
+      await element.requestUpdate();
       expect(element.form.product_type).to.equal('template');
-      expect(kind.getValue()).to.be.true;
-      kind.setValue(false);
+      expect(element.form.inherit_from_id, 'the template picked goes').to.be.null;
+      expect(kind().getValue()).to.equal('template');
+      expect(kind().helperText).to.equal('general.kind.helper_text_template');
+      expect(JSON.parse(title()).context).to.equal('new_template');
+      expect(element.hiddenSelector.matches('general:template', true)).to.be.true;
+      await waitUntil(() => templatePicker().hidden, 'the Template picker hides');
+
+      kind().setValue('standalone');
+      await element.requestUpdate();
       expect(element.form.product_type).to.equal('standalone');
+      expect(JSON.parse(title()).context).to.equal('new');
+      await waitUntil(() => !templatePicker().hidden, 'and comes back');
     });
 
     describe('properties', () => {
@@ -762,7 +800,7 @@ describe('ProductForm', () => {
             options?.category ? `${key}(${options.category})` : key,
         });
 
-      it('lists the category, template, collection and catalog listing as rows of one untitled group', async () => {
+      it('lists the category, collection and catalog listing as rows of one untitled group', async () => {
         const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
         const group = (await getByTestId(element, 'organization')) as HTMLElement & {
           label: string;
@@ -775,11 +813,10 @@ describe('ProductForm', () => {
         const rows = Array.from(group.querySelectorAll(':scope > [infer]'));
         expect(rows.map(child => child.getAttribute('infer'))).to.deep.equal([
           'category',
-          'template',
           'collection',
           'hidden',
         ]);
-        for (const child of Array.from(group.querySelectorAll('[infer]')).slice(0, 3)) {
+        for (const child of Array.from(group.querySelectorAll('[infer]')).slice(0, 2)) {
           expect(child).to.have.attribute('layout', 'summary-item');
         }
         // Each row explains itself behind a (?) icon.

@@ -295,10 +295,13 @@ export class ProductForm extends Base<Data> {
   /** The SKUs the merchant agreed to delete, so a further removal asks again. */
   private __deleteConfirmed = '';
 
-  private readonly __kindGetValue = () => this.form.product_type === 'template';
+  private readonly __kindGetValue = () =>
+    this.form.product_type === 'template' ? 'template' : 'standalone';
 
-  private readonly __kindSetValue = (isTemplate: boolean) => {
-    this.edit({ product_type: isTemplate ? 'template' : 'standalone' });
+  // A template doesn't start from another template, so choosing one drops the one picked.
+  private readonly __kindSetValue = (kind: string) => {
+    if (kind === 'template') this.edit({ product_type: 'template', inherit_from_id: null });
+    else this.edit({ product_type: 'standalone' });
   };
 
   private readonly __templateGetValue = () => {
@@ -431,8 +434,10 @@ export class ProductForm extends Base<Data> {
 
     const type = this.data?.product_type;
 
-    // A variant inherits from its parent, never from a template.
-    if (this.__isVariant) alwaysMatch.unshift('general:template');
+    // A variant inherits from its parent, and a template from nothing.
+    if (this.__isVariant || this.form.product_type === 'template') {
+      alwaysMatch.unshift('general:template');
+    }
 
     // The kind is chosen once, when the product is created; a variant is never a template.
     if (this.href || this.__isVariant) alwaysMatch.unshift('general:kind');
@@ -461,7 +466,11 @@ export class ProductForm extends Base<Data> {
   get headerTitleOptions(): Record<string, unknown> {
     const options = super.headerTitleOptions;
     const data = this.data;
-    if (!data) return options;
+    if (!data) {
+      // A new template is titled as one as soon as it's chosen.
+      const isTemplate = this.form.product_type === 'template';
+      return isTemplate ? { ...options, context: 'new_template' } : options;
+    }
     const name = data.compiled_definition?.name || data.definition?.name || '';
     const sku = data.sku || '';
     const context = name && sku ? 'name_sku' : name ? 'name' : sku ? 'sku' : 'existing';
@@ -522,7 +531,9 @@ export class ProductForm extends Base<Data> {
       ${this.__renderSection(
         'general',
         html`
-          ${this.hiddenSelector.matches('general:kind', true)
+          <!-- What the product is, and what it starts from: chosen first. -->
+          ${this.hiddenSelector.matches('general:kind', true) &&
+          this.hiddenSelector.matches('general:template', true)
             ? ''
             : html`
                 <foxy-internal-summary-control
@@ -531,12 +542,40 @@ export class ProductForm extends Base<Data> {
                   .label=${''}
                   .helperText=${''}
                 >
-                  <foxy-internal-switch-control
-                    infer="kind"
-                    .getValue=${this.__kindGetValue}
-                    .setValue=${this.__kindSetValue}
+                  ${this.hiddenSelector.matches('general:kind', true)
+                    ? ''
+                    : html`<foxy-internal-select-control
+                        layout="summary-item"
+                        infer="kind"
+                        helper-text-as-tooltip
+                        .helperText=${this.t(
+                          `general.kind.helper_text_${isTemplate ? 'template' : 'product'}`
+                        )}
+                        .options=${[
+                          { value: 'standalone', label: 'option_product' },
+                          { value: 'template', label: 'option_template' },
+                        ]}
+                        .getValue=${this.__kindGetValue}
+                        .setValue=${this.__kindSetValue}
+                      >
+                      </foxy-internal-select-control>`}
+                  <foxy-internal-resource-picker-control
+                    layout="summary-item"
+                    first=${ifDefined(this.__productsHref)}
+                    infer="template"
+                    helper-text-as-tooltip
+                    item="foxy-product-card"
+                    .getValue=${this.__templateGetValue}
+                    .setValue=${this.__templateSetValue}
+                    .extendFilter=${this.__templateExtendFilter}
+                    .searchFields=${['sku']}
+                    .getDisplayValueOptions=${(resource: Data | null) => {
+                      const name = (resource?.compiled_definition as ProductDefinition | undefined)
+                        ?.name;
+                      return { label: name ? `${name} (${resource?.sku})` : resource?.sku ?? '' };
+                    }}
                   >
-                  </foxy-internal-switch-control>
+                  </foxy-internal-resource-picker-control>
                 </foxy-internal-summary-control>
               `}
 
@@ -864,23 +903,6 @@ export class ProductForm extends Base<Data> {
               .getValue=${this.__categoryGetValue}
               .setValue=${this.__categorySetValue}
               .getDisplayValueOptions=${this.__categoryGetDisplayValueOptions}
-            >
-            </foxy-internal-resource-picker-control>
-
-            <foxy-internal-resource-picker-control
-              layout="summary-item"
-              first=${ifDefined(this.__productsHref)}
-              infer="template"
-              helper-text-as-tooltip
-              item="foxy-product-card"
-              .getValue=${this.__templateGetValue}
-              .setValue=${this.__templateSetValue}
-              .extendFilter=${this.__templateExtendFilter}
-              .searchFields=${['sku']}
-              .getDisplayValueOptions=${(resource: Data | null) => {
-                const name = (resource?.compiled_definition as ProductDefinition | undefined)?.name;
-                return { label: name ? `${name} (${resource?.sku})` : resource?.sku ?? '' };
-              }}
             >
             </foxy-internal-resource-picker-control>
 

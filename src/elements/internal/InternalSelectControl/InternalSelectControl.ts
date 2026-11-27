@@ -6,6 +6,7 @@ import { InternalEditableControl } from '../InternalEditableControl/InternalEdit
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { html, svg } from 'lit-html';
 import { classMap } from '../../../utils/class-map';
+import { isHelpClick, renderHelpTooltip } from '../../../utils/render-help-tooltip';
 
 /**
  * Internal control wrapper for select elements.
@@ -17,12 +18,19 @@ export class InternalSelectControl extends InternalEditableControl {
   static get properties(): PropertyDeclarations {
     return {
       ...super.properties,
+      helperTextAsTooltip: { type: Boolean, attribute: 'helper-text-as-tooltip' },
       options: { type: Array },
       layout: {},
       theme: { type: String },
       __isErrorVisible: { attribute: false },
     };
   }
+
+  /**
+   * In the `summary-item` layout, puts the helper text behind a (?) icon at
+   * the end of the row instead of under it.
+   */
+  helperTextAsTooltip = false;
 
   /** List of radio buttons to render. */
   options: Option[] = [];
@@ -106,6 +114,7 @@ export class InternalSelectControl extends InternalEditableControl {
 
   private __renderSummaryItemLayout() {
     const selection = this.options.find(v => v.value === this._value);
+    const tooltip = this.helperTextAsTooltip && !!this.helperText;
 
     return html`
       <div class="leading-xs">
@@ -164,10 +173,12 @@ export class InternalSelectControl extends InternalEditableControl {
               )}
             </select>
           </div>
+
+          ${tooltip ? renderHelpTooltip(this.helperText) : ''}
         </div>
 
         <div style="max-width: 32rem">
-          <p class="text-xs text-secondary">${this.helperText}</p>
+          <p class="text-xs text-secondary" ?hidden=${tooltip}>${this.helperText}</p>
           <p
             class="text-xs text-error"
             ?hidden=${!this.__isErrorVisible || this.disabled || this.readonly}
@@ -183,7 +194,7 @@ export class InternalSelectControl extends InternalEditableControl {
     if (this.layout !== 'summary-item') return;
     const composedPath = evt.composedPath() as HTMLElement[];
     const noOp = new Set(['SELECT', 'LABEL', 'BUTTON']);
-    if (!composedPath.some(el => noOp.has(el.tagName))) {
+    if (!isHelpClick(evt) && !composedPath.some(el => noOp.has(el.tagName))) {
       this.renderRoot.querySelector('select')?.focus();
       super._handleHostClick(evt);
     }
