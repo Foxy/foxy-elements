@@ -28,7 +28,6 @@
   "general": {
     "label": "General",
     "helper_text": "Core product details.",
-    "organization": "Organization & Inheritance",
     "kind": {
       "label": "Use as a template",
       "helper_text": "A template holds details shared by products that aren't variants of each other. It's never sold or listed in the catalog."
@@ -64,7 +63,7 @@
     "template": {
       "label": "Template",
       "placeholder": "None",
-      "helper_text": "",
+      "helper_text": "A product this one fills its empty fields from. Fields left empty here use the template's values and change when the template does. A new product also starts with the template's stock.",
       "value": "{{label}}",
       "value_busy": "Loading…",
       "value_fail": "Unknown product",
@@ -115,7 +114,7 @@
     "collection": {
       "label": "Collection",
       "placeholder": "None",
-      "helper_text": "",
+      "helper_text": "Where the product sits in the catalog, such as Apparel › T-Shirts. A product with no item category of its own or from its template takes its collection's.",
       "value": "{{label}}",
       "select": "Select",
       "view": "View",
@@ -141,7 +140,7 @@
       }
     },
     "hidden": {
-      "label": "Hidden from the catalog",
+      "label": "Hide from the catalog",
       "helper_text": "Hidden products are left out of the catalog's lists and collections, and a hidden variant isn't offered on its parent's page. They're still public: anyone with the SKU can load one, the storefront elements show it, and it can be bought. Less visible, not invisible.",
       "checked": "Hidden",
       "unchecked": "Listed"
@@ -170,7 +169,7 @@
     "category": {
       "label": "Item category",
       "placeholder": "Store default",
-      "helper_text": "",
+      "helper_text": "The category the cart puts this product in, which sets its shipping, taxes and other rules. Left empty, it comes from the template or parent, then the collection, then the store's default.",
       "value": "{{label}}",
       "value_busy": "Loading…",
       "value_fail": "Unknown category",

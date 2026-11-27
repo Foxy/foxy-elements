@@ -622,15 +622,15 @@ export class ProductForm extends Base<Data> {
 
           <foxy-internal-summary-control
             infer="general"
-            layout="details"
             data-testid="organization"
-            .label=${this.t('general.organization')}
+            .label=${''}
             .helperText=${''}
           >
             <foxy-internal-resource-picker-control
               layout="summary-item"
               first=${ifDefined(this.__itemCategoriesHref)}
               infer="category"
+              helper-text-as-tooltip
               item="foxy-item-category-card"
               placeholder=${ifDefined(
                 categoryFrom
@@ -639,7 +639,6 @@ export class ProductForm extends Base<Data> {
                     })
                   : undefined
               )}
-              .helperText=${''}
               .searchFields=${['name', 'code']}
               .getValue=${this.__categoryGetValue}
               .setValue=${this.__categorySetValue}
@@ -651,6 +650,7 @@ export class ProductForm extends Base<Data> {
               layout="summary-item"
               first=${ifDefined(this.__productsHref)}
               infer="template"
+              helper-text-as-tooltip
               item="foxy-product-card"
               .getValue=${this.__templateGetValue}
               .setValue=${this.__templateSetValue}
@@ -667,6 +667,7 @@ export class ProductForm extends Base<Data> {
               layout="summary-item"
               first=${ifDefined(this.__collectionsHref)}
               infer="collection"
+              helper-text-as-tooltip
               property="collection_id"
               .getValue=${this.__collectionGetValue}
               .setValue=${this.__collectionSetValue}
@@ -679,7 +680,8 @@ export class ProductForm extends Base<Data> {
             ${this.hiddenSelector.matches('general:hidden', true)
               ? ''
               : html`
-                  <foxy-internal-switch-control infer="hidden"></foxy-internal-switch-control>
+                  <foxy-internal-switch-control infer="hidden" helper-text-as-tooltip>
+                  </foxy-internal-switch-control>
                 `}
           </foxy-internal-summary-control>
 

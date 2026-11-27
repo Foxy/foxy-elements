@@ -767,15 +767,15 @@ describe('ProductForm', () => {
             options?.category ? `${key}(${options.category})` : key,
         });
 
-      it('lists the category, template, collection and catalog listing as rows of one collapsible summary', async () => {
+      it('lists the category, template, collection and catalog listing as rows of one untitled group', async () => {
         const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
         const group = (await getByTestId(element, 'organization')) as HTMLElement & {
           label: string;
           helperText: string;
         };
         expect(group.localName).to.equal('foxy-internal-summary-control');
-        expect(group).to.have.attribute('layout', 'details');
-        expect(group.label).to.equal('general.organization');
+        expect(group).to.not.have.attribute('layout');
+        expect(group.label).to.equal('');
         expect(group.helperText).to.equal('');
         const rows = Array.from(group.querySelectorAll(':scope > [infer]'));
         expect(rows.map(child => child.getAttribute('infer'))).to.deep.equal([
@@ -786,6 +786,11 @@ describe('ProductForm', () => {
         ]);
         for (const child of Array.from(group.querySelectorAll('[infer]')).slice(0, 3)) {
           expect(child).to.have.attribute('layout', 'summary-item');
+        }
+        // Each row explains itself behind a (?) icon.
+        for (const child of rows) {
+          const key = child.getAttribute('infer');
+          expect(child, `${key}`).to.have.attribute('helper-text-as-tooltip');
         }
       });
 
@@ -803,7 +808,7 @@ describe('ProductForm', () => {
         } as Data;
         await element.requestUpdate();
         expect(picker(element).placeholder).to.equal('general.category.from_template(TICKETS)');
-        expect(picker(element).helperText).to.equal('');
+        expect(picker(element).helperText).to.equal('helper_text');
 
         element.parentProduct = {
           product_type: 'parent',
