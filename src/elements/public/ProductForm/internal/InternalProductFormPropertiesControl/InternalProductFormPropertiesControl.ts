@@ -49,14 +49,11 @@ export class InternalProductFormPropertiesControl extends ResponsiveMixin(Intern
     const locked = this.disabled || this.readonly;
 
     return html`
-      <!-- Collapsed until opened, as Tags and other lists in the form are. -->
       <foxy-internal-summary-control
         infer=""
-        layout="details"
         data-testid="properties"
         .label=${this.t('label')}
         .helperText=${''}
-        .count=${Object.keys(this.__properties).length}
       >
         ${Object.entries(this.__properties).map(([name, value]) => {
           const row = html`

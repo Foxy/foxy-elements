@@ -50,7 +50,16 @@ import { dialogStyles, sectionStyles } from './internal/styles';
 const NS = 'product-form';
 const Base = TranslatableMixin(InternalForm, NS);
 
-type SectionKey = 'general' | 'inventory' | 'stock-rules' | 'variants' | 'modifiers' | 'storefront';
+type SectionKey =
+  | 'general'
+  | 'inventory'
+  | 'stock-rules'
+  | 'variants'
+  | 'modifiers'
+  | 'storefront'
+  | 'properties'
+  | 'tags'
+  | 'catalog';
 
 /** Codes that identify the product in feeds and search. */
 const IDENTIFIERS = ['brand', 'gtin', 'mpn'] as const;
@@ -599,105 +608,6 @@ export class ProductForm extends Base<Data> {
               : ''}
           </div>
 
-          <foxy-internal-summary-control
-            infer="general"
-            data-testid="identifiers"
-            .label=${''}
-            .helperText=${''}
-          >
-            ${IDENTIFIERS.map(
-              key => html`
-                <foxy-internal-text-control
-                  layout="summary-item"
-                  infer=${key}
-                  helper-text-as-tooltip
-                  placeholder=${ifDefined(inherited?.[key] || undefined)}
-                  .getValue=${() => this.form.definition?.[key] ?? ''}
-                  .setValue=${(value: string) => this.__setDefinitionText(key, value)}
-                >
-                </foxy-internal-text-control>
-              `
-            )}
-          </foxy-internal-summary-control>
-
-          <foxy-internal-summary-control
-            infer="general"
-            data-testid="organization"
-            .label=${''}
-            .helperText=${''}
-          >
-            <foxy-internal-resource-picker-control
-              layout="summary-item"
-              first=${ifDefined(this.__itemCategoriesHref)}
-              infer="category"
-              helper-text-as-tooltip
-              item="foxy-item-category-card"
-              placeholder=${ifDefined(
-                categoryFrom
-                  ? this.t(`general.category.from_${categoryFrom.from}`, {
-                      category: this.__categoryNames.get(categoryFrom.code) ?? categoryFrom.code,
-                    })
-                  : undefined
-              )}
-              .searchFields=${['name', 'code']}
-              .getValue=${this.__categoryGetValue}
-              .setValue=${this.__categorySetValue}
-              .getDisplayValueOptions=${this.__categoryGetDisplayValueOptions}
-            >
-            </foxy-internal-resource-picker-control>
-
-            <foxy-internal-resource-picker-control
-              layout="summary-item"
-              first=${ifDefined(this.__productsHref)}
-              infer="template"
-              helper-text-as-tooltip
-              item="foxy-product-card"
-              .getValue=${this.__templateGetValue}
-              .setValue=${this.__templateSetValue}
-              .extendFilter=${this.__templateExtendFilter}
-              .searchFields=${['sku']}
-              .getDisplayValueOptions=${(resource: Data | null) => {
-                const name = (resource?.compiled_definition as ProductDefinition | undefined)?.name;
-                return { label: name ? `${name} (${resource?.sku})` : resource?.sku ?? '' };
-              }}
-            >
-            </foxy-internal-resource-picker-control>
-
-            <foxy-internal-resource-picker-control
-              layout="summary-item"
-              first=${ifDefined(this.__collectionsHref)}
-              infer="collection"
-              helper-text-as-tooltip
-              property="collection_id"
-              .getValue=${this.__collectionGetValue}
-              .setValue=${this.__collectionSetValue}
-              .getDisplayValueOptions=${this.__collectionGetDisplayValueOptions}
-              .searchFields=${['name', 'path']}
-              item="foxy-product-collection-card"
-            >
-            </foxy-internal-resource-picker-control>
-
-            ${this.hiddenSelector.matches('general:hidden', true)
-              ? ''
-              : html`
-                  <foxy-internal-switch-control infer="hidden" helper-text-as-tooltip>
-                  </foxy-internal-switch-control>
-                `}
-          </foxy-internal-summary-control>
-
-          <foxy-internal-product-form-properties-control infer="properties">
-          </foxy-internal-product-form-properties-control>
-
-          <foxy-internal-async-list-control
-            layout="details"
-            infer="tags"
-            first=${ifDefined(this.data?._links['fx:product_tags']?.href)}
-            item="foxy-product-tag-card"
-            form="foxy-product-tag-form"
-            alert
-          >
-          </foxy-internal-async-list-control>
-
           ${isVariant && this.__parentOptions.length
             ? html`
                 <foxy-internal-summary-control infer="option-values">
@@ -868,6 +778,124 @@ export class ProductForm extends Base<Data> {
                 : ''}
             `
           )}
+      ${this.__renderSection(
+        'properties',
+        // The list draws its own title, as images do.
+        html`
+          <foxy-internal-product-form-properties-control infer="properties">
+          </foxy-internal-product-form-properties-control>
+        `,
+        false
+      )}
+      ${this.hiddenSelector.matches('tags', true)
+        ? ''
+        : this.__renderSection(
+            'tags',
+            // The list draws its own title and Add button.
+            html`
+              <foxy-internal-async-list-control
+                infer="tags"
+                first=${ifDefined(this.data?._links['fx:product_tags']?.href)}
+                item="foxy-product-tag-card"
+                form="foxy-product-tag-form"
+                alert
+              >
+              </foxy-internal-async-list-control>
+            `,
+            false
+          )}
+      ${this.__renderSection(
+        'catalog',
+        html`
+          <foxy-internal-summary-control
+            infer="general"
+            data-testid="identifiers"
+            .label=${''}
+            .helperText=${''}
+          >
+            ${IDENTIFIERS.map(
+              key => html`
+                <foxy-internal-text-control
+                  layout="summary-item"
+                  infer=${key}
+                  helper-text-as-tooltip
+                  placeholder=${ifDefined(inherited?.[key] || undefined)}
+                  .getValue=${() => this.form.definition?.[key] ?? ''}
+                  .setValue=${(value: string) => this.__setDefinitionText(key, value)}
+                >
+                </foxy-internal-text-control>
+              `
+            )}
+          </foxy-internal-summary-control>
+
+          <foxy-internal-summary-control
+            infer="general"
+            data-testid="organization"
+            .label=${''}
+            .helperText=${''}
+          >
+            <foxy-internal-resource-picker-control
+              layout="summary-item"
+              first=${ifDefined(this.__itemCategoriesHref)}
+              infer="category"
+              helper-text-as-tooltip
+              item="foxy-item-category-card"
+              placeholder=${ifDefined(
+                categoryFrom
+                  ? this.t(`general.category.from_${categoryFrom.from}`, {
+                      category: this.__categoryNames.get(categoryFrom.code) ?? categoryFrom.code,
+                    })
+                  : undefined
+              )}
+              .searchFields=${['name', 'code']}
+              .getValue=${this.__categoryGetValue}
+              .setValue=${this.__categorySetValue}
+              .getDisplayValueOptions=${this.__categoryGetDisplayValueOptions}
+            >
+            </foxy-internal-resource-picker-control>
+
+            <foxy-internal-resource-picker-control
+              layout="summary-item"
+              first=${ifDefined(this.__productsHref)}
+              infer="template"
+              helper-text-as-tooltip
+              item="foxy-product-card"
+              .getValue=${this.__templateGetValue}
+              .setValue=${this.__templateSetValue}
+              .extendFilter=${this.__templateExtendFilter}
+              .searchFields=${['sku']}
+              .getDisplayValueOptions=${(resource: Data | null) => {
+                const name = (resource?.compiled_definition as ProductDefinition | undefined)?.name;
+                return { label: name ? `${name} (${resource?.sku})` : resource?.sku ?? '' };
+              }}
+            >
+            </foxy-internal-resource-picker-control>
+
+            <foxy-internal-resource-picker-control
+              layout="summary-item"
+              first=${ifDefined(this.__collectionsHref)}
+              infer="collection"
+              helper-text-as-tooltip
+              property="collection_id"
+              .getValue=${this.__collectionGetValue}
+              .setValue=${this.__collectionSetValue}
+              .getDisplayValueOptions=${this.__collectionGetDisplayValueOptions}
+              .searchFields=${['name', 'path']}
+              item="foxy-product-collection-card"
+            >
+            </foxy-internal-resource-picker-control>
+
+            ${this.hiddenSelector.matches('general:hidden', true)
+              ? ''
+              : html`
+                  <foxy-internal-switch-control infer="hidden" helper-text-as-tooltip>
+                  </foxy-internal-switch-control>
+                `}
+          </foxy-internal-summary-control>
+        `,
+        true,
+        false
+      )}
       ${super.renderBody()} ${this.__renderDeleteConfirmation()}
     `;
   }

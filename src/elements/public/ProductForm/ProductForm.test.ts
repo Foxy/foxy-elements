@@ -298,6 +298,8 @@ describe('ProductForm', () => {
         'section-inventory',
         'section-modifiers',
         'section-variants',
+        'section-properties',
+        'section-catalog',
       ]);
       expect(
         element.renderRoot.querySelector('foxy-internal-product-form-generate-variants-control')
@@ -306,10 +308,10 @@ describe('ProductForm', () => {
 
       for (const section of sections) {
         const key = section.dataset.testid!.replace('section-', '');
-        // General is the product itself; Modifiers draws its own title, as images do.
-        const titled = !['general', 'modifiers'].includes(key);
-        // Inventory keeps its title, without a description.
-        const described = titled && key !== 'inventory';
+        // General is the product itself; the lists draw their own titles, as images do.
+        const titled = !['general', 'modifiers', 'properties', 'tags'].includes(key);
+        // Inventory and Catalog keep their titles, without a description.
+        const described = titled && !['inventory', 'catalog'].includes(key);
         expect(section).to.have.attribute('layout', 'section');
         expect(section.label, key).to.equal(titled ? `sections.${key}.title` : '');
         expect(section.helperText, key).to.equal(described ? `sections.${key}.description` : '');
@@ -487,17 +489,10 @@ describe('ProductForm', () => {
         expect(subtitle).to.not.have.class('truncate');
         expect(subtitle.parentElement).to.have.class('sm-flex');
 
-        // Collapsed until opened, as Tags are, with the count in its title.
-        const list = all('properties')[0] as HTMLElement & {
-          layout: string;
-          label: string;
-          count: number;
-          open: boolean;
-        };
-        expect(list.getAttribute('layout')).to.equal('details');
+        // Always open, titled as a section is.
+        const list = all('properties')[0] as HTMLElement & { label: string };
+        expect(list).to.not.have.attribute('layout');
         expect(list.label).to.equal('label');
-        expect(list.count).to.equal(2);
-        expect(list.open).to.be.false;
       });
 
       it('edits a property in place, on Save', async () => {
@@ -1318,13 +1313,14 @@ describe('ProductForm', () => {
       return { element, section, fields };
     }
 
-    it('keeps them in an untitled group after the description, always shown', async () => {
+    it('keeps them in an untitled group opening the Catalog section, always shown', async () => {
       const { section, fields } = await mount();
       expect(section().localName).to.equal('foxy-internal-summary-control');
       expect(section()).to.not.have.attribute('layout');
       expect(section().label).to.equal('');
       expect(section().helperText).to.equal('');
-      expect(section().previousElementSibling).to.have.class('pd-description');
+      expect(section().parentElement).to.have.attribute('data-testid', 'section-catalog');
+      expect(section().previousElementSibling).to.be.null;
       expect(section().renderRoot.querySelector('summary')).to.not.exist;
       expect(fields().map(field => field.getAttribute('infer'))).to.deep.equal([
         'brand',
@@ -2035,7 +2031,7 @@ describe('ProductForm', () => {
       expect(order.indexOf('images')).to.be.greaterThan(order.indexOf('description'));
     });
 
-    it('lays out General: basics, description, identifiers, organization, properties, tags, images', async () => {
+    it('lays out General, then Properties, Tags and Catalog after Variants', async () => {
       const router = createRouter();
       const element = await fixture<ProductForm>(html`
         <foxy-product-form
@@ -2046,34 +2042,40 @@ describe('ProductForm', () => {
       `);
       await waitUntil(() => element.in({ idle: 'snapshot' }), '', { timeout: 5000 });
       await element.requestUpdate();
-      const general = element.renderRoot.querySelector('[data-testid="section-general"]')!;
+      const root = element.renderRoot;
+      const general = root.querySelector('[data-testid="section-general"]')!;
       const order = Array.from(general.children)
         .map(child =>
           child.classList.contains('pd-description')
             ? 'description'
             : child.getAttribute('data-testid') ?? child.getAttribute('infer')
         )
-        .filter(key =>
-          [
-            'basics',
-            'description',
-            'identifiers',
-            'organization',
-            'properties',
-            'tags',
-            'images',
-          ].includes(key ?? '')
-        );
-      expect(order).to.deep.equal([
-        'basics',
-        'description',
-        'identifiers',
-        'organization',
-        'properties',
-        'tags',
-        'images',
+        .filter(key => ['basics', 'description', 'images'].includes(key ?? ''));
+      expect(order).to.deep.equal(['basics', 'description', 'images']);
+      expect(general.querySelector('[data-testid="identifiers"]')).to.not.exist;
+      expect(general.querySelector('[data-testid="organization"]')).to.not.exist;
+      expect(general.querySelector('[infer="properties"]')).to.not.exist;
+      expect(general.querySelector('[infer="tags"]')).to.not.exist;
+
+      const sections = Array.from(root.querySelectorAll<HTMLElement>('[data-testid^="section-"]'))
+        .map(section => section.dataset.testid)
+        .filter(key => key !== 'section-storefront');
+      expect(sections.slice(-4)).to.deep.equal([
+        'section-variants',
+        'section-properties',
+        'section-tags',
+        'section-catalog',
       ]);
-      expect(element.renderRoot.querySelector('[data-testid="section-properties"]')).to.not.exist;
+
+      const tags = root.querySelector('[data-testid="section-tags"] > [infer="tags"]')!;
+      expect(tags.localName).to.equal('foxy-internal-async-list-control');
+      expect(tags, 'always open').to.not.have.attribute('layout');
+      expect(root.querySelector('[data-testid="section-properties"] > [infer="properties"]')).to
+        .exist;
+
+      const catalog = root.querySelector('[data-testid="section-catalog"]')!;
+      const groups = Array.from(catalog.children).map(child => child.getAttribute('data-testid'));
+      expect(groups).to.deep.equal(['identifiers', 'organization']);
     });
 
     it('keeps files picked for a new product, and says its save uploads them', async () => {

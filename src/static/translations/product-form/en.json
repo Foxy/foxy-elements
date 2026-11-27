@@ -822,6 +822,9 @@
       "title": "Variants",
       "description": "Sell this product in sizes, colors and the like. Each combination has its own SKU, price and stock."
     },
+    "catalog": {
+      "title": "Catalog"
+    },
     "storefront": {
       "title": "Storefront elements",
       "description": "Code for your site, or a link for email and social posts, that adds this product to the cart."
