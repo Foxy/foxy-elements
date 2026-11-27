@@ -31,7 +31,15 @@ function show(value: unknown): string {
 export class ProductLogCard extends Base<Data> {
   renderBody(): TemplateResult {
     const data = this.data;
-    if (!data) return html``;
+    // Empty lines as tall as an entry's first two, so the spinner's states have room.
+    if (!data) {
+      return html`
+        <div class="grid gap-xs text-m font-lumo leading-s" aria-hidden="true">
+          <div>&ZeroWidthSpace;</div>
+          <div class="text-s">&ZeroWidthSpace;</div>
+        </div>
+      `;
+    }
 
     const changes = Object.entries(data.changes ?? {});
     const details = Object.entries(data.details ?? {});

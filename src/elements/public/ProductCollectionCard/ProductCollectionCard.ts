@@ -101,7 +101,15 @@ export class ProductCollectionCard extends Base<Data> {
 
   renderBody(): TemplateResult {
     const data = this.data;
-    if (!data) return html``;
+    // Empty lines as tall as a collection's, so the spinner's states have room.
+    if (!data) {
+      return html`
+        <div class="text-m font-lumo leading-xs" aria-hidden="true">
+          <div>&ZeroWidthSpace;</div>
+          <div class="text-s">&ZeroWidthSpace;</div>
+        </div>
+      `;
+    }
 
     const path = data.path || `/${data.slug}`;
     const depth = collectionDepth(path);

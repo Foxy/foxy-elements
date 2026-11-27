@@ -49,7 +49,8 @@ export class ProductCard extends Base<Data> {
 
   renderBody(): TemplateResult {
     const data = this.data;
-    if (!data) return html``;
+    // As tall as the thumbnail, so the spinner's states have room.
+    if (!data) return html`<div class="h-s" aria-hidden="true"></div>`;
 
     // What the product actually is, inheritance applied; a variant's own definition may hold only a name.
     const def = data.compiled_definition ?? data.definition ?? {};
