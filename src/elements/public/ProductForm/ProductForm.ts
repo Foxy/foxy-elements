@@ -555,19 +555,6 @@ export class ProductForm extends Base<Data> {
 
     return html`
       ${this.renderHeader()}
-      ${parent && parent.product_type !== 'template'
-        ? html`
-            <!-- A variant names its parent. A template is named in its own row under Type. -->
-            <p class="text-s text-secondary leading-s" data-testid="inheritance-note">
-              <foxy-i18n
-                infer=""
-                key="inheritance_note_parent"
-                .options=${{ product: this.__parentLabel }}
-              >
-              </foxy-i18n>
-            </p>
-          `
-        : ''}
       ${this.__renderSection(
         'general',
         html`
@@ -674,6 +661,39 @@ export class ProductForm extends Base<Data> {
             </foxy-internal-number-control>
           </foxy-internal-summary-control>
 
+          ${isVariant && this.__parentOptions.length
+            ? html`
+                <!-- Which combination of its parent's options this variant is: no title of its own. -->
+                <foxy-internal-summary-control
+                  infer="option-values"
+                  data-testid="option-values"
+                  .label=${''}
+                  .helperText=${''}
+                >
+                  ${this.__parentOptions.map(
+                    option => html`
+                      <foxy-internal-select-control
+                        layout="summary-item"
+                        infer="option"
+                        class=${invalid(`option-values:${option.name}:`)}
+                        data-option=${option.name}
+                        .label=${option.label || option.name}
+                        .helperText=${''}
+                        .v8nPrefix=${`option-values:${option.name}:`}
+                        .options=${option.values.map(v => ({
+                          rawLabel: v.label || v.value,
+                          value: v.value,
+                        }))}
+                        .getValue=${() => this.__getOptionValue(option)}
+                        .setValue=${(value: string) => this.__setOptionValue(option, value)}
+                      >
+                      </foxy-internal-select-control>
+                    `
+                  )}
+                </foxy-internal-summary-control>
+              `
+            : ''}
+
           <foxy-internal-product-form-images-control infer="images">
           </foxy-internal-product-form-images-control>
 
@@ -703,33 +723,6 @@ export class ProductForm extends Base<Data> {
                 `
               : ''}
           </div>
-
-          ${isVariant && this.__parentOptions.length
-            ? html`
-                <foxy-internal-summary-control infer="option-values">
-                  ${this.__parentOptions.map(
-                    option => html`
-                      <foxy-internal-select-control
-                        layout="summary-item"
-                        infer="option"
-                        class=${invalid(`option-values:${option.name}:`)}
-                        data-option=${option.name}
-                        .label=${option.label || option.name}
-                        .helperText=${''}
-                        .v8nPrefix=${`option-values:${option.name}:`}
-                        .options=${option.values.map(v => ({
-                          rawLabel: v.label || v.value,
-                          value: v.value,
-                        }))}
-                        .getValue=${() => this.__getOptionValue(option)}
-                        .setValue=${(value: string) => this.__setOptionValue(option, value)}
-                      >
-                      </foxy-internal-select-control>
-                    `
-                  )}
-                </foxy-internal-summary-control>
-              `
-            : ''}
         `,
         false
       )}
@@ -1883,13 +1876,6 @@ export class ProductForm extends Base<Data> {
     const saved = this.__variants?.options ?? [];
     if (!this.__variants?.list.length) return false;
     return (form.definition?.options ?? []).some(e => !saved.some(s => s.name === e.name));
-  }
-
-  /** The parent's or template's name and SKU, or the SKU alone if it has no name. */
-  private get __parentLabel(): string {
-    const parent = this.parentProduct;
-    const name = (parent?.compiled_definition as ProductDefinition | undefined)?.name;
-    return name ? `${name} (${parent?.sku})` : parent?.sku ?? '';
   }
 
   // The store's products collection. A product's own href is /products/{id}.

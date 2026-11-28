@@ -187,7 +187,7 @@ describe('ProductForm', () => {
       expect(await getByTestId(element, 'inheritance-note')).to.not.exist;
     });
 
-    it("names a variant's parent, and shows its values as placeholders", async () => {
+    it("shows a variant's inherited values as placeholders, with no note above the form", async () => {
       const router = createRouter();
       const element = await fixture<ProductForm>(html`
         <foxy-product-form
@@ -200,12 +200,7 @@ describe('ProductForm', () => {
       await element.requestUpdate();
 
       const parent = await getTestData<Data>('https://demo.api/hapi/products/1', router);
-      const note = (await getByTestId(element, 'inheritance-note'))?.querySelector('foxy-i18n');
-      expect(note).to.have.attribute('key', 'inheritance_note_parent');
-      const name = parent.compiled_definition?.name;
-      expect(note).to.have.deep.property('options', {
-        product: name ? `${name} (${parent.sku})` : parent.sku,
-      });
+      expect(await getByTestId(element, 'inheritance-note')).to.not.exist;
 
       const price = element.renderRoot.querySelector('foxy-internal-number-control[infer="price"]');
       const inheritedPrice = parent.compiled_definition?.price;
@@ -3661,6 +3656,14 @@ describe('ProductForm', () => {
 
     it("picks a variant's value for each of its parent's options", async () => {
       const { element } = await load(2);
+      // An untitled group between the basics and Images.
+      const group = element.renderRoot.querySelector(
+        '[data-testid="option-values"]'
+      ) as HTMLElement & { label: string; helperText: string };
+      expect(group.label).to.equal('');
+      expect(group.helperText).to.equal('');
+      expect(group.previousElementSibling).to.have.attribute('data-testid', 'basics');
+      expect(group.nextElementSibling).to.have.attribute('infer', 'images');
       const selects = Array.from(
         element.renderRoot.querySelectorAll(
           'foxy-internal-summary-control[infer="option-values"] foxy-internal-select-control'
