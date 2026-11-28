@@ -1,4 +1,4 @@
-import type { CSSResultArray, LitElement, PropertyDeclarations } from 'lit-element';
+import type { CSSResultArray, PropertyDeclarations } from 'lit-element';
 import type { TemplateResult } from 'lit-html';
 import type { NucleonV8N } from '../NucleonElement/types';
 import type { BooleanSelector, Resource } from '@foxy.io/sdk/core';
@@ -47,6 +47,10 @@ import {
 } from './internal/variants';
 import { cartHost, itemHref, orderedByPath, withParams } from './internal/links';
 import { uploadImage } from './internal/upload';
+import { identifierRow, inventorySummary, renderInventory } from './internal/inventory';
+import { renderDeleteConfirmation, showWhileRendered } from './internal/delete-confirmation';
+import { keepFromAutofill } from './internal/autofill';
+import { editDefinition } from './internal/fields';
 import { TranslatableMixin } from '../../../mixins/translatable';
 import { InternalForm } from '../../internal/InternalForm/InternalForm';
 import { ifDefined } from 'lit-html/directives/if-defined';
@@ -55,10 +59,8 @@ import { css } from 'lit-element';
 import {
   DEFAULT_LOW_STOCK_THRESHOLD,
   collectionTree,
-  groupProducts,
   loadAll,
   loadAllProducts,
-  stockSummary,
 } from '../ProductList/listing';
 import { dialogStyles, sectionStyles } from './internal/styles';
 
@@ -90,9 +92,6 @@ const NEW_PRODUCT_HIDDEN = [
   'variants',
   'inventory',
 ];
-
-/** Codes that identify the product in feeds and search. */
-const IDENTIFIERS = ['brand', 'gtin', 'mpn'] as const;
 
 /** The label each item category weight unit goes by. */
 const WEIGHT_UNITS: Record<string, string> = { LBS: 'lb', KGS: 'kg' };
@@ -418,10 +417,7 @@ export class ProductForm extends Base<Data> {
         return;
       }
     }
-    const definition = { ...(this.form.definition as ProductDefinition | undefined) };
-    if (code) definition.category_code = code;
-    else delete definition.category_code;
-    this.edit({ definition });
+    editDefinition(this, 'category_code', code);
   };
 
   // A code that matches no category is shown as it is.
@@ -538,14 +534,14 @@ export class ProductForm extends Base<Data> {
 
   /** The kind of product, then its stock when there's any to tell, such as "Standalone product · 12 in stock". */
   get headerSubtitleKey(): string {
-    return this.__inventorySummary ? 'subtitle_with_stock' : this.__subtitleTypeKey;
+    return inventorySummary(this) ? 'subtitle_with_stock' : this.__subtitleTypeKey;
   }
 
   get headerSubtitleOptions(): Record<string, unknown> {
     return {
       ...super.headerSubtitleOptions,
       type: this.t(`header.${this.__subtitleTypeKey}`),
-      stock: this.__inventorySummary,
+      stock: inventorySummary(this),
     };
   }
 
@@ -554,196 +550,13 @@ export class ProductForm extends Base<Data> {
   }
 
   renderBody(): TemplateResult {
-    const inherited = this.__inherited;
     const isTemplate = this.form.product_type === 'template';
     const isVariant = this.__isVariant;
-    const ownOptions = this.form.definition?.options ?? [];
-    const optionNames = (isVariant ? this.__parentOptions : ownOptions).map(option => option.name);
-    const modifiers = mergeModifiers(
-      this.__inheritedModifiers,
-      this.form.definition?.modifiers ?? []
-    );
-    const modifierNames = modifiers.map(modifier => modifier.name);
-    const categoryFrom = inheritedCategory(this.form.definition, this.parentProduct, this.data);
+    const options = isVariant ? this.__parentOptions : this.form.definition?.options ?? [];
     const storeHost = cartHost(this.__store, this.defaultDomain);
-    const invalid = (prefix: string) =>
-      this.__saveAttempted && this.errors.some(error => error.startsWith(prefix))
-        ? 'pd-invalid'
-        : '';
 
     return html`
-      ${this.renderHeader()}
-      ${this.__renderSection(
-        'general',
-        html`
-          <!-- What the product is, and what it starts from: chosen first. -->
-          ${this.hiddenSelector.matches('general:kind', true) &&
-          this.hiddenSelector.matches('general:template', true)
-            ? ''
-            : html`
-                <foxy-internal-summary-control
-                  infer="general"
-                  data-testid="kind"
-                  .label=${''}
-                  .helperText=${''}
-                >
-                  ${this.hiddenSelector.matches('general:kind', true)
-                    ? ''
-                    : html`<foxy-internal-select-control
-                        layout="summary-item"
-                        infer="kind"
-                        helper-text-as-tooltip
-                        .helperText=${this.t(
-                          `general.kind.helper_text_${isTemplate ? 'template' : 'product'}`
-                        )}
-                        .options=${[
-                          { value: 'standalone', label: 'option_product' },
-                          { value: 'template', label: 'option_template' },
-                        ]}
-                        .getValue=${this.__kindGetValue}
-                        .setValue=${this.__kindSetValue}
-                      >
-                      </foxy-internal-select-control>`}
-                  <foxy-internal-resource-picker-control
-                    layout="summary-item"
-                    first=${ifDefined(this.__productsHref)}
-                    infer="template"
-                    helper-text-as-tooltip
-                    item="foxy-product-card"
-                    .getValue=${this.__templateGetValue}
-                    .setValue=${this.__templateSetValue}
-                    .extendFilter=${this.__templateExtendFilter}
-                    .searchFields=${['sku']}
-                    .getDisplayValueOptions=${(resource: Data | null) => {
-                      const name = (resource?.compiled_definition as ProductDefinition | undefined)
-                        ?.name;
-                      return { label: name ? `${name} (${resource?.sku})` : resource?.sku ?? '' };
-                    }}
-                  >
-                  </foxy-internal-resource-picker-control>
-                </foxy-internal-summary-control>
-              `}
-
-          <foxy-internal-summary-control
-            infer="general"
-            data-testid="basics"
-            .label=${''}
-            .helperText=${''}
-          >
-            <foxy-internal-text-control
-              layout="summary-item"
-              infer="name"
-              class=${invalid('name:')}
-              property="definition.name"
-              placeholder=${ifDefined(inherited?.name ?? undefined)}
-            >
-            </foxy-internal-text-control>
-
-            <foxy-internal-text-control layout="summary-item" infer="sku" class=${invalid('sku:')}>
-            </foxy-internal-text-control>
-
-            <foxy-internal-number-control
-              layout="summary-item"
-              infer="price"
-              class=${invalid('price:')}
-              min="0"
-              property="definition.price"
-              placeholder=${ifDefined(inherited?.price?.toString() ?? undefined)}
-              suffix=${ifDefined(this.currencyCode ?? undefined)}
-              .helperText=${''}
-              .setValue=${(value: number) => this.__setDefinitionNumber('price', value)}
-            >
-            </foxy-internal-number-control>
-
-            <foxy-internal-number-control
-              layout="summary-item"
-              infer="list-price"
-              helper-text-as-tooltip
-              min="0"
-              property="definition.list_price"
-              placeholder=${ifDefined(listPricePlaceholder(this.form.definition, inherited))}
-              suffix=${ifDefined(this.currencyCode ?? undefined)}
-              .setValue=${(value: number) => this.__setDefinitionNumber('list_price', value)}
-            >
-            </foxy-internal-number-control>
-
-            <foxy-internal-number-control
-              layout="summary-item"
-              infer="weight"
-              min="0"
-              placeholder=${ifDefined(inherited?.weight?.toString() ?? undefined)}
-              suffix=${ifDefined(this.__weightUnit ?? undefined)}
-              .getValue=${() => this.form.definition?.weight}
-              .setValue=${(value: number) => this.__setDefinitionNumber('weight', value)}
-            >
-            </foxy-internal-number-control>
-          </foxy-internal-summary-control>
-
-          ${isVariant && this.__parentOptions.length
-            ? html`
-                <!-- Which combination of its parent's options this variant is: no title of its own. -->
-                <foxy-internal-summary-control
-                  infer="option-values"
-                  data-testid="option-values"
-                  .label=${''}
-                  .helperText=${''}
-                >
-                  ${this.__parentOptions.map(
-                    option => html`
-                      <foxy-internal-select-control
-                        layout="summary-item"
-                        infer="option"
-                        class=${invalid(`option-values:${option.name}:`)}
-                        data-option=${option.name}
-                        .label=${option.label || option.name}
-                        .helperText=${''}
-                        .v8nPrefix=${`option-values:${option.name}:`}
-                        .options=${option.values.map(v => ({
-                          rawLabel: v.label || v.value,
-                          value: v.value,
-                        }))}
-                        .getValue=${() => this.__getOptionValue(option)}
-                        .setValue=${(value: string) => this.__setOptionValue(option, value)}
-                      >
-                      </foxy-internal-select-control>
-                    `
-                  )}
-                </foxy-internal-summary-control>
-              `
-            : ''}
-
-          <foxy-internal-product-form-images-control infer="images">
-          </foxy-internal-product-form-images-control>
-
-          <div class="pd-description">
-            <foxy-internal-summary-control
-              infer=""
-              data-testid="description"
-              .label=${''}
-              .helperText=${''}
-            >
-              <foxy-internal-text-area-control
-                layout="summary-item"
-                infer="description"
-                property="definition.description"
-                rows="6"
-                placeholder=${ifDefined(inherited?.description ?? undefined)}
-              >
-              </foxy-internal-text-area-control>
-            </foxy-internal-summary-control>
-            ${this.querySelector(':scope > [slot="description-preview"]')
-              ? html`
-                  <foxy-internal-product-form-description-preview-control
-                    infer="description-preview"
-                    .product=${previewProduct(this.form, this.parentProduct)}
-                  >
-                  </foxy-internal-product-form-description-preview-control>
-                `
-              : ''}
-          </div>
-        `,
-        false
-      )}
+      ${this.renderHeader()} ${this.__renderSection('general', this.__renderGeneral(), false)}
       ${this.__renderSection(
         'properties',
         // The list draws its own title, as images do.
@@ -759,7 +572,7 @@ export class ProductForm extends Base<Data> {
           <foxy-internal-product-form-modifiers-control
             infer="modifiers"
             .inherited=${this.__inheritedModifiers}
-            .optionNames=${optionNames}
+            .optionNames=${options.map(option => option.name)}
           >
           </foxy-internal-product-form-modifiers-control>
         `,
@@ -793,171 +606,9 @@ export class ProductForm extends Base<Data> {
       >
       </foxy-internal-async-list-control>
 
-      ${isVariant || isTemplate
-        ? ''
-        : this.__renderSection(
-            'variants',
-            // Combinations under the options. A variant opens in its own form, which saves on its own.
-            html`
-              <foxy-internal-product-form-options-control
-                infer="options"
-                .modifierNames=${modifierNames}
-                .savedOptions=${this.__variants?.options ?? this.savedOptions}
-                .variants=${this.variants}
-              >
-              </foxy-internal-product-form-options-control>
-
-              ${this.form.definition?.options?.length
-                ? html`
-                    <foxy-internal-product-form-combinations-control
-                      infer="combinations"
-                      @combinations-open-variant=${this.__handleOpenVariant}
-                      @combinations-make-variant=${this.__handleMakeVariant}
-                    >
-                    </foxy-internal-product-form-combinations-control>
-                  `
-                : ''}
-              ${this.form.definition?.options?.length
-                ? html`
-                    <foxy-form-dialog
-                      infer="variant-dialog"
-                      data-testid="variant-dialog"
-                      form="foxy-product-form"
-                      parent=${ifDefined(this.data?._links['fx:product_variants']?.href)}
-                      wide
-                      .props=${{
-                        // A variant's form reads this form's own text.
-                        'ns': NS,
-                        '.parentProduct': this.data,
-                        '.itemCategories': this.itemCategories,
-                        '.currencyCode': this.currencyCode,
-                      }}
-                    >
-                    </foxy-form-dialog>
-                  `
-                : ''}
-            `
-          )}
-      ${this.__renderSection(
-        'catalog',
-        html`
-          <!-- Who makes it, and how it's organized and listed. -->
-          <foxy-internal-summary-control
-            infer="general"
-            data-testid="organization"
-            .label=${''}
-            .helperText=${''}
-          >
-            ${this.__renderIdentifier('brand', inherited)}
-            <foxy-internal-resource-picker-control
-              layout="summary-item"
-              first=${ifDefined(this.__itemCategoriesHref)}
-              infer="category"
-              helper-text-as-tooltip
-              item="foxy-item-category-card"
-              placeholder=${ifDefined(
-                categoryFrom
-                  ? this.t(`general.category.from_${categoryFrom.from}`, {
-                      category: this.__categoryNames.get(categoryFrom.code) ?? categoryFrom.code,
-                    })
-                  : undefined
-              )}
-              .searchFields=${['name', 'code']}
-              .getValue=${this.__categoryGetValue}
-              .setValue=${this.__categorySetValue}
-              .getDisplayValueOptions=${this.__categoryGetDisplayValueOptions}
-            >
-            </foxy-internal-resource-picker-control>
-
-            <foxy-internal-resource-picker-control
-              layout="summary-item"
-              first=${ifDefined(this.__collectionsHref)}
-              infer="collection"
-              helper-text-as-tooltip
-              property="collection_id"
-              .getValue=${this.__collectionGetValue}
-              .setValue=${this.__collectionSetValue}
-              .getDisplayValueOptions=${this.__collectionGetDisplayValueOptions}
-              .searchFields=${['name', 'path']}
-              item="foxy-product-collection-card"
-            >
-            </foxy-internal-resource-picker-control>
-
-            ${this.hiddenSelector.matches('general:hidden', true)
-              ? ''
-              : html`
-                  <foxy-internal-switch-control infer="hidden" helper-text-as-tooltip>
-                  </foxy-internal-switch-control>
-                `}
-          </foxy-internal-summary-control>
-
-          ${this.hiddenSelector.matches('tags', true)
-            ? ''
-            : html`
-                <foxy-internal-async-list-control
-                  layout="details"
-                  infer="tags"
-                  create-icon
-                  first=${ifDefined(this.data?._links['fx:product_tags']?.href)}
-                  item="foxy-product-tag-card"
-                  form="foxy-product-tag-form"
-                  alert
-                >
-                </foxy-internal-async-list-control>
-              `}
-        `,
-        !this.__isNewProduct
-      )}
-      ${this.__renderSection(
-        'inventory',
-        html`
-          <!-- The codes that identify the item, as stock tools match it by them. -->
-          <foxy-internal-summary-control
-            infer="general"
-            data-testid="identifiers"
-            .label=${''}
-            .helperText=${''}
-          >
-            ${this.__renderIdentifier('gtin', inherited)}
-            ${this.__renderIdentifier('mpn', inherited)}
-          </foxy-internal-summary-control>
-
-          <!-- Tracking and the count; the low-stock alert, with the count it goes off at, in a group of its own. -->
-          <foxy-internal-summary-control
-            infer="stock"
-            data-testid="stock"
-            .label=${''}
-            .helperText=${''}
-          >
-            <foxy-internal-switch-control
-              infer="track-stock"
-              .getValue=${() => this.__tracksStock}
-              .setValue=${(on: boolean) =>
-                // Back on, the saved count if there is one.
-                this.edit({ stock_level: on ? this.data?.stock_level ?? 0 : null })}
-            >
-            </foxy-internal-switch-control>
-            ${this.__tracksStock ? this.__renderStockLevel(isTemplate) : ''}
-          </foxy-internal-summary-control>
-          ${this.__tracksStock
-            ? html`
-                <foxy-internal-summary-control
-                  infer="stock"
-                  data-testid="low-stock-alert"
-                  .label=${''}
-                  .helperText=${''}
-                >
-                  ${this.__renderLowStockAlert(inherited)}
-                </foxy-internal-summary-control>
-              `
-            : ''}
-          ${this.inventoryHref
-            ? html`<a class="text-s text-primary font-medium" href=${this.inventoryHref}>
-                ${this.t('sections.inventory.open_inventory')}
-              </a>`
-            : ''}
-        `
-      )}
+      ${isVariant || isTemplate ? '' : this.__renderSection('variants', this.__renderVariants())}
+      ${this.__renderSection('catalog', this.__renderCatalog(), !this.__isNewProduct)}
+      ${this.__renderSection('inventory', renderInventory(this, this.__inherited))}
       ${this.hiddenSelector.matches('stock-rules', true)
         ? ''
         : this.__renderSection(
@@ -978,22 +629,334 @@ export class ProductForm extends Base<Data> {
             `,
             false
           )}
-      ${this.__isNewProduct
-        ? html`
-            <!-- What waits for the first save, so the short form doesn't look like all there is.
-                 An info notice, as the template config form's. -->
-            <div
-              role="note"
-              class="flex items-start rounded bg-primary-10 text-body leading-s"
-              style="gap: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px); padding: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)"
-              data-testid="new-product-note"
+      ${this.__isNewProduct ? this.__renderNewProductNote() : ''} ${super.renderBody()}
+      ${this.__renderDeleteConfirmation()}
+    `;
+  }
+
+  /** The product itself, with no title: what it is, its basics, images and description. */
+  private __renderGeneral(): TemplateResult {
+    const inherited = this.__inherited;
+    const isTemplate = this.form.product_type === 'template';
+
+    return html`
+      <!-- What the product is, and what it starts from: chosen first. -->
+      ${this.hiddenSelector.matches('general:kind', true) &&
+      this.hiddenSelector.matches('general:template', true)
+        ? ''
+        : html`
+            <foxy-internal-summary-control
+              infer="general"
+              data-testid="kind"
+              .label=${''}
+              .helperText=${''}
             >
-              ${svg`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" class="flex-shrink-0 text-primary" style="width: 1.25em; height: calc(1em * var(--lumo-line-height-s))"><path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.253a.25.25 0 0 1 .244.304l-.459 2.066A1.75 1.75 0 0 0 10.747 15H11a.75.75 0 0 0 0-1.5h-.253a.25.25 0 0 1-.244-.304l.459-2.066A1.75 1.75 0 0 0 9.253 9H9Z" clip-rule="evenodd" /></svg>`}
-              <p>${this.t(isTemplate ? 'new_template_note' : 'new_product_note')}</p>
-            </div>
+              ${this.hiddenSelector.matches('general:kind', true)
+                ? ''
+                : html`<foxy-internal-select-control
+                    layout="summary-item"
+                    infer="kind"
+                    helper-text-as-tooltip
+                    .helperText=${this.t(
+                      `general.kind.helper_text_${isTemplate ? 'template' : 'product'}`
+                    )}
+                    .options=${[
+                      { value: 'standalone', label: 'option_product' },
+                      { value: 'template', label: 'option_template' },
+                    ]}
+                    .getValue=${this.__kindGetValue}
+                    .setValue=${this.__kindSetValue}
+                  >
+                  </foxy-internal-select-control>`}
+              <foxy-internal-resource-picker-control
+                layout="summary-item"
+                first=${ifDefined(this.__productsHref)}
+                infer="template"
+                helper-text-as-tooltip
+                item="foxy-product-card"
+                .getValue=${this.__templateGetValue}
+                .setValue=${this.__templateSetValue}
+                .extendFilter=${this.__templateExtendFilter}
+                .searchFields=${['sku']}
+                .getDisplayValueOptions=${(resource: Data | null) => {
+                  const name = (resource?.compiled_definition as ProductDefinition | undefined)
+                    ?.name;
+                  return { label: name ? `${name} (${resource?.sku})` : resource?.sku ?? '' };
+                }}
+              >
+              </foxy-internal-resource-picker-control>
+            </foxy-internal-summary-control>
+          `}
+
+      <foxy-internal-summary-control
+        infer="general"
+        data-testid="basics"
+        .label=${''}
+        .helperText=${''}
+      >
+        <foxy-internal-text-control
+          layout="summary-item"
+          infer="name"
+          class=${this.__invalid('name:')}
+          property="definition.name"
+          placeholder=${ifDefined(inherited?.name ?? undefined)}
+        >
+        </foxy-internal-text-control>
+
+        <foxy-internal-text-control
+          layout="summary-item"
+          infer="sku"
+          class=${this.__invalid('sku:')}
+        >
+        </foxy-internal-text-control>
+
+        <foxy-internal-number-control
+          layout="summary-item"
+          infer="price"
+          class=${this.__invalid('price:')}
+          min="0"
+          property="definition.price"
+          placeholder=${ifDefined(inherited?.price?.toString() ?? undefined)}
+          suffix=${ifDefined(this.currencyCode ?? undefined)}
+          .helperText=${''}
+          .setValue=${(value: number) => editDefinition(this, 'price', value)}
+        >
+        </foxy-internal-number-control>
+
+        <foxy-internal-number-control
+          layout="summary-item"
+          infer="list-price"
+          helper-text-as-tooltip
+          min="0"
+          property="definition.list_price"
+          placeholder=${ifDefined(listPricePlaceholder(this.form.definition, inherited))}
+          suffix=${ifDefined(this.currencyCode ?? undefined)}
+          .setValue=${(value: number) => editDefinition(this, 'list_price', value)}
+        >
+        </foxy-internal-number-control>
+
+        <foxy-internal-number-control
+          layout="summary-item"
+          infer="weight"
+          min="0"
+          placeholder=${ifDefined(inherited?.weight?.toString() ?? undefined)}
+          suffix=${ifDefined(this.__weightUnit ?? undefined)}
+          .getValue=${() => this.form.definition?.weight}
+          .setValue=${(value: number) => editDefinition(this, 'weight', value)}
+        >
+        </foxy-internal-number-control>
+      </foxy-internal-summary-control>
+
+      ${this.__isVariant && this.__parentOptions.length
+        ? html`
+            <!-- Which combination of its parent's options this variant is: no title of its own. -->
+            <foxy-internal-summary-control
+              infer="option-values"
+              data-testid="option-values"
+              .label=${''}
+              .helperText=${''}
+            >
+              ${this.__parentOptions.map(
+                option => html`
+                  <foxy-internal-select-control
+                    layout="summary-item"
+                    infer="option"
+                    class=${this.__invalid(`option-values:${option.name}:`)}
+                    data-option=${option.name}
+                    .label=${option.label || option.name}
+                    .helperText=${''}
+                    .v8nPrefix=${`option-values:${option.name}:`}
+                    .options=${option.values.map(v => ({
+                      rawLabel: v.label || v.value,
+                      value: v.value,
+                    }))}
+                    .getValue=${() => this.__getOptionValue(option)}
+                    .setValue=${(value: string) => this.__setOptionValue(option, value)}
+                  >
+                  </foxy-internal-select-control>
+                `
+              )}
+            </foxy-internal-summary-control>
           `
         : ''}
-      ${super.renderBody()} ${this.__renderDeleteConfirmation()}
+
+      <foxy-internal-product-form-images-control infer="images">
+      </foxy-internal-product-form-images-control>
+
+      <div class="pd-description">
+        <foxy-internal-summary-control
+          infer=""
+          data-testid="description"
+          .label=${''}
+          .helperText=${''}
+        >
+          <foxy-internal-text-area-control
+            layout="summary-item"
+            infer="description"
+            property="definition.description"
+            rows="6"
+            placeholder=${ifDefined(inherited?.description ?? undefined)}
+          >
+          </foxy-internal-text-area-control>
+        </foxy-internal-summary-control>
+        ${this.querySelector(':scope > [slot="description-preview"]')
+          ? html`
+              <foxy-internal-product-form-description-preview-control
+                infer="description-preview"
+                .product=${previewProduct(this.form, this.parentProduct)}
+              >
+              </foxy-internal-product-form-description-preview-control>
+            `
+          : ''}
+      </div>
+    `;
+  }
+
+  /** Marks a field that stopped a save, once one was tried. */
+  private __invalid(prefix: string): string {
+    return this.__saveAttempted && this.errors.some(error => error.startsWith(prefix))
+      ? 'pd-invalid'
+      : '';
+  }
+
+  /** The options, then the combinations they make. A variant opens in its own form, which saves on its own. */
+  private __renderVariants(): TemplateResult {
+    const modifiers = mergeModifiers(
+      this.__inheritedModifiers,
+      this.form.definition?.modifiers ?? []
+    );
+    const modifierNames = modifiers.map(modifier => modifier.name);
+
+    return html`
+      <foxy-internal-product-form-options-control
+        infer="options"
+        .modifierNames=${modifierNames}
+        .savedOptions=${this.__variants?.options ?? this.savedOptions}
+        .variants=${this.variants}
+      >
+      </foxy-internal-product-form-options-control>
+
+      ${this.form.definition?.options?.length
+        ? html`
+            <foxy-internal-product-form-combinations-control
+              infer="combinations"
+              @combinations-open-variant=${this.__handleOpenVariant}
+              @combinations-make-variant=${this.__handleMakeVariant}
+            >
+            </foxy-internal-product-form-combinations-control>
+          `
+        : ''}
+      ${this.form.definition?.options?.length
+        ? html`
+            <foxy-form-dialog
+              infer="variant-dialog"
+              data-testid="variant-dialog"
+              form="foxy-product-form"
+              parent=${ifDefined(this.data?._links['fx:product_variants']?.href)}
+              wide
+              .props=${{
+                // A variant's form reads this form's own text.
+                'ns': NS,
+                '.parentProduct': this.data,
+                '.itemCategories': this.itemCategories,
+                '.currencyCode': this.currencyCode,
+              }}
+            >
+            </foxy-form-dialog>
+          `
+        : ''}
+    `;
+  }
+
+  /** Who makes it, and how it's organized and listed. */
+  private __renderCatalog(): TemplateResult {
+    const inherited = this.__inherited;
+    const categoryFrom = inheritedCategory(this.form.definition, this.parentProduct, this.data);
+
+    return html`
+      <foxy-internal-summary-control
+        infer="general"
+        data-testid="organization"
+        .label=${''}
+        .helperText=${''}
+      >
+        ${identifierRow(this, 'brand', inherited)}
+        <foxy-internal-resource-picker-control
+          layout="summary-item"
+          first=${ifDefined(this.__itemCategoriesHref)}
+          infer="category"
+          helper-text-as-tooltip
+          item="foxy-item-category-card"
+          placeholder=${ifDefined(
+            categoryFrom
+              ? this.t(`general.category.from_${categoryFrom.from}`, {
+                  category: this.__categoryNames.get(categoryFrom.code) ?? categoryFrom.code,
+                })
+              : undefined
+          )}
+          .searchFields=${['name', 'code']}
+          .getValue=${this.__categoryGetValue}
+          .setValue=${this.__categorySetValue}
+          .getDisplayValueOptions=${this.__categoryGetDisplayValueOptions}
+        >
+        </foxy-internal-resource-picker-control>
+
+        <foxy-internal-resource-picker-control
+          layout="summary-item"
+          first=${ifDefined(this.__collectionsHref)}
+          infer="collection"
+          helper-text-as-tooltip
+          property="collection_id"
+          .getValue=${this.__collectionGetValue}
+          .setValue=${this.__collectionSetValue}
+          .getDisplayValueOptions=${this.__collectionGetDisplayValueOptions}
+          .searchFields=${['name', 'path']}
+          item="foxy-product-collection-card"
+        >
+        </foxy-internal-resource-picker-control>
+
+        ${this.hiddenSelector.matches('general:hidden', true)
+          ? ''
+          : html`
+              <foxy-internal-switch-control infer="hidden" helper-text-as-tooltip>
+              </foxy-internal-switch-control>
+            `}
+      </foxy-internal-summary-control>
+
+      ${this.hiddenSelector.matches('tags', true)
+        ? ''
+        : html`
+            <foxy-internal-async-list-control
+              layout="details"
+              infer="tags"
+              create-icon
+              first=${ifDefined(this.data?._links['fx:product_tags']?.href)}
+              item="foxy-product-tag-card"
+              form="foxy-product-tag-form"
+              alert
+            >
+            </foxy-internal-async-list-control>
+          `}
+    `;
+  }
+
+  /**
+   * What waits for the first save, so the short form doesn't look like all there is. An info
+   * notice, as the template config form's.
+   */
+  private __renderNewProductNote(): TemplateResult {
+    const isTemplate = this.form.product_type === 'template';
+
+    return html`
+      <div
+        role="note"
+        class="flex items-start rounded bg-primary-10 text-body leading-s"
+        style="gap: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px); padding: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)"
+        data-testid="new-product-note"
+      >
+        ${svg`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" class="flex-shrink-0 text-primary" style="width: 1.25em; height: calc(1em * var(--lumo-line-height-s))"><path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.253a.25.25 0 0 1 .244.304l-.459 2.066A1.75 1.75 0 0 0 10.747 15H11a.75.75 0 0 0 0-1.5h-.253a.25.25 0 0 1-.244-.304l.459-2.066A1.75 1.75 0 0 0 9.253 9H9Z" clip-rule="evenodd" /></svg>`}
+        <p>${this.t(isTemplate ? 'new_template_note' : 'new_product_note')}</p>
+      </div>
     `;
   }
 
@@ -1031,8 +994,8 @@ export class ProductForm extends Base<Data> {
     if ((pending && this.in({ idle: { snapshot: 'clean' } })) || changes.has('skuPattern')) {
       this.__syncPendingEdit();
     }
-    this.__showOrLeave('delete-confirmation');
-    this.__keepFromAutofill();
+    showWhileRendered(this.renderRoot, 'delete-confirmation', this.__openers);
+    keepFromAutofill(this.renderRoot);
     this.__syncTemplate();
   }
 
@@ -1064,69 +1027,6 @@ export class ProductForm extends Base<Data> {
         if ((this.form.inherit_from_id ?? null) === id) this.parentProduct = template;
       })
       .catch(() => void 0);
-  }
-
-  /**
-   * Product fields aren't logins or addresses: password managers are asked
-   * to leave them alone, as browsers are.
-   */
-  private __keepFromAutofill() {
-    const controls = this.renderRoot.querySelectorAll<LitElement>(
-      'foxy-internal-text-control, foxy-internal-number-control, foxy-internal-text-area-control'
-    );
-    type Field = HTMLElement & { autocomplete?: string; inputElement?: HTMLInputElement };
-    type Input = HTMLInputElement | HTMLTextAreaElement;
-    const ignore = (input: Input) =>
-      Object.assign(input.dataset, {
-        '1pIgnore': '',
-        'lpignore': 'true',
-        'bwignore': '',
-        'formType': 'other',
-      });
-
-    for (const control of controls) {
-      control.updateComplete.then(() => {
-        const fields = control.renderRoot.querySelectorAll<Field>(
-          'vaadin-text-field, vaadin-number-field, vaadin-text-area'
-        );
-        for (const field of fields) {
-          const input = field.inputElement;
-          if (!input || input.dataset.formType === 'other') continue;
-          // The field copies its own autocomplete onto the input.
-          field.autocomplete = 'off';
-          ignore(input);
-        }
-
-        // A summary row draws a plain input or textarea of its own.
-        for (const input of control.renderRoot.querySelectorAll<Input>('input, textarea')) {
-          if (input.dataset.formType === 'other') continue;
-          input.autocomplete = 'off';
-          ignore(input);
-        }
-      });
-    }
-  }
-
-  /**
-   * A dialog is in the page only while it is open. Shown as a modal, the
-   * browser moves focus into it, keeps it there and closes it on Escape; what
-   * had focus before gets it back when the dialog is gone.
-   */
-  private __showOrLeave(testid: string) {
-    const dialog = this.renderRoot.querySelector<HTMLDialogElement>(
-      `dialog[data-testid="${testid}"]`
-    );
-
-    if (dialog && !dialog.open) {
-      let opener = document.activeElement;
-      while (opener?.shadowRoot?.activeElement) opener = opener.shadowRoot.activeElement;
-      this.__openers.set(testid, opener instanceof HTMLElement ? opener : null);
-      dialog.showModal();
-    } else if (!dialog && this.__openers.has(testid)) {
-      const opener = this.__openers.get(testid);
-      this.__openers.delete(testid);
-      if (opener?.isConnected) opener.focus();
-    }
   }
 
   /** The combinations a save will make: the ticked ones, and those re-made from variants a change to the options deletes. */
@@ -1441,105 +1341,6 @@ export class ProductForm extends Base<Data> {
     return WEIGHT_UNITS[this.__categoryUnits.get(code) ?? ''] ?? null;
   }
 
-  /** A brand or code row, its inherited value as the placeholder. */
-  private __renderIdentifier(
-    key: (typeof IDENTIFIERS)[number],
-    inherited: ProductDefinition | undefined
-  ) {
-    return html`
-      <foxy-internal-text-control
-        layout="summary-item"
-        infer=${key}
-        helper-text-as-tooltip
-        placeholder=${ifDefined(inherited?.[key] || undefined)}
-        .getValue=${() => this.form.definition?.[key] ?? ''}
-        .setValue=${(value: string) => this.__setDefinitionText(key, value)}
-      >
-      </foxy-internal-text-control>
-    `;
-  }
-
-  /** An emptied field is left out, so the product inherits it again. */
-  private __setDefinitionText(key: (typeof IDENTIFIERS)[number], value: string) {
-    const definition = { ...(this.form.definition as ProductDefinition | undefined) };
-    const text = value.trim();
-    if (text) definition[key] = text;
-    else delete definition[key];
-    this.edit({ definition });
-  }
-
-  private __setDefinitionNumber(
-    key: 'price' | 'list_price' | 'weight' | 'low_stock_threshold',
-    value: number
-  ) {
-    const definition = { ...(this.form.definition as ProductDefinition | undefined) };
-    if (Number.isFinite(value)) definition[key] = value;
-    else delete definition[key];
-    this.edit({ definition });
-  }
-
-  /** Whether the product tracks its stock: it has a count, 0 included. */
-  private get __tracksStock(): boolean {
-    const level = this.form.stock_level;
-    return level !== null && level !== undefined;
-  }
-
-  /** The stock count, shown while stock is tracked. */
-  private __renderStockLevel(isTemplate: boolean) {
-    return html`
-      <foxy-internal-number-control
-        layout="summary-item"
-        infer=${isTemplate ? 'stock-level-template' : 'stock-level'}
-        step="1"
-        .getValue=${() => this.form.stock_level ?? undefined}
-        .setValue=${(value: number | null | undefined) =>
-          // Emptied, it counts none rather than switching tracking off under the cursor.
-          this.edit({ stock_level: typeof value === 'number' && !isNaN(value) ? value : 0 })}
-      >
-      </foxy-internal-number-control>
-    `;
-  }
-
-  /**
-   * The low-stock alert's rows, in a group under the stock count: a switch, and the count it
-   * goes off at while on. Off is a threshold of 0, which the API takes as never
-   * low; on, a blank count uses the one inherited or the store's.
-   */
-  private __renderLowStockAlert(inherited: ProductDefinition | undefined) {
-    const threshold = this.form.definition?.low_stock_threshold;
-    const on = threshold !== 0;
-
-    return html`
-      <foxy-internal-switch-control
-        infer="low-stock-alert"
-        .getValue=${() => on}
-        .setValue=${(value: boolean) => {
-          // Back on, the saved count if it had one, else the inherited or the store's.
-          const saved = (this.data?.definition as ProductDefinition | undefined)
-            ?.low_stock_threshold;
-          const back = typeof saved === 'number' && saved > 0 ? saved : NaN;
-          this.__setDefinitionNumber('low_stock_threshold', value ? back : 0);
-        }}
-      >
-      </foxy-internal-switch-control>
-      ${on
-        ? html`
-            <foxy-internal-number-control
-              layout="summary-item"
-              infer="low-stock-threshold"
-              step="1"
-              min="1"
-              placeholder=${String(inherited?.low_stock_threshold ?? this.lowStockThreshold)}
-              .getValue=${() => this.form.definition?.low_stock_threshold ?? undefined}
-              .setValue=${(value: number) =>
-                this.__setDefinitionNumber('low_stock_threshold', value)}
-            >
-            </foxy-internal-number-control>
-          `
-        : ''}
-    `;
-  }
-
   /** The general section goes without a title: it is the product itself. */
   private __renderSection(
     key: SectionKey,
@@ -1561,107 +1362,29 @@ export class ProductForm extends Base<Data> {
     `;
   }
 
-  /** The stock to tell in the subtitle, such as "12 in stock · 1 low"; untracked, nothing. */
-  private get __inventorySummary(): string {
-    const data = this.data;
-    // A template is never sold, so its stock isn't told.
-    if (this.form.product_type === 'template') return '';
-    if (!data || data.product_type === 'variant') {
-      const level = this.form.stock_level;
-      if (level === null || level === undefined) return '';
-      return this.t('sections.inventory.in_stock', { count: level });
-    }
-
-    const group = groupProducts([data, ...this.variants])[0];
-    const stock = group && stockSummary(group, this.lowStockThreshold);
-    if (!stock || stock.state === 'untracked') return '';
-    return [
-      this.t('sections.inventory.in_stock', { count: stock.units }),
-      stock.out ? this.t('sections.inventory.out', { count: stock.out }) : '',
-      stock.low ? this.t('sections.inventory.low', { count: stock.low }) : '',
-    ]
-      .filter(Boolean)
-      .join(' • ');
-  }
-
   private __renderDeleteConfirmation(): TemplateResult | string {
     if (!this.__confirming) return '';
     const all = this.variantsToDelete;
-    const count = all.length;
     const sources = new Map<Data, string[]>();
     this.__remadeBy(this.form, sources);
     const pending = this.pendingCombinations;
     const pendingKeys = new Set(pending.map(p => combinationKey(p.values)));
-    // A variant is re-made when a combination that replaces it is still going to be made.
-    const remadeFrom = all.filter(v => sources.get(v)?.some(key => pendingKeys.has(key)));
-    const deleting = all.filter(v => !remadeFrom.includes(v));
-    const remadeTo = pending.filter(p => p.remade).length;
-    const cancel = () => (this.__confirming = false);
 
-    return html`
-      <dialog
-        class="pd-overlay"
-        role="alertdialog"
-        data-testid="delete-confirmation"
-        aria-labelledby="delete-confirmation-title"
-        @cancel=${cancel}
-      >
-        <div class="pd-dialog">
-          <h2 id="delete-confirmation-title" class="text-l font-medium">
-            ${this.t('variants.confirm_title', { count })}
-          </h2>
-          ${remadeFrom.length
-            ? html`
-                <p class="text-s" data-testid="confirm-remade">
-                  ${this.t('variants.confirm_remade', { from: remadeFrom.length, to: remadeTo })}
-                </p>
-              `
-            : ''}
-          ${deleting.length
-            ? html`<p class="text-s">${this.t('variants.confirm_message')}</p>`
-            : ''}
-          <ul class="pd-delete-list">
-            ${deleting.map(
-              variant => html`
-                <li data-testid="deleting">
-                  <span class="pd-mono">${variant.sku}</span> ·
-                  ${variant.stock_level === null || variant.stock_level === undefined
-                    ? this.t('variants.confirm_untracked')
-                    : variant.stock_level === 0
-                    ? this.t('variants.confirm_no_stock')
-                    : this.t('variants.confirm_in_stock', { count: variant.stock_level })}
-                </li>
-              `
-            )}
-          </ul>
-          <div class="flex justify-end" style="gap: 0.5rem; padding-top: 0.25rem">
-            <button
-              type="button"
-              class="pd-button pd-button-secondary"
-              data-testid="delete-cancel"
-              autofocus
-              @click=${cancel}
-            >
-              ${this.t('variants.confirm_cancel')}
-            </button>
-            <button
-              type="button"
-              class="pd-button pd-button-danger"
-              data-testid="delete-confirm"
-              @click=${() => {
-                this.__deleteConfirmed = all.map(variant => variant.sku).join(' ');
-                this.__confirming = false;
-                // Validation reads the agreement, and only runs on an edit.
-                this.edit({});
-                this.submit();
-              }}
-            >
-              ${this.t('variants.confirm_button', { count })}
-            </button>
-          </div>
-        </div>
-      </dialog>
-    `;
+    return renderDeleteConfirmation({
+      t: (key, options) => this.t(key, options),
+      all,
+      // A variant is re-made when a combination that replaces it is still going to be made.
+      remadeFrom: all.filter(v => sources.get(v)?.some(key => pendingKeys.has(key))),
+      remadeTo: pending.filter(p => p.remade).length,
+      onCancel: () => (this.__confirming = false),
+      onConfirm: () => {
+        this.__deleteConfirmed = all.map(variant => variant.sku).join(' ');
+        this.__confirming = false;
+        // Validation reads the agreement, and only runs on an edit.
+        this.edit({});
+        this.submit();
+      },
+    });
   }
 
   /**
