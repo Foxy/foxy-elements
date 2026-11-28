@@ -70,10 +70,6 @@ describe('ProductForm', () => {
     expect(customElements.get('foxy-internal-text-area-control')).to.exist;
   });
 
-  it('imports and registers foxy-internal-product-form-description-control', () => {
-    expect(customElements.get('foxy-internal-product-form-description-control')).to.exist;
-  });
-
   it('has a default i18n namespace "product-form"', () => {
     expect(ProductForm.defaultNS).to.equal('product-form');
   });
@@ -182,12 +178,7 @@ describe('ProductForm', () => {
       expect(ctrl).to.have.attribute('property', 'definition.list_price');
     });
 
-    it('does NOT render the inheritance note when there is no data', async () => {
-      const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
-      expect(await getByTestId(element, 'inheritance-note')).to.not.exist;
-    });
-
-    it("shows a variant's inherited values as placeholders, with no note above the form", async () => {
+    it("shows a variant's inherited values as placeholders", async () => {
       const router = createRouter();
       const element = await fixture<ProductForm>(html`
         <foxy-product-form
@@ -200,7 +191,6 @@ describe('ProductForm', () => {
       await element.requestUpdate();
 
       const parent = await getTestData<Data>('https://demo.api/hapi/products/1', router);
-      expect(await getByTestId(element, 'inheritance-note')).to.not.exist;
 
       const price = element.renderRoot.querySelector('foxy-internal-number-control[infer="price"]');
       const inheritedPrice = parent.compiled_definition?.price;
@@ -1830,7 +1820,6 @@ describe('ProductForm', () => {
       expect(row.parentElement, "the row is the box's child").to.equal(box);
       expect(row.contains(grid)).to.be.true;
       expect(title).to.have.class('text-m');
-      expect(all('images-edit-toggle'), 'reordering is always on').to.have.length(0);
 
       const tiles = Array.from(grid.children);
       expect(tiles.slice(0, 3)).to.deep.equal(all('image-tile'));
@@ -4446,10 +4435,6 @@ describe('ProductForm', () => {
       await waitUntil(() => element.parentProduct?.sku === template.sku, 'the template loads');
       await element.requestUpdate();
       expect(name()).to.equal(template.definition.name);
-      expect(
-        await getByTestId(element, 'inheritance-note'),
-        'named in its row under Type, not above the form'
-      ).to.not.exist;
 
       picker.setValue('');
       await element.requestUpdate();

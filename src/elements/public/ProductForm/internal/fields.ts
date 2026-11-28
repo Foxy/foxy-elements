@@ -18,34 +18,22 @@ export function leftField(evt: Event): string | undefined {
 
 export const ACCEPTED_IMAGE_TYPES = 'image/jpeg,image/png,image/gif,image/webp';
 
-const ICON_PATHS = {
-  up: 'M4 10l4-4 4 4',
-  down: 'M4 6l4 4 4-4',
-  left: 'M10 4L6 8l4 4',
-  right: 'M6 4l4 4-4 4',
-  remove: 'M4 4l8 8M12 4l-8 8',
-  add: 'M8 3v10M3 8h10',
-  grip: 'M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01',
-  link: 'M6.8 9.2l2.4-2.4M7.3 4.7l.9-.9a2.6 2.6 0 013.7 3.7l-.9.9M8.7 11.3l-.9.9a2.6 2.6 0 01-3.7-3.7l.9-.9',
-};
-
-export function icon(name: keyof typeof ICON_PATHS, filled = false): TemplateResult {
-  return html`
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 16 16"
-      fill=${filled ? 'currentColor' : 'none'}
-      stroke="currentColor"
-      stroke-width="1.6"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <path d=${ICON_PATHS[name]}></path>
-    </svg>
-  `;
-}
+/** The grip that shows a row or tile can be dragged. */
+export const GRIP_ICON = html`
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01"></path>
+  </svg>
+`;
 
 export const PLACEHOLDER_IMAGE =
   'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="40" height="40"%3E%3Crect width="40" height="40" fill="%23E8E8E8"/%3E%3C/svg%3E';

@@ -7,7 +7,7 @@ import { InternalControl } from '../../../../internal/InternalControl/InternalCo
 import { ImageTooLargeError, isImageUrl } from '../../catalog';
 import {
   ACCEPTED_IMAGE_TYPES,
-  icon,
+  GRIP_ICON,
   inlineIcon,
   move,
   previewFallback,
@@ -267,14 +267,6 @@ export class InternalProductFormImagesControl extends InternalControl {
 
         .pd-rows > :not(.pd-swipe) {
           padding: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px);
-        }
-
-        /* A row sits in swipe actions with Delete behind it. Swipe actions
-           are the summary's row then, so the row inside pads itself and the swipe actions
-           don't. */
-        .pd-swipe {
-          display: block;
-          padding: 0;
         }
 
         .pd-swipe > .pd-image {
@@ -921,7 +913,7 @@ export class InternalProductFormImagesControl extends InternalControl {
         </button>
         ${reorderable
           ? html`<span class="pd-tile-grip" data-testid="image-grip" aria-hidden="true">
-              ${icon('grip')}
+              ${GRIP_ICON}
             </span>`
           : ''}
         <button

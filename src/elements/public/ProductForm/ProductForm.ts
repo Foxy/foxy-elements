@@ -562,7 +562,6 @@ export class ProductForm extends Base<Data> {
   }
 
   renderBody(): TemplateResult {
-    const parent = this.parentProduct;
     const inherited = this.__inherited;
     const isTemplate = this.form.product_type === 'template';
     const isVariant = this.__isVariant;
@@ -767,7 +766,6 @@ export class ProductForm extends Base<Data> {
           <foxy-internal-product-form-modifiers-control
             infer="modifiers"
             .inherited=${this.__inheritedModifiers}
-            .inheritedFrom=${parent?.product_type === 'template' ? 'template' : 'parent'}
             .optionNames=${optionNames}
           >
           </foxy-internal-product-form-modifiers-control>
@@ -1084,7 +1082,7 @@ export class ProductForm extends Base<Data> {
    */
   private __keepFromAutofill() {
     const controls = this.renderRoot.querySelectorAll<LitElement>(
-      'foxy-internal-text-control, foxy-internal-number-control, foxy-internal-text-area-control, foxy-internal-product-form-description-control'
+      'foxy-internal-text-control, foxy-internal-number-control, foxy-internal-text-area-control'
     );
     type Field = HTMLElement & { autocomplete?: string; inputElement?: HTMLInputElement };
     type Input = HTMLInputElement | HTMLTextAreaElement;
@@ -1549,7 +1547,6 @@ export class ProductForm extends Base<Data> {
     }
   }
 
-  /** A "?" after a field's label, which says what `key` translates to. */
   /**
    * The weight unit of the product's item category, such as "lb", shown after the weight:
    * the store's default category's without one of its own; unknown, null.
@@ -1559,7 +1556,6 @@ export class ProductForm extends Base<Data> {
     return WEIGHT_UNITS[this.__categoryUnits.get(code) ?? ''] ?? null;
   }
 
-  // An emptied field is left out, so the product inherits it again.
   /** A brand or code row, its inherited value as the placeholder. */
   private __renderIdentifier(
     key: (typeof IDENTIFIERS)[number],
@@ -1578,6 +1574,7 @@ export class ProductForm extends Base<Data> {
     `;
   }
 
+  /** An emptied field is left out, so the product inherits it again. */
   private __setDefinitionText(key: (typeof IDENTIFIERS)[number], value: string) {
     const definition = { ...(this.form.definition as ProductDefinition | undefined) };
     const text = value.trim();
@@ -1940,7 +1937,6 @@ export class ProductForm extends Base<Data> {
     return parent?.compiled_definition?.options ?? parent?.definition?.options ?? [];
   }
 
-  /** The compiled modifiers of the product this one inherits from. */
   /**
    * What an empty list price shows: the inherited one while the product sets none of the
    * pricing group, which would replace it, else the price, its own or inherited.

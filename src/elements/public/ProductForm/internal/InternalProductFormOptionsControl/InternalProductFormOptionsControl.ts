@@ -18,7 +18,7 @@ import { css, html } from 'lit-element';
 import { repeat } from 'lit-html/directives/repeat';
 import {
   amountSummary,
-  icon,
+  GRIP_ICON,
   inlineIcon,
   isShown,
   leftField,
@@ -601,7 +601,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
           void moveTo(index + step);
         }}
       >
-        <span class="pd-grip" aria-hidden="true">${icon('grip')}</span>
+        <span class="pd-grip" aria-hidden="true">${GRIP_ICON}</span>
         ${swatch(value, this.nucleon as ProductForm | null)}
         <span class="truncate">${name}</span>
         <span class="ml-auto text-s text-secondary">

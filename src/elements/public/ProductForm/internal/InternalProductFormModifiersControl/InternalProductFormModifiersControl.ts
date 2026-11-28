@@ -11,7 +11,7 @@ import { html } from 'lit-element';
 import {
   amountSummary,
   enterSaves,
-  icon,
+  GRIP_ICON,
   inlineIcon,
   isShown,
   leftField,
@@ -52,7 +52,6 @@ export class InternalProductFormModifiersControl extends InternalControl {
   static get properties(): PropertyDeclarations {
     return {
       ...super.properties,
-      inheritedFrom: { attribute: false },
       inherited: { attribute: false },
       optionNames: { attribute: false },
       __shown: { attribute: false },
@@ -73,9 +72,6 @@ export class InternalProductFormModifiersControl extends InternalControl {
 
   /** The compiled modifiers of the product this one inherits from. */
   inherited: ProductModifier[] = [];
-
-  /** Where the inherited modifiers come from. */
-  inheritedFrom: 'parent' | 'template' = 'parent';
 
   /** Names of the product's options, which a modifier can't share. */
   optionNames: string[] = [];
@@ -401,7 +397,7 @@ export class InternalProductFormModifiersControl extends InternalControl {
           void moveTo(index + step);
         }}
       >
-        <span class="pd-grip" aria-hidden="true">${icon('grip')}</span>
+        <span class="pd-grip" aria-hidden="true">${GRIP_ICON}</span>
         ${this.__renderTitle(modifier)}
       </div>
     `;
@@ -732,7 +728,7 @@ export class InternalProductFormModifiersControl extends InternalControl {
           void moveTo(index + step);
         }}
       >
-        <span class="pd-grip" aria-hidden="true">${icon('grip')}</span>
+        <span class="pd-grip" aria-hidden="true">${GRIP_ICON}</span>
         <span class="truncate">${name}</span>
         <span class="ml-auto text-s text-secondary">${this.__valueDetails(value)}</span>
       </div>
