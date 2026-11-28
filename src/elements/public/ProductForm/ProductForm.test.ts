@@ -309,7 +309,7 @@ describe('ProductForm', () => {
       for (const section of sections) {
         const key = section.dataset.testid!.replace('section-', '');
         // General is the product itself; the lists draw their own titles, as images do.
-        const titled = !['general', 'modifiers', 'properties', 'tags'].includes(key);
+        const titled = !['general', 'modifiers', 'properties'].includes(key);
         // Every title has a description under it.
         const described = titled;
         expect(section).to.have.attribute('layout', 'section');
@@ -2003,7 +2003,7 @@ describe('ProductForm', () => {
       expect(images.nextElementSibling).to.have.class('pd-description');
     });
 
-    it('lays out Properties, Modifiers, Variants and Catalog, then Inventory and Tags', async () => {
+    it('lays out Properties, Modifiers, Variants, Catalog with Tags, then Inventory', async () => {
       const router = createRouter();
       const element = await fixture<ProductForm>(html`
         <foxy-product-form
@@ -2040,18 +2040,22 @@ describe('ProductForm', () => {
         'section-catalog',
         'section-inventory',
         'section-stock-rules',
-        'section-tags',
       ]);
 
-      const tags = root.querySelector('[data-testid="section-tags"] > [infer="tags"]')!;
+      const tags = root.querySelector(
+        '[data-testid="section-catalog"] > [infer="tags"]'
+      ) as HTMLElement & { helperText: string };
       expect(tags.localName).to.equal('foxy-internal-async-list-control');
-      expect(tags, 'always open').to.not.have.attribute('layout');
+      expect(tags, 'collapsed until opened').to.have.attribute('layout', 'details');
+      expect(tags.helperText, 'with no description').to.equal('');
       expect(root.querySelector('[data-testid="section-properties"] > [infer="properties"]')).to
         .exist;
 
       const catalog = root.querySelector('[data-testid="section-catalog"]')!;
-      const groups = Array.from(catalog.children).map(child => child.getAttribute('data-testid'));
-      expect(groups).to.deep.equal(['organization']);
+      const groups = Array.from(catalog.children).map(
+        child => child.getAttribute('data-testid') ?? child.getAttribute('infer')
+      );
+      expect(groups, 'its group, then Tags').to.deep.equal(['organization', 'tags']);
       const inventory = root.querySelector('[data-testid="section-inventory"]')!;
       expect(
         Array.from(inventory.children)

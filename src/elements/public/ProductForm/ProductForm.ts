@@ -58,7 +58,6 @@ type SectionKey =
   | 'modifiers'
   | 'storefront'
   | 'properties'
-  | 'tags'
   | 'catalog';
 
 /** Codes that identify the product in feeds and search. */
@@ -855,6 +854,20 @@ export class ProductForm extends Base<Data> {
                   </foxy-internal-switch-control>
                 `}
           </foxy-internal-summary-control>
+
+          ${this.hiddenSelector.matches('tags', true)
+            ? ''
+            : html`
+                <foxy-internal-async-list-control
+                  layout="details"
+                  infer="tags"
+                  first=${ifDefined(this.data?._links['fx:product_tags']?.href)}
+                  item="foxy-product-tag-card"
+                  form="foxy-product-tag-form"
+                  alert
+                >
+                </foxy-internal-async-list-control>
+              `}
         `
       )}
       ${this.__renderSection(
@@ -920,23 +933,6 @@ export class ProductForm extends Base<Data> {
                 item="foxy-product-stock-rule-card"
                 form="foxy-product-stock-rule-form"
                 .formProps=${{ products: this.__productsHref }}
-                alert
-              >
-              </foxy-internal-async-list-control>
-            `,
-            false
-          )}
-      ${this.hiddenSelector.matches('tags', true)
-        ? ''
-        : this.__renderSection(
-            'tags',
-            // The list draws its own title and Add button.
-            html`
-              <foxy-internal-async-list-control
-                infer="tags"
-                first=${ifDefined(this.data?._links['fx:product_tags']?.href)}
-                item="foxy-product-tag-card"
-                form="foxy-product-tag-form"
                 alert
               >
               </foxy-internal-async-list-control>

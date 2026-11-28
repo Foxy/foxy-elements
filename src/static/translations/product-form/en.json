@@ -634,7 +634,7 @@
   },
   "tags": {
     "label": "Tags",
-    "helper_text": "Labels such as sale or organic, for filtering products in the catalog.",
+    "helper_text": "",
     "delete_header": "Remove tag?",
     "delete_message": "Remove this tag from the product?",
     "delete_confirm": "Remove",
