@@ -318,12 +318,6 @@ export function skuForCombination(
   }, pattern.split('{parent}').join(parentSku));
 }
 
-/** The SKU a pattern gives the first value of every option, as an example. */
-export function exampleSku(pattern: string, parentSku: string, options: ProductOption[]): string {
-  const first = Object.fromEntries(options.map(o => [o.name, o.values[0]?.value ?? '']));
-  return skuForCombination(pattern, parentSku, options, first);
-}
-
 /**
  * What is wrong with a SKU pattern, as a translation key, or `null`. A pattern
  * that leaves out an option's placeholder would give two combinations one SKU.
@@ -339,11 +333,6 @@ export function skuPatternError(
   }
   if (options.some(option => !pattern.includes(`{${option.name}}`))) return 'v8n_pattern_ambiguous';
   return null;
-}
-
-/** How many variants every combination of the options makes. */
-export function combinationCount(options: ProductOption[]): number {
-  return options.reduce((count, option) => count * (option.values?.length ?? 0), 1);
 }
 
 /** One value per option, by option name. */

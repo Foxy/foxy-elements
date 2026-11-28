@@ -29,8 +29,6 @@
   "new_product_note": "Once the product is created, you can add images, properties, modifiers, variants and stock, and its brand and codes.",
   "new_template_note": "Once the product template is created, you can add images, properties, modifiers and starting stock, and its brand and codes.",
   "general": {
-    "label": "General",
-    "helper_text": "Core product details.",
     "kind": {
       "label": "Type",
       "helper_text_product": "Something shoppers buy. It can have variants, and can start from a template.",
@@ -54,7 +52,6 @@
     "price": {
       "label": "Price",
       "placeholder": "0.00",
-      "helper_text": "",
       "v8n_negative": "Must be zero or greater."
     },
     "list-price": {
@@ -212,8 +209,6 @@
   },
   "option-values": {
     "option": {
-      "label": "",
-      "helper_text": "",
       "placeholder": "Choose",
       "v8n_required": "Choose a value."
     }
@@ -267,7 +262,6 @@
   "properties": {
     "label": "Properties",
     "helper_text": "Facts such as material or fit, shown to shoppers.",
-    "v8n_too_long": "Too many properties to save. Remove some.",
     "add_property": "Add property",
     "new_property": "New property",
     "property_header": "Edit property",
@@ -441,8 +435,6 @@
     "clear": "Clear"
   },
   "stock": {
-    "label": "Stock",
-    "helper_text": "Inventory tracking.",
     "track-stock": {
       "label": "Track stock",
       "helper_text": ""
@@ -722,7 +714,6 @@
     "v8n_too_many": "A product can have up to 250 variants. Untick some combinations or delete some variants to save."
   },
   "variants": {
-    "label": "Variants",
     "confirm_title": "Saving deletes {{count}} variant",
     "confirm_title_plural": "Saving deletes {{count}} variants",
     "confirm_message": "These variants are deleted when you save, because an option or value they use was removed here or you chose to delete them. Their stock and settings go with them; past orders keep them. A variant created later for the same combination starts fresh.",

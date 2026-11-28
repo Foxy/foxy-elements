@@ -6,7 +6,6 @@ import {
   buildCartLink,
   combinationKey,
   defaultSkuPattern,
-  exampleSku,
   isReservedName,
   mergeModifiers,
   nameFromLabel,
@@ -162,13 +161,16 @@ describe('ProductForm catalog rules', () => {
     ]);
   });
 
-  it('builds the default SKU pattern and an example from the first values', () => {
+  it('builds the default SKU pattern and the SKU it gives a combination', () => {
     const pattern = defaultSkuPattern([size, color]);
     expect(pattern).to.equal('{parent}-{size}-{color}');
-    expect(exampleSku(pattern, 'TEE-ORG', [size, color])).to.equal('TEE-ORG-M-BLK');
+    const first = { size: size.values[0].value, color: color.values[0].value };
+    expect(skuForCombination(pattern, 'TEE-ORG', [size, color], first)).to.equal('TEE-ORG-M-BLK');
     // A value without a SKU code falls back to the value, uppercased, other runs as "-".
     const fit = { name: 'fit', values: [{ value: 'relaxed fit' }] };
-    expect(exampleSku('{parent}/{fit}', 'TEE', [fit])).to.equal('TEE/RELAXED-FIT');
+    expect(skuForCombination('{parent}/{fit}', 'TEE', [fit], { fit: 'relaxed fit' })).to.equal(
+      'TEE/RELAXED-FIT'
+    );
   });
 
   it('percent-encodes every name and value in a cart link', () => {
