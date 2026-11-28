@@ -815,7 +815,7 @@
   "sections": {
     "inventory": {
       "title": "Inventory",
-      "description": "How many you have, and when to hear it's running low.",
+      "description": "The codes that identify it, how many you have, and when to hear it's running low.",
       "in_stock": "{{count}} in stock",
       "starting_stock": "Starting stock: {{count}}",
       "out": "{{count}} out",
@@ -828,7 +828,7 @@
     },
     "catalog": {
       "title": "Catalog",
-      "description": "How the product is identified, organized and listed."
+      "description": "Who makes it, and how it's organized and listed."
     },
     "storefront": {
       "title": "Storefront elements",

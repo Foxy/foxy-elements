@@ -801,7 +801,7 @@ describe('ProductForm', () => {
             options?.category ? `${key}(${options.category})` : key,
         });
 
-      it('lists the category, collection and catalog listing as rows of one untitled group', async () => {
+      it('lists the brand, category, collection and catalog listing as rows of one untitled group', async () => {
         const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
         const group = (await getByTestId(element, 'organization')) as HTMLElement & {
           label: string;
@@ -813,11 +813,12 @@ describe('ProductForm', () => {
         expect(group.helperText).to.equal('');
         const rows = Array.from(group.querySelectorAll(':scope > [infer]'));
         expect(rows.map(child => child.getAttribute('infer'))).to.deep.equal([
+          'brand',
           'category',
           'collection',
           'hidden',
         ]);
-        for (const child of Array.from(group.querySelectorAll('[infer]')).slice(0, 2)) {
+        for (const child of Array.from(group.querySelectorAll('[infer]')).slice(0, 3)) {
           expect(child).to.have.attribute('layout', 'summary-item');
         }
         // Each row explains itself behind a (?) icon.
@@ -1347,20 +1348,31 @@ describe('ProductForm', () => {
           helperText: string;
         };
       await section().updateComplete;
+      // Brand opens Catalog; the codes open Inventory.
       const fields = () =>
-        Array.from(root.querySelectorAll('[data-testid="identifiers"] > [infer]')) as Control[];
+        Array.from(
+          root.querySelectorAll(
+            ['brand', 'gtin', 'mpn'].map(key => `foxy-internal-text-control[infer="${key}"]`).join()
+          )
+        ) as Control[];
       return { element, section, fields };
     }
 
-    it('keeps them in an untitled group opening the Catalog section, always shown', async () => {
-      const { section, fields } = await mount();
+    it('opens Inventory with the codes, and Catalog with the brand, always shown', async () => {
+      const { element, section, fields } = await mount();
       expect(section().localName).to.equal('foxy-internal-summary-control');
       expect(section()).to.not.have.attribute('layout');
       expect(section().label).to.equal('');
       expect(section().helperText).to.equal('');
-      expect(section().parentElement).to.have.attribute('data-testid', 'section-catalog');
+      expect(section().parentElement).to.have.attribute('data-testid', 'section-inventory');
       expect(section().previousElementSibling).to.be.null;
       expect(section().renderRoot.querySelector('summary')).to.not.exist;
+      expect(
+        Array.from(section().children).map(field => field.getAttribute('infer'))
+      ).to.deep.equal(['gtin', 'mpn']);
+
+      const organization = element.renderRoot.querySelector('[data-testid="organization"]')!;
+      expect(organization.firstElementChild).to.have.attribute('infer', 'brand');
       expect(fields().map(field => field.getAttribute('infer'))).to.deep.equal([
         'brand',
         'gtin',
@@ -2039,7 +2051,14 @@ describe('ProductForm', () => {
 
       const catalog = root.querySelector('[data-testid="section-catalog"]')!;
       const groups = Array.from(catalog.children).map(child => child.getAttribute('data-testid'));
-      expect(groups).to.deep.equal(['identifiers', 'organization']);
+      expect(groups).to.deep.equal(['organization']);
+      const inventory = root.querySelector('[data-testid="section-inventory"]')!;
+      expect(
+        Array.from(inventory.children)
+          .map(child => child.getAttribute('data-testid'))
+          .slice(0, 2),
+        'the codes, then the stock'
+      ).to.deep.equal(['identifiers', 'stock']);
     });
 
     it('keeps files picked for a new product, and says its save uploads them', async () => {
@@ -3877,7 +3896,8 @@ describe('ProductForm', () => {
       await element.requestUpdate();
 
       const stock = () => element.renderRoot.querySelector('[data-testid="stock"]')!;
-      const alert = () => stock().querySelector('[infer="low-stock-alert"]');
+      const alertGroup = () => element.renderRoot.querySelector('[data-testid="low-stock-alert"]');
+      const alert = () => alertGroup()?.querySelector('[infer="low-stock-alert"]') ?? null;
       const fields = () => Array.from(stock().children).map(child => child.getAttribute('infer'));
       const toggle = () =>
         stock().querySelector(
@@ -3887,17 +3907,13 @@ describe('ProductForm', () => {
           setValue: (on: boolean) => void;
         };
 
-      // One group: tracking, the count, then the low-stock alert and its count.
-      expect(fields(), 'the switch first').to.deep.equal([
-        'track-stock',
-        'stock-level',
-        'low-stock-alert',
-        'low-stock-threshold',
-      ]);
-      expect(
-        element.renderRoot.querySelectorAll('foxy-internal-summary-control[infer="stock"]'),
-        'no second group'
-      ).to.have.length(1);
+      // Tracking and the count; then the low-stock alert in an untitled group of its own.
+      expect(fields(), 'the switch first').to.deep.equal(['track-stock', 'stock-level']);
+      const group = alertGroup() as HTMLElement & { label: string; helperText: string };
+      expect(group.localName).to.equal('foxy-internal-summary-control');
+      expect(group.label).to.equal('');
+      expect(group.helperText).to.equal('');
+      expect(group.previousElementSibling, 'right under the count').to.equal(stock());
       expect(alert()).to.exist;
       expect(toggle().getValue()).to.be.true;
 
@@ -3912,7 +3928,7 @@ describe('ProductForm', () => {
       expect(element.form.stock_level, 'back to the saved count').to.equal(
         element.data!.stock_level ?? 0
       );
-      expect(fields()).to.have.length(4);
+      expect(fields()).to.have.length(2);
       expect(alert()).to.exist;
 
       // Emptying the count keeps tracking on, at none.
@@ -3931,14 +3947,11 @@ describe('ProductForm', () => {
       await element.requestUpdate();
 
       const section = () =>
-        element.renderRoot.querySelector('[data-testid="stock"]') as HTMLElement & {
+        element.renderRoot.querySelector('[data-testid="low-stock-alert"]') as HTMLElement & {
           label: string;
           helperText: string;
         };
-      const rows = () =>
-        Array.from(section().children)
-          .map(child => child.getAttribute('infer'))
-          .filter(infer => infer?.startsWith('low-stock'));
+      const rows = () => Array.from(section().children).map(child => child.getAttribute('infer'));
       const toggle = () =>
         section().querySelector('[infer="low-stock-alert"]') as HTMLElement & {
           getValue: () => boolean;
@@ -4023,7 +4036,7 @@ describe('ProductForm', () => {
         | (HTMLElement & { label: string; helperText: string })
         | null;
       expect(inventory!.label, 'titled').to.equal('sections.inventory.title');
-      expect(inventory!.helperText, 'with no description').to.equal('');
+      expect(inventory!.helperText, 'described').to.equal('sections.inventory.description');
       expect(inventory!.querySelector('[data-testid="section-summary"]')).to.not.exist;
 
       element.edit({ stock_level: 10 });

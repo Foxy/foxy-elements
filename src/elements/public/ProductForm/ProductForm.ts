@@ -806,33 +806,14 @@ export class ProductForm extends Base<Data> {
       ${this.__renderSection(
         'catalog',
         html`
-          <foxy-internal-summary-control
-            infer="general"
-            data-testid="identifiers"
-            .label=${''}
-            .helperText=${''}
-          >
-            ${IDENTIFIERS.map(
-              key => html`
-                <foxy-internal-text-control
-                  layout="summary-item"
-                  infer=${key}
-                  helper-text-as-tooltip
-                  placeholder=${ifDefined(inherited?.[key] || undefined)}
-                  .getValue=${() => this.form.definition?.[key] ?? ''}
-                  .setValue=${(value: string) => this.__setDefinitionText(key, value)}
-                >
-                </foxy-internal-text-control>
-              `
-            )}
-          </foxy-internal-summary-control>
-
+          <!-- Who makes it, and how it's organized and listed. -->
           <foxy-internal-summary-control
             infer="general"
             data-testid="organization"
             .label=${''}
             .helperText=${''}
           >
+            ${this.__renderIdentifier('brand', inherited)}
             <foxy-internal-resource-picker-control
               layout="summary-item"
               first=${ifDefined(this.__itemCategoriesHref)}
@@ -879,7 +860,18 @@ export class ProductForm extends Base<Data> {
       ${this.__renderSection(
         'inventory',
         html`
-          <!-- One group: tracking, the count, and the low-stock alert with the count it goes off at. -->
+          <!-- The codes that identify the item, as stock tools match it by them. -->
+          <foxy-internal-summary-control
+            infer="general"
+            data-testid="identifiers"
+            .label=${''}
+            .helperText=${''}
+          >
+            ${this.__renderIdentifier('gtin', inherited)}
+            ${this.__renderIdentifier('mpn', inherited)}
+          </foxy-internal-summary-control>
+
+          <!-- Tracking and the count; the low-stock alert, with the count it goes off at, in a group of its own. -->
           <foxy-internal-summary-control
             infer="stock"
             data-testid="stock"
@@ -895,8 +887,19 @@ export class ProductForm extends Base<Data> {
             >
             </foxy-internal-switch-control>
             ${this.__tracksStock ? this.__renderStockLevel(isTemplate) : ''}
-            ${this.__tracksStock ? this.__renderLowStockAlert(inherited) : ''}
           </foxy-internal-summary-control>
+          ${this.__tracksStock
+            ? html`
+                <foxy-internal-summary-control
+                  infer="stock"
+                  data-testid="low-stock-alert"
+                  .label=${''}
+                  .helperText=${''}
+                >
+                  ${this.__renderLowStockAlert(inherited)}
+                </foxy-internal-summary-control>
+              `
+            : ''}
           ${this.inventoryHref
             ? html`<a class="text-s text-primary font-medium" href=${this.inventoryHref}>
                 ${this.t('sections.inventory.open_inventory')}
@@ -1497,6 +1500,24 @@ export class ProductForm extends Base<Data> {
   }
 
   // An emptied field is left out, so the product inherits it again.
+  /** A brand or code row, its inherited value as the placeholder. */
+  private __renderIdentifier(
+    key: (typeof IDENTIFIERS)[number],
+    inherited: ProductDefinition | undefined
+  ) {
+    return html`
+      <foxy-internal-text-control
+        layout="summary-item"
+        infer=${key}
+        helper-text-as-tooltip
+        placeholder=${ifDefined(inherited?.[key] || undefined)}
+        .getValue=${() => this.form.definition?.[key] ?? ''}
+        .setValue=${(value: string) => this.__setDefinitionText(key, value)}
+      >
+      </foxy-internal-text-control>
+    `;
+  }
+
   private __setDefinitionText(key: (typeof IDENTIFIERS)[number], value: string) {
     const definition = { ...(this.form.definition as ProductDefinition | undefined) };
     const text = value.trim();
@@ -1538,7 +1559,7 @@ export class ProductForm extends Base<Data> {
   }
 
   /**
-   * The low-stock alert's rows, under the stock count: a switch, and the count it
+   * The low-stock alert's rows, in a group under the stock count: a switch, and the count it
    * goes off at while on. Off is a threshold of 0, which the API takes as never
    * low; on, a blank count uses the one inherited or the store's.
    */
