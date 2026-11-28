@@ -1036,10 +1036,11 @@ export class InternalProductFormOptionsControl extends InternalControl {
     if (this.__valuesReordering && (editing?.values.length ?? 0) < 2) {
       this.__setValuesReordering(false);
     }
-    // Once nothing is wrong, a field added later starts out unmarked again.
+    // Once nothing is wrong, the value being edited included, a field added later starts out
+    // unmarked again.
     if (
       this.__shown.length &&
-      !validateOptions(withNames(this.__working), this.modifierNames).length
+      !validateOptions(withNames(this.__withValue()), this.modifierNames).length
     ) {
       this.__shown = [];
     }
