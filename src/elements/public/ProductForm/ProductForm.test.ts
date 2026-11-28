@@ -1795,7 +1795,6 @@ describe('ProductForm', () => {
       expect(box.layout).to.be.null;
       const row = title.parentElement!.parentElement!;
       expect(row.parentElement, "the row is the box's child").to.equal(box);
-      expect(all('images-reset'), 'its own images, with nothing to go back to').to.have.length(0);
       expect(row.contains(grid)).to.be.true;
       expect(title).to.have.class('text-m');
       expect(all('images-edit-toggle'), 'reordering is always on').to.have.length(0);
@@ -2295,19 +2294,10 @@ describe('ProductForm', () => {
       await settle();
       expect(tiles()).to.have.length(2);
 
-      // Its own copy can go back to the parent's.
-      const reset = () =>
-        control.renderRoot.querySelector<HTMLElement>('[data-testid="images-reset"]');
-      expect(reset()).to.include.text('use_parent');
-      reset()!.click();
-      expect(element.form.definition, 'its own images left out').to.not.have.property('images');
-      await settle();
-      expect(tiles()).to.have.length(3);
-      expect(reset(), 'nothing to go back to now').to.not.exist;
+      // No way back from the images themselves: the form's header resets everything.
+      expect(control.renderRoot.querySelector('[data-testid="images-reset"]')).to.not.exist;
 
       // Undone, it follows the parent again, and a reorder copies it too.
-      control.renderRoot.querySelectorAll<HTMLElement>('[data-testid="image-remove"]')[1].click();
-      await settle();
       element.undo();
       await settle();
       expect(element.form.definition?.images).to.be.undefined;
@@ -3788,7 +3778,50 @@ describe('ProductForm', () => {
       expect(dialog.props.ns, "reads this form's text, not a copy of it").to.equal('product-form');
     });
 
-    it('shows inherited modifiers, and removes, restores or changes one here by name', async () => {
+    it('resets everything a variant changes from its parent from the header, keeping its own additions', async () => {
+      const { element } = await load(2);
+      const button = () =>
+        element.renderRoot.querySelector<HTMLElement>('[data-testid="reset-overrides"]');
+      const parent = element.parentProduct!;
+      const inherited = (parent.compiled_definition ?? parent.definition) as Record<
+        string,
+        unknown
+      >;
+      const inheritedModifier = (inherited.modifiers as { name: string }[])[0].name;
+
+      // Change what the parent has, and add what it doesn't.
+      const ownAddition = { name: 'monogram', label: 'Monogram', type: 'text' };
+      element.edit({
+        definition: {
+          ...element.form.definition,
+          name: 'Blue tee, small',
+          price: 9.5,
+          images: [{ src: 'https://images.example.test/blue.jpg', alt: 'Blue' }],
+          mpn: 'TEE-BLUE-S',
+          modifiers: [{ name: inheritedModifier, remove: true }, ownAddition],
+        } as Data['definition'],
+      });
+      await element.requestUpdate();
+      expect(button()).to.include.text('header.reset_parent');
+      expect(button()).to.have.attribute('theme', 'tertiary-inline');
+
+      button()!.click();
+      await element.requestUpdate();
+      const definition = element.form.definition as Record<string, unknown>;
+      expect(definition).to.not.have.property('name');
+      expect(definition).to.not.have.property('price');
+      expect(definition).to.not.have.property('images');
+      expect(definition.modifiers, 'its own modifier stays').to.deep.equal([ownAddition]);
+      if (inherited.mpn === undefined) expect(definition.mpn).to.equal('TEE-BLUE-S');
+      expect(button(), 'nothing left to reset').to.not.exist;
+
+      element.readonly = true;
+      element.undo();
+      await element.requestUpdate();
+      expect(button(), 'not on a read-only form').to.not.exist;
+    });
+
+    it('lists inherited modifiers as its own, and removes or changes one here by name', async () => {
       const { element } = await load(2);
       const modifiers = (await control(element, 'foxy-internal-product-form-modifiers-control'))!;
       await settle(element, modifiers);
@@ -3800,21 +3833,24 @@ describe('ProductForm', () => {
       const inherited = byTestId(root, 'modifier-inherited');
       expect(inherited.map(row => row.dataset.name)).to.deep.equal(['gift_wrap']);
       expect(byTestId(root, 'modifier').map(row => row.dataset.name)).to.deep.equal(['engraving']);
-      expect(byTestId(inherited[0], 'modifier-source')[0]).to.include.text(
-        'inherited_badge_parent'
-      );
-      expect(byTestId(byTestId(root, 'modifier')[0], 'modifier-source'), 'own: no badge').to.be
-        .empty;
+      // Alike: no switch, no badge saying where it comes from, and Remove behind the row.
+      expect(inherited[0].querySelector('[role="switch"]')).to.not.exist;
+      expect(byTestId(root, 'modifier-source')).to.be.empty;
+      expect(inherited[0].parentElement!.localName).to.equal('foxy-swipe-actions');
 
-      byTestId(root, 'remove-inherited')[0].click();
-      expect(own()).to.deep.equal([
-        { name: 'engraving', label: 'Engraving', type: 'text', max_length: 20, price_mod: '6.00' },
-        { name: 'gift_wrap', remove: true },
-      ]);
+      const engraving = {
+        name: 'engraving',
+        label: 'Engraving',
+        type: 'text',
+        max_length: 20,
+        price_mod: '6.00',
+      };
+      byTestId(inherited[0].parentElement!, 'modifier-remove')[0].click();
+      expect(own()).to.deep.equal([engraving, { name: 'gift_wrap', remove: true }]);
       await settle(element, modifiers);
-      expect(byTestId(byTestId(root, 'modifier-inherited')[0], 'modifier-open'), 'off: no dialog')
-        .to.be.empty;
-      byTestId(root, 'restore')[0].click();
+      expect(byTestId(root, 'modifier-inherited'), 'gone, as a removed own one is').to.be.empty;
+      expect(byTestId(root, 'stale')).to.be.empty;
+      element.undo();
       await settle(element, modifiers);
       expect(own()).to.have.length(1);
 
@@ -3845,15 +3881,24 @@ describe('ProductForm', () => {
         'gift_wrap',
       ]);
 
-      // Use inherited drops the change at once.
+      // Remove in its dialog takes it off this product, changed or not.
       byTestId(byTestId(root, 'modifier-override')[0], 'modifier-open')[0].click();
       await settle(element, modifiers);
-      const reset = byTestId(modifierRoot(modifiers), 'use-inherited')[0];
-      expect(reset).to.have.attribute('theme', 'contrast');
-      reset.click();
+      const remove = byTestId(modifierRoot(modifiers), 'remove-modifier')[0];
+      expect(remove).to.have.attribute('theme', 'error');
+      remove.click();
       await settle(element, modifiers);
       expect(dialog.open).to.be.false;
-      expect(own()).to.have.length(1);
+      expect(own()).to.deep.equal([engraving, { name: 'gift_wrap', remove: true }]);
+      expect(byTestId(root, 'modifier-override')).to.be.empty;
+
+      // And so does an inherited one's, unchanged.
+      element.undo();
+      await settle(element, modifiers);
+      await openInherited();
+      byTestId(modifierRoot(modifiers), 'remove-modifier')[0].click();
+      await settle(element, modifiers);
+      expect(own()).to.deep.equal([engraving, { name: 'gift_wrap', remove: true }]);
     });
 
     it('adds a modifier of its own in a dialog, as a list or text, and reorders its own', async () => {

@@ -76,6 +76,9 @@ const NEW_PRODUCT_HIDDEN = [
   'inventory',
 ];
 
+/** Fields the API replaces as one when a product sets any of them. */
+const PRICING_GROUP = ['price', 'list_price', 'prices', 'list_prices'];
+
 /** Codes that identify the product in feeds and search. */
 const IDENTIFIERS = ['brand', 'gtin', 'mpn'] as const;
 
@@ -501,6 +504,30 @@ export class ProductForm extends Base<Data> {
     return new (super.hiddenSelector.constructor as new (s: string) => BooleanSelector)(
       alwaysMatch.join(' ').trim()
     );
+  }
+
+  /**
+   * Offers to drop everything the product changes from its parent or template, so it
+   * follows it again everywhere at once.
+   */
+  renderHeaderActions(data: Data): TemplateResult | null {
+    const reset = this.__resetDefinition;
+    const parent = this.parentProduct;
+    if (!reset || !parent || this.disabled || this.readonly) {
+      return super.renderHeaderActions(data);
+    }
+    if (this.hiddenSelector.matches('header:reset', true)) return super.renderHeaderActions(data);
+
+    return html`
+      <foxy-internal-button
+        theme="tertiary-inline"
+        data-testid="reset-overrides"
+        @click=${() => this.edit({ definition: reset })}
+      >
+        ${this.t(`header.reset_${parent.product_type === 'template' ? 'template' : 'parent'}`)}
+      </foxy-internal-button>
+      ${super.renderHeaderActions(data)}
+    `;
   }
 
   /** Names the product as last saved: its name and SKU, either one alone, or just "Product". */
@@ -1925,6 +1952,40 @@ export class ProductForm extends Base<Data> {
   }
 
   /** The compiled modifiers of the product this one inherits from. */
+  /**
+   * The product's definition without what overrides its parent's or template's, or null
+   * when nothing does. A field the parent has goes, the pricing group as one, as the API
+   * replaces it; so do changes and removals of inherited modifiers. What the product adds
+   * (fields and modifiers the parent doesn't have) stays.
+   */
+  private get __resetDefinition(): ProductDefinition | null {
+    const inherited = this.__inherited;
+    if (!this.parentProduct || !inherited) return null;
+    const own = (this.form.definition ?? {}) as Record<string, unknown>;
+    const has = (key: string) => inherited[key as keyof ProductDefinition] !== undefined;
+    const pricingInherited = PRICING_GROUP.some(has);
+    const inheritedNames = new Set(this.__inheritedModifiers.map(modifier => modifier.name));
+    const kept: Record<string, unknown> = {};
+    let changed = false;
+
+    for (const [key, value] of Object.entries(own)) {
+      if (value === undefined || value === null) continue;
+      if (key === 'modifiers' && Array.isArray(value)) {
+        const additions = (value as (ProductModifier | { name: string; remove: true })[]).filter(
+          modifier => !isRemoval(modifier) && !inheritedNames.has(modifier.name)
+        );
+        if (additions.length !== value.length) changed = true;
+        if (additions.length) kept.modifiers = additions;
+      } else if (PRICING_GROUP.includes(key) ? pricingInherited : has(key)) {
+        changed = true;
+      } else {
+        kept[key] = value;
+      }
+    }
+
+    return changed ? (kept as ProductDefinition) : null;
+  }
+
   private get __inheritedModifiers(): ProductModifier[] {
     const parent = this.parentProduct;
     if (!parent) return [];

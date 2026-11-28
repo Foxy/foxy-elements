@@ -42,9 +42,9 @@ type DraftKind = 'new' | 'own' | 'override' | 'inherited';
 /**
  * A product's modifiers: choices the shopper makes that are recorded on the cart item
  * without making variants, such as engraving or gift wrap. A row each in a summary list,
- * the inherited ones in place with a switch to turn them off here. A row opens its
- * modifier in a dialog that edits a copy until Save or Create, and a choice's values open
- * in a dialog of their own.
+ * the inherited ones among its own, alike: where one comes from is the form's business.
+ * A row opens its modifier in a dialog that edits a copy until Save or Create, a choice's
+ * values open in a dialog of their own, and Remove sits behind each row.
  *
  * @element foxy-internal-product-form-modifiers-control
  */
@@ -176,39 +176,31 @@ export class InternalProductFormModifiersControl extends InternalControl {
           }}
         >
           ${rows.map(row => {
-            if (row.kind === 'stale') return this.__renderStale(row, locked);
-            if (row.kind === 'inherited' || row.kind === 'removed') {
-              return this.__renderInherited(row, locked || reordering);
-            }
+            // A removed inherited one is gone, as a removed own one is; a removal that
+            // matches nothing (any more) does nothing, so neither shows.
+            if (row.kind === 'removed' || row.kind === 'stale') return '';
             if (reordering && row.kind === 'own') {
               return this.__renderSortable(row, ownRows.indexOf(row), ownRows);
             }
             return this.__renderOwn(row, locked || reordering, error);
           })}
-          <div class="flex items-center gap-s">
-            ${locked || reordering
-              ? html`<span class="flex-1"></span>`
-              : html`
-                  <span class="flex-1">
-                    <button
-                      type="button"
-                      class="pd-row-button"
-                      style="width: auto"
-                      data-testid="add-modifier"
-                      aria-haspopup="dialog"
-                      ?disabled=${on >= LIMITS.modifiers}
-                      @click=${(evt: Event) => this.__open('new', null, evt.currentTarget)}
-                    >
-                      <span class="text-primary font-medium">
-                        ${this.t('add_modifier')} ${inlineIcon('add', 'add-modifier-icon')}
-                      </span>
-                    </button>
+          ${locked || reordering
+            ? ''
+            : html`
+                <button
+                  type="button"
+                  class="pd-row-button"
+                  style="width: auto"
+                  data-testid="add-modifier"
+                  aria-haspopup="dialog"
+                  ?disabled=${on >= LIMITS.modifiers}
+                  @click=${(evt: Event) => this.__open('new', null, evt.currentTarget)}
+                >
+                  <span class="text-primary font-medium">
+                    ${this.t('add_modifier')} ${inlineIcon('add', 'add-modifier-icon')}
                   </span>
-                `}
-            <span class="text-s text-secondary" data-testid="modifiers-on">
-              ${this.t('on_count', { count: on, limit: LIMITS.modifiers })}
-            </span>
-          </div>
+                </button>
+              `}
         </foxy-internal-summary-control>
       </div>
 
@@ -282,37 +274,31 @@ export class InternalProductFormModifiersControl extends InternalControl {
     `;
   }
 
-  /** Where an inherited modifier stands here. The product's own carry none. */
-  private __renderBadge(text: string, tone: 'primary' | 'contrast') {
-    const colors = {
-      primary: 'bg-primary-10 text-primary',
-      contrast: 'bg-contrast-10 text-secondary',
-    };
-    return html`
-      <span
-        class="ml-auto flex-shrink-0 text-xs rounded-s px-s ${colors[tone]}"
-        style="padding-top: 0.1875rem; padding-bottom: 0.1875rem; white-space: nowrap"
-        data-testid="modifier-source"
-      >
-        ${text}
-      </span>
-    `;
-  }
-
-  /** One of the product's own, or its change to an inherited one: a row that opens it. */
+  /**
+   * A modifier's row, whether it's the product's own, inherited, or inherited and changed
+   * here: they look and act alike. It opens the modifier, and Remove sits behind it.
+   */
   private __renderOwn(
-    row: Row & { kind: 'own' | 'override' },
+    row: Row & { kind: 'own' | 'override' | 'inherited' },
     locked: boolean,
     error: (path: string) => string | undefined
   ) {
     const modifier = row.modifier;
-    const isOverride = row.kind === 'override';
+    const kind = row.kind;
+    // Own and changed ones by their place in the product's own; inherited by theirs.
+    const index = row.kind === 'inherited' ? this.inherited.indexOf(modifier) : row.ownIndex;
     const name = modifier.label || modifier.name || this.t('new_modifier');
-    const mistake = this.__mistakeAt(`modifiers.${row.ownIndex}`, error);
+    const mistake =
+      row.kind === 'inherited' ? undefined : this.__mistakeAt(`modifiers.${index}`, error);
+    const testid = {
+      own: 'modifier',
+      override: 'modifier-override',
+      inherited: 'modifier-inherited',
+    };
     const content = html`
       <div
         class="pd-swipe-row"
-        data-testid=${isOverride ? 'modifier-override' : 'modifier'}
+        data-testid=${testid[kind]}
         data-name=${modifier.name}
         data-invalid=${mistake ? 'true' : 'false'}
       >
@@ -322,11 +308,9 @@ export class InternalProductFormModifiersControl extends InternalControl {
           data-testid="modifier-open"
           aria-haspopup="dialog"
           ?disabled=${locked}
-          @click=${(evt: Event) =>
-            this.__open(isOverride ? 'override' : 'own', row.ownIndex, evt.currentTarget)}
+          @click=${(evt: Event) => this.__open(kind, index, evt.currentTarget)}
         >
           ${this.__renderTitle(modifier)}
-          ${isOverride ? this.__renderBadge(this.t('override_badge'), 'contrast') : ''}
         </button>
         ${mistake
           ? html`<p class="text-xs text-error" data-testid="modifier-error">${mistake}</p>`
@@ -335,92 +319,38 @@ export class InternalProductFormModifiersControl extends InternalControl {
     `;
     if (locked) return content;
 
-    // As with images: an action sits behind the row. A change to an inherited one resets.
+    // As with images: Remove sits behind the row.
     return html`
       <foxy-swipe-actions class="pd-swipe" data-testid="modifier-swipe">
         ${content}
         <foxy-internal-button
           slot="action"
-          theme=${isOverride ? 'primary contrast' : 'primary error'}
+          theme="primary error"
           class="h-full rounded-none"
-          data-testid=${isOverride ? 'modifier-reset' : 'modifier-remove'}
-          aria-label=${this.t(isOverride ? 'use_inherited' : 'remove_named', { name })}
-          @click=${() => this.__setOwn(this.__own.filter((_, i) => i !== row.ownIndex))}
+          data-testid="modifier-remove"
+          aria-label=${this.t('remove_named', { name })}
+          @click=${() => this.__remove(kind, index)}
         >
-          ${this.t(isOverride ? 'reset' : 'remove')}
+          ${this.t('remove')}
         </foxy-internal-button>
       </foxy-swipe-actions>
     `;
   }
 
-  /** An inherited modifier: a switch to turn it off here, and the row that opens it. */
-  private __renderInherited(row: Row & { kind: 'inherited' | 'removed' }, locked: boolean) {
-    const modifier = row.modifier;
-    const removed = row.kind === 'removed';
-    const name = modifier.label || modifier.name;
-
-    return html`
-      <div
-        class="flex items-center ${removed ? 'text-secondary' : ''}"
-        style="gap: 0.75rem"
-        data-testid="modifier-inherited"
-        data-name=${modifier.name}
-      >
-        ${this.__renderSwitch(
-          !removed,
-          this.t('switch_label', { name }),
-          removed ? 'restore' : 'remove-inherited',
-          locked,
-          () =>
-            this.__setOwn(
-              row.kind === 'removed'
-                ? this.__own.filter((_, i) => i !== row.ownIndex)
-                : [...this.__own, { name: modifier.name, remove: true }]
-            )
-        )}
-        ${removed
-          ? html`
-              <span class="flex items-center min-w-0 flex-1" style="gap: 0.75rem">
-                ${this.__renderTitle(modifier)}
-                ${this.__renderBadge(this.t('removed_badge'), 'contrast')}
-              </span>
-            `
-          : html`
-              <button
-                type="button"
-                class="pd-row-button flex-1 min-w-0"
-                data-testid="modifier-open"
-                aria-haspopup="dialog"
-                aria-label=${this.t('manage_modifier', { name })}
-                ?disabled=${locked}
-                @click=${(evt: Event) => {
-                  const index = this.inherited.indexOf(modifier);
-                  this.__open('inherited', index, evt.currentTarget);
-                }}
-              >
-                ${this.__renderTitle(modifier)}
-                ${this.__renderBadge(this.t(`inherited_badge_${this.inheritedFrom}`), 'primary')}
-              </button>
-            `}
-      </div>
-    `;
-  }
-
-  // A removal whose name isn't inherited (any more) does nothing.
-  private __renderStale(row: Row & { kind: 'stale' }, locked: boolean) {
-    return html`
-      <div class="flex items-center justify-between text-s text-secondary" data-testid="stale">
-        <span>${this.t('stale_removal', { name: row.modifier.name })}</span>
-        <button
-          class="text-error"
-          type="button"
-          ?disabled=${locked}
-          @click=${() => this.__setOwn(this.__own.filter((_, i) => i !== row.ownIndex))}
-        >
-          ${this.t('remove')}
-        </button>
-      </div>
-    `;
+  /**
+   * Removes a modifier from this product. Its own goes; an inherited one, changed here or
+   * not, is left out by name, which the API reads as "not on this product".
+   */
+  private __remove(kind: 'own' | 'override' | 'inherited', index: number) {
+    if (kind === 'own') return this.__setOwn(this.__own.filter((_, i) => i !== index));
+    const name = kind === 'override' ? this.__own[index]?.name : this.inherited[index]?.name;
+    if (!name) return;
+    const removal = { name, remove: true as const };
+    if (kind === 'override') {
+      this.__setOwn(this.__own.map((modifier, i) => (i === index ? removal : modifier)));
+    } else {
+      this.__setOwn([...this.__own, removal]);
+    }
   }
 
   /** One of the product's own while they are reordered: the whole row is the drag handle. */
@@ -471,35 +401,6 @@ export class InternalProductFormModifiersControl extends InternalControl {
         <span class="pd-grip" aria-hidden="true">${icon('grip')}</span>
         ${this.__renderTitle(modifier)}
       </div>
-    `;
-  }
-
-  private __renderSwitch(
-    on: boolean,
-    label: string,
-    testid: string,
-    locked: boolean,
-    toggle: () => void
-  ) {
-    return html`
-      <button
-        type="button"
-        role="switch"
-        class="relative flex-shrink-0 ${on ? 'bg-primary' : 'bg-contrast-50'}"
-        style="width: 2.75rem; height: 1.5rem; border-radius: 0.75rem"
-        data-testid=${testid}
-        aria-checked=${on ? 'true' : 'false'}
-        aria-label=${label}
-        ?disabled=${locked}
-        @click=${toggle}
-      >
-        <span
-          class="absolute rounded-full bg-base shadow-xs"
-          style="top: 0.1875rem; left: ${on
-            ? '1.4375rem'
-            : '0.1875rem'}; width: 1.125rem; height: 1.125rem; transition: left 0.15s"
-        ></span>
-      </button>
     `;
   }
 
@@ -628,23 +529,27 @@ export class InternalProductFormModifiersControl extends InternalControl {
                 })}
               </foxy-internal-summary-control>
             `}
-        ${kind === 'own' || kind === 'override'
+        ${kind === 'own' || kind === 'override' || kind === 'inherited'
           ? html`
-              <!-- As a form's Delete looks, and where it sits. Using the inherited one resets. -->
+              <!-- As a form's Delete looks, and where it sits. -->
               <div class="flex">
                 <foxy-internal-button
-                  theme=${kind === 'override' ? 'contrast' : 'error'}
-                  data-testid=${kind === 'override' ? 'use-inherited' : 'remove-modifier'}
+                  theme="error"
+                  data-testid="remove-modifier"
                   ?disabled=${locked}
                   @click=${() => {
                     // Doesn't wait for Save, and leaves the dialog nothing to show.
-                    const at = this.__draftIndex;
+                    // An inherited one is found by the modifier it started from.
+                    const at =
+                      kind === 'inherited'
+                        ? this.inherited.indexOf(this.__draftBase as ProductModifier)
+                        : this.__draftIndex;
                     this.__draft = null;
-                    if (at !== null) this.__setOwn(this.__own.filter((_, i) => i !== at));
+                    if (at !== null && at !== -1) this.__remove(kind, at);
                     void this.__dialog?.hide(true);
                   }}
                 >
-                  ${this.t(kind === 'override' ? 'use_inherited' : 'remove')}
+                  ${this.t('remove')}
                 </foxy-internal-button>
               </div>
             `
