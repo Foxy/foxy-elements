@@ -295,11 +295,11 @@ describe('ProductForm', () => {
 
       expect(sections.map(section => section.dataset.testid)).to.deep.equal([
         'section-general',
-        'section-inventory',
+        'section-properties',
         'section-modifiers',
         'section-variants',
-        'section-properties',
         'section-catalog',
+        'section-inventory',
       ]);
       expect(
         element.renderRoot.querySelector('foxy-internal-product-form-generate-variants-control')
@@ -310,8 +310,8 @@ describe('ProductForm', () => {
         const key = section.dataset.testid!.replace('section-', '');
         // General is the product itself; the lists draw their own titles, as images do.
         const titled = !['general', 'modifiers', 'properties', 'tags'].includes(key);
-        // Inventory and Catalog keep their titles, without a description.
-        const described = titled && !['inventory', 'catalog'].includes(key);
+        // Every title has a description under it.
+        const described = titled;
         expect(section).to.have.attribute('layout', 'section');
         expect(section.label, key).to.equal(titled ? `sections.${key}.title` : '');
         expect(section.helperText, key).to.equal(described ? `sections.${key}.description` : '');
@@ -527,10 +527,11 @@ describe('ProductForm', () => {
         expect(subtitle).to.not.have.class('truncate');
         expect(subtitle.parentElement).to.have.class('sm-flex');
 
-        // Always open, titled as a section is.
-        const list = all('properties')[0] as HTMLElement & { label: string };
+        // Always open, titled and described as a section is.
+        const list = all('properties')[0] as HTMLElement & { label: string; helperText: string };
         expect(list).to.not.have.attribute('layout');
         expect(list.label).to.equal('label');
+        expect(list.helperText).to.equal('helper_text');
       });
 
       it('edits a property in place, on Save', async () => {
@@ -1982,15 +1983,15 @@ describe('ProductForm', () => {
       expect(all('images-add'), 'and nothing to add').to.have.length(0);
     });
 
-    it('comes after the name, SKU, price and description', async () => {
+    it('comes after the name, SKU and price, and before the description', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const general = element.renderRoot.querySelector('[data-testid="section-general"]')!;
-      const order = Array.from(general.children).map(child => child.getAttribute('infer'));
-      expect(order.indexOf('images')).to.be.greaterThan(order.indexOf('general'));
-      expect(order.indexOf('images')).to.be.greaterThan(order.indexOf('description'));
+      const images = general.querySelector(':scope > [infer="images"]')!;
+      expect(images.previousElementSibling).to.have.attribute('data-testid', 'basics');
+      expect(images.nextElementSibling).to.have.class('pd-description');
     });
 
-    it('lays out General, then Properties, Tags and Catalog after Variants', async () => {
+    it('lays out Properties, Modifiers, Variants and Catalog, then Inventory and Tags', async () => {
       const router = createRouter();
       const element = await fixture<ProductForm>(html`
         <foxy-product-form
@@ -2010,7 +2011,7 @@ describe('ProductForm', () => {
             : child.getAttribute('data-testid') ?? child.getAttribute('infer')
         )
         .filter(key => ['basics', 'description', 'images'].includes(key ?? ''));
-      expect(order).to.deep.equal(['basics', 'description', 'images']);
+      expect(order).to.deep.equal(['basics', 'images', 'description']);
       expect(general.querySelector('[data-testid="identifiers"]')).to.not.exist;
       expect(general.querySelector('[data-testid="organization"]')).to.not.exist;
       expect(general.querySelector('[infer="properties"]')).to.not.exist;
@@ -2019,11 +2020,15 @@ describe('ProductForm', () => {
       const sections = Array.from(root.querySelectorAll<HTMLElement>('[data-testid^="section-"]'))
         .map(section => section.dataset.testid)
         .filter(key => key !== 'section-storefront');
-      expect(sections.slice(-4)).to.deep.equal([
-        'section-variants',
+      expect(sections).to.deep.equal([
+        'section-general',
         'section-properties',
-        'section-tags',
+        'section-modifiers',
+        'section-variants',
         'section-catalog',
+        'section-inventory',
+        'section-stock-rules',
+        'section-tags',
       ]);
 
       const tags = root.querySelector('[data-testid="section-tags"] > [infer="tags"]')!;

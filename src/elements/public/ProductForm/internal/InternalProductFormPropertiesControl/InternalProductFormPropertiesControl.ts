@@ -53,7 +53,7 @@ export class InternalProductFormPropertiesControl extends ResponsiveMixin(Intern
         infer=""
         data-testid="properties"
         .label=${this.t('label')}
-        .helperText=${''}
+        .helperText=${this.t('helper_text')}
       >
         ${Object.entries(this.__properties).map(([name, value]) => {
           const row = html`

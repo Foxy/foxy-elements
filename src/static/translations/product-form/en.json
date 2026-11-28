@@ -269,6 +269,7 @@
   },
   "properties": {
     "label": "Properties",
+    "helper_text": "Facts such as material or fit, shown to shoppers.",
     "v8n_too_long": "Too many properties to save. Remove some.",
     "add_property": "Add property",
     "new_property": "New property",
@@ -633,7 +634,7 @@
   },
   "tags": {
     "label": "Tags",
-    "helper_text": "",
+    "helper_text": "Labels such as sale or organic, for filtering products in the catalog.",
     "delete_header": "Remove tag?",
     "delete_message": "Remove this tag from the product?",
     "delete_confirm": "Remove",
@@ -814,6 +815,7 @@
   "sections": {
     "inventory": {
       "title": "Inventory",
+      "description": "How many you have, and when to hear it's running low.",
       "in_stock": "{{count}} in stock",
       "starting_stock": "Starting stock: {{count}}",
       "out": "{{count}} out",
@@ -825,7 +827,8 @@
       "description": "Sell this product in sizes, colors and the like. Each combination has its own SKU, price and stock."
     },
     "catalog": {
-      "title": "Catalog"
+      "title": "Catalog",
+      "description": "How the product is identified, organized and listed."
     },
     "storefront": {
       "title": "Storefront elements",

@@ -646,6 +646,9 @@ export class ProductForm extends Base<Data> {
             </foxy-internal-number-control>
           </foxy-internal-summary-control>
 
+          <foxy-internal-product-form-images-control infer="images">
+          </foxy-internal-product-form-images-control>
+
           <div class="pd-description">
             <foxy-internal-summary-control
               infer=""
@@ -699,61 +702,18 @@ export class ProductForm extends Base<Data> {
                 </foxy-internal-summary-control>
               `
             : ''}
-
-          <foxy-internal-product-form-images-control infer="images">
-          </foxy-internal-product-form-images-control>
         `,
         false
       )}
       ${this.__renderSection(
-        'inventory',
+        'properties',
+        // The list draws its own title, as images do.
         html`
-          <!-- One group: tracking, the count, and the low-stock alert with the count it goes off at. -->
-          <foxy-internal-summary-control
-            infer="stock"
-            data-testid="stock"
-            .label=${''}
-            .helperText=${''}
-          >
-            <foxy-internal-switch-control
-              infer="track-stock"
-              .getValue=${() => this.__tracksStock}
-              .setValue=${(on: boolean) =>
-                // Back on, the saved count if there is one.
-                this.edit({ stock_level: on ? this.data?.stock_level ?? 0 : null })}
-            >
-            </foxy-internal-switch-control>
-            ${this.__tracksStock ? this.__renderStockLevel(isTemplate) : ''}
-            ${this.__tracksStock ? this.__renderLowStockAlert(inherited) : ''}
-          </foxy-internal-summary-control>
-          ${this.inventoryHref
-            ? html`<a class="text-s text-primary font-medium" href=${this.inventoryHref}>
-                ${this.t('sections.inventory.open_inventory')}
-              </a>`
-            : ''}
+          <foxy-internal-product-form-properties-control infer="properties">
+          </foxy-internal-product-form-properties-control>
         `,
-        true,
         false
       )}
-      ${this.hiddenSelector.matches('stock-rules', true)
-        ? ''
-        : this.__renderSection(
-            'stock-rules',
-            // The list draws its own title, count and Add button, collapsed until opened.
-            html`
-              <foxy-internal-async-list-control
-                layout="details"
-                infer="stock-rules"
-                first=${ifDefined(this.data?._links['fx:product_stock_rules']?.href)}
-                item="foxy-product-stock-rule-card"
-                form="foxy-product-stock-rule-form"
-                .formProps=${{ products: this.__productsHref }}
-                alert
-              >
-              </foxy-internal-async-list-control>
-            `,
-            false
-          )}
       ${this.__renderSection(
         'modifiers',
         html`
@@ -802,7 +762,7 @@ export class ProductForm extends Base<Data> {
         ? ''
         : this.__renderSection(
             'variants',
-            // Last in the form, combinations under the options. A variant opens in its own form, which saves on its own.
+            // Combinations under the options. A variant opens in its own form, which saves on its own.
             html`
               <foxy-internal-product-form-options-control
                 infer="options"
@@ -842,32 +802,6 @@ export class ProductForm extends Base<Data> {
                   `
                 : ''}
             `
-          )}
-      ${this.__renderSection(
-        'properties',
-        // The list draws its own title, as images do.
-        html`
-          <foxy-internal-product-form-properties-control infer="properties">
-          </foxy-internal-product-form-properties-control>
-        `,
-        false
-      )}
-      ${this.hiddenSelector.matches('tags', true)
-        ? ''
-        : this.__renderSection(
-            'tags',
-            // The list draws its own title and Add button.
-            html`
-              <foxy-internal-async-list-control
-                infer="tags"
-                first=${ifDefined(this.data?._links['fx:product_tags']?.href)}
-                item="foxy-product-tag-card"
-                form="foxy-product-tag-form"
-                alert
-              >
-              </foxy-internal-async-list-control>
-            `,
-            false
           )}
       ${this.__renderSection(
         'catalog',
@@ -940,10 +874,72 @@ export class ProductForm extends Base<Data> {
                   </foxy-internal-switch-control>
                 `}
           </foxy-internal-summary-control>
-        `,
-        true,
-        false
+        `
       )}
+      ${this.__renderSection(
+        'inventory',
+        html`
+          <!-- One group: tracking, the count, and the low-stock alert with the count it goes off at. -->
+          <foxy-internal-summary-control
+            infer="stock"
+            data-testid="stock"
+            .label=${''}
+            .helperText=${''}
+          >
+            <foxy-internal-switch-control
+              infer="track-stock"
+              .getValue=${() => this.__tracksStock}
+              .setValue=${(on: boolean) =>
+                // Back on, the saved count if there is one.
+                this.edit({ stock_level: on ? this.data?.stock_level ?? 0 : null })}
+            >
+            </foxy-internal-switch-control>
+            ${this.__tracksStock ? this.__renderStockLevel(isTemplate) : ''}
+            ${this.__tracksStock ? this.__renderLowStockAlert(inherited) : ''}
+          </foxy-internal-summary-control>
+          ${this.inventoryHref
+            ? html`<a class="text-s text-primary font-medium" href=${this.inventoryHref}>
+                ${this.t('sections.inventory.open_inventory')}
+              </a>`
+            : ''}
+        `
+      )}
+      ${this.hiddenSelector.matches('stock-rules', true)
+        ? ''
+        : this.__renderSection(
+            'stock-rules',
+            // The list draws its own title, count and Add button, collapsed until opened.
+            html`
+              <foxy-internal-async-list-control
+                layout="details"
+                infer="stock-rules"
+                first=${ifDefined(this.data?._links['fx:product_stock_rules']?.href)}
+                item="foxy-product-stock-rule-card"
+                form="foxy-product-stock-rule-form"
+                .formProps=${{ products: this.__productsHref }}
+                alert
+              >
+              </foxy-internal-async-list-control>
+            `,
+            false
+          )}
+      ${this.hiddenSelector.matches('tags', true)
+        ? ''
+        : this.__renderSection(
+            'tags',
+            // The list draws its own title and Add button.
+            html`
+              <foxy-internal-async-list-control
+                infer="tags"
+                first=${ifDefined(this.data?._links['fx:product_tags']?.href)}
+                item="foxy-product-tag-card"
+                form="foxy-product-tag-form"
+                alert
+              >
+              </foxy-internal-async-list-control>
+            `,
+            false
+          )}
       ${super.renderBody()} ${this.__renderDeleteConfirmation()}
     `;
   }
