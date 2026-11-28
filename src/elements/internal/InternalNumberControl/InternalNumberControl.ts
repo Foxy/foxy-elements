@@ -5,6 +5,7 @@ import { InternalEditableControl } from '../InternalEditableControl/InternalEdit
 import { html, css } from 'lit-element';
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { classMap } from '../../../utils/class-map';
+import { isHelpClick, renderHelpTooltip } from '../../../utils/render-help-tooltip';
 
 /**
  * Internal control displaying a basic number box.
@@ -16,6 +17,7 @@ export class InternalNumberControl extends InternalEditableControl {
   static get properties(): PropertyDeclarations {
     return {
       ...super.properties,
+      helperTextAsTooltip: { type: Boolean, attribute: 'helper-text-as-tooltip' },
       layout: {},
       prefix: {},
       suffix: {},
@@ -50,6 +52,12 @@ export class InternalNumberControl extends InternalEditableControl {
       `,
     ];
   }
+
+  /**
+   * In the `summary-item` layout, puts the helper text behind a (?) icon at
+   * the end of the row instead of under it.
+   */
+  helperTextAsTooltip = false;
 
   layout: 'summary-item' | 'standalone' | null = null;
 
@@ -106,13 +114,15 @@ export class InternalNumberControl extends InternalEditableControl {
     if (this.layout !== 'summary-item') return;
     const composedPath = evt.composedPath() as HTMLElement[];
     const noOp = new Set(['INPUT', 'LABEL']);
-    if (!composedPath.some(el => noOp.has(el.tagName))) {
+    if (!isHelpClick(evt) && !composedPath.some(el => noOp.has(el.tagName))) {
       this.renderRoot.querySelector('input')?.focus();
       super._handleHostClick(evt);
     }
   }
 
   private __renderSummaryItemLayout() {
+    const tooltip = this.helperTextAsTooltip && !!this.helperText;
+
     return html`
       <div class="leading-xs">
         <div class="flex items-center gap-xs">
@@ -150,9 +160,10 @@ export class InternalNumberControl extends InternalEditableControl {
           />
 
           ${this.suffix ? html`<div class="font-medium text-secondary">${this.suffix}</div>` : ''}
+          ${tooltip ? renderHelpTooltip(this.helperText) : ''}
         </div>
         <div style="max-width: 32rem">
-          <p class="text-xs text-secondary">${this.helperText}</p>
+          <p class="text-xs text-secondary" ?hidden=${tooltip}>${this.helperText}</p>
           <p
             class="text-xs text-error"
             ?hidden=${!this.__isErrorVisible || this.disabled || this.readonly}
