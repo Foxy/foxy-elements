@@ -434,9 +434,6 @@ export class InternalProductFormImagesControl extends InternalControl {
   renderControl(): TemplateResult {
     const form = this.nucleon as ProductForm | null;
     const images = this.__images;
-    // What its parent or template has, which it uses while it has none: before a save too.
-    const parent = form?.parentProduct;
-    const inherited = (parent?.compiled_definition ?? parent?.definition)?.images ?? [];
     const locked = this.disabled || this.readonly;
     // A product that isn't created yet keeps the files, and its save uploads them.
     const isNew = !form?.data;
@@ -448,11 +445,6 @@ export class InternalProductFormImagesControl extends InternalControl {
     const error =
       this.__error ||
       (failed.length ? this.t('error_upload_after_save', { files: failed.join(', ') }) : '');
-
-    const note =
-      images.length === 0 && inherited.length > 0 && !this.getImages
-        ? this.t('inherited', { count: inherited.length })
-        : '';
 
     // With no title of its own, such as an option value's swatch image under "Swatch".
     const title = this.t('label');
@@ -595,10 +587,9 @@ export class InternalProductFormImagesControl extends InternalControl {
                   </button>
                 `}
           </div>
-          <div style="max-width: 32rem" ?hidden=${!note && !error}>
-            <p class="text-xs text-secondary" data-testid="images-note" ?hidden=${!note}>${note}</p>
-            ${error ? html`<p class="text-xs text-error" role="alert">${error}</p>` : ''}
-          </div>
+          ${error
+            ? html`<p class="text-xs text-error" style="max-width: 32rem" role="alert">${error}</p>`
+            : ''}
         </div>
       </foxy-internal-summary-control>
       ${dialogs}
@@ -1111,10 +1102,19 @@ export class InternalProductFormImagesControl extends InternalControl {
     this.__dragOver = null;
   }
 
+  /**
+   * The images shown and edited: the product's own, or, while it has none of its own,
+   * its parent's or template's. Any change saves the whole list as its own, so the
+   * first change makes a copy and breaks the link. The API inherits a missing or null
+   * list only; an empty one is the product's own, with no images.
+   */
   private get __images(): ProductDefinitionImage[] {
     if (this.getImages) return this.getImages();
     const form = this.nucleon as ProductForm | null;
-    return form?.form.definition?.images ?? [];
+    const own = form?.form.definition?.images;
+    if (own !== undefined && own !== null) return own;
+    const parent = form?.parentProduct;
+    return (parent?.compiled_definition ?? parent?.definition)?.images ?? [];
   }
 
   // Not `__setImages`: Lit keeps the `setImages` property's value under that name.

@@ -2136,8 +2136,8 @@ describe('ProductForm', () => {
       const all = (testid: string) =>
         Array.from(control.renderRoot.querySelectorAll<HTMLElement>(`[data-testid="${testid}"]`));
 
-      const note = control.renderRoot.querySelector<HTMLElement>('[data-testid="images-note"]')!;
-      expect(note.hidden, 'no note').to.be.true;
+      expect(control.renderRoot.querySelector('[data-testid="images-note"]'), 'no note').to.not
+        .exist;
 
       const { find } = await openAdd(control);
       expect(find('add-images'), 'the drop zone is there').to.exist;
@@ -2262,10 +2262,59 @@ describe('ProductForm', () => {
       }
     });
 
+    it('shows the images a product inherits, and saves its own copy on any change', async () => {
+      const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
+      element.parentProduct = {
+        product_type: 'parent',
+        sku: 'TEE',
+        compiled_definition: { name: 'Tee', images: [front, back, detail] },
+      } as unknown as Data;
+      await element.requestUpdate();
+      const control = element.renderRoot.querySelector(
+        'foxy-internal-product-form-images-control'
+      ) as ImagesControl;
+      await control.updateComplete;
+      const tiles = () =>
+        Array.from(control.renderRoot.querySelectorAll<HTMLElement>('[data-testid="image"]'));
+      const settle = async () => {
+        await element.requestUpdate();
+        await control.requestUpdate();
+      };
+
+      // The parent's, as its own would show, with no note about them.
+      expect(element.form.definition?.images, 'none of its own').to.be.undefined;
+      expect(tiles().map(tile => tile.getAttribute('aria-label'))).to.deep.equal(
+        [front, back, detail].map(image => `${image.alt}. drag`)
+      );
+      expect(control.renderRoot.querySelector('[data-testid="images-note"]')).to.not.exist;
+
+      // Deleting one keeps the others as its own copy, which no longer follows the parent.
+      control.renderRoot.querySelectorAll<HTMLElement>('[data-testid="image-remove"]')[1].click();
+      expect(element.form.definition?.images).to.deep.equal([front, detail]);
+      await settle();
+      expect(tiles()).to.have.length(2);
+
+      // Undone, it follows the parent again, and a reorder copies it too.
+      element.undo();
+      await settle();
+      expect(element.form.definition?.images).to.be.undefined;
+      expect(tiles()).to.have.length(3);
+      const key = new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        bubbles: true,
+        cancelable: true,
+      });
+      tiles()[0].dispatchEvent(key);
+      expect(element.form.definition?.images).to.deep.equal([back, front, detail]);
+
+      // Removing every image is its own choice too: an empty list doesn't inherit.
+      element.edit({ definition: { ...element.form.definition, images: [] } });
+      await settle();
+      expect(tiles(), "none, not the parent's").to.have.length(0);
+    });
+
     it('adds the images picked to the end, with a starting alt text', async () => {
       const { element, control, settle } = await withImages(true);
-      const note = control.renderRoot.querySelector<HTMLElement>('[data-testid="images-note"]')!;
-      expect(note.hidden, 'nothing to say').to.be.true;
 
       const uploaded: File[] = [];
       element.uploadImage = async (file: File) => {

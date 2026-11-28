@@ -252,7 +252,6 @@
     "waiting": "Waiting to upload",
     "upload_on_save": "Uploads when you save",
     "no_upload": "This product can't take uploads. Add an image by its URL.",
-    "inherited": "Uses {{count}} image(s) from the product it inherits from. Add images here to replace them.",
     "alt_label": "Alt text",
     "alt_helper_text": "Describe the image for people who can’t see it, such as “Black tee, front, on a hanger”.",
     "alt_default": "Image of {{name}}",
