@@ -25,9 +25,9 @@ describe('InternalSwitchControl', () => {
     expect(new Control()).to.be.instanceOf(customElements.get('foxy-internal-editable-control'));
   });
 
-  it('has a reactive property "helperTextAsToolip"', () => {
-    expect(new Control()).to.have.property('helperTextAsToolip', false);
-    expect(Control).to.have.deep.nested.property('properties.helperTextAsToolip', {
+  it('has a reactive property "helperTextAsTooltip"', () => {
+    expect(new Control()).to.have.property('helperTextAsTooltip', false);
+    expect(Control).to.have.deep.nested.property('properties.helperTextAsTooltip', {
       attribute: 'helper-text-as-tooltip',
       type: Boolean,
     });
@@ -168,7 +168,7 @@ describe('InternalSwitchControl', () => {
     expect(control.renderRoot.querySelector('input')).to.not.exist;
   });
 
-  it('renders helper text as tooltip when "helperTextAsToolip" is set', async () => {
+  it('renders helper text as tooltip when "helperTextAsTooltip" is set', async () => {
     const control = await fixture<Control>(html`
       <foxy-internal-switch-control helper-text="Foo bar test" helper-text-as-tooltip>
       </foxy-internal-switch-control>
@@ -181,7 +181,7 @@ describe('InternalSwitchControl', () => {
     const trigger = control.renderRoot.querySelector(`#${tooltip.getAttribute('for')}`)!;
     expect(trigger).to.exist;
 
-    control.helperTextAsToolip = false;
+    control.helperTextAsTooltip = false;
     await control.requestUpdate();
     expect(control.renderRoot.querySelector('vcf-tooltip')).to.not.exist;
   });

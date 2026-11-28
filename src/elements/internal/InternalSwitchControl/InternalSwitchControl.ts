@@ -7,14 +7,14 @@ export class InternalSwitchControl extends InternalEditableControl {
   static get properties(): PropertyDeclarations {
     return {
       ...super.properties,
-      helperTextAsToolip: { type: Boolean, attribute: 'helper-text-as-tooltip' },
+      helperTextAsTooltip: { type: Boolean, attribute: 'helper-text-as-tooltip' },
       falseAlias: { attribute: 'false-alias' },
       trueAlias: { attribute: 'true-alias' },
       invert: { type: Boolean },
     };
   }
 
-  helperTextAsToolip = false;
+  helperTextAsTooltip = false;
 
   falseAlias: string | null = null;
 
@@ -28,7 +28,7 @@ export class InternalSwitchControl extends InternalEditableControl {
       <div class="flex items-start gap-s leading-xs text-m">
         <div class="flex-1">
           <label class="text-m text-body" for="input" part="label">${this.label}</label>
-          ${this.helperTextAsToolip
+          ${this.helperTextAsTooltip
             ? ''
             : html`<p class="text-xs text-secondary" style="max-width: 32rem">
                 ${this.helperText}
@@ -85,7 +85,7 @@ export class InternalSwitchControl extends InternalEditableControl {
                 </div>
               </div>
             `}
-        ${this.helperTextAsToolip && this.helperText ? renderHelpTooltip(this.helperText) : ''}
+        ${this.helperTextAsTooltip && this.helperText ? renderHelpTooltip(this.helperText) : ''}
       </div>
     `;
   }
