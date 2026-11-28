@@ -38,8 +38,10 @@ const summary: Summary = {
   },
 };
 
-// The collection picker lists these; the form cannot find them on its own.
-const ext = 'product-collections="https://demo.api/hapi/product_collections?store_id=0"';
+// The collection picker lists these, and prices are in this currency; the form cannot
+// find either on its own.
+const ext =
+  'product-collections="https://demo.api/hapi/product_collections?store_id=0" currency-code="USD"';
 
 export default getMeta(summary);
 

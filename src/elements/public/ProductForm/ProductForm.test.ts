@@ -1326,24 +1326,26 @@ describe('ProductForm', () => {
       const price = element.renderRoot.querySelector(
         'foxy-internal-number-control[infer="price"]'
       ) as LitElement & { label: string };
-      return { price };
+      return { element, price };
     }
 
-    it("names the weight unit of the product's item category, and leaves the label plain when it is unknown", async () => {
+    it("shows the weight unit of the product's item category after the weight, and none when it is unknown", async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const weight = () =>
         element.renderRoot.querySelector(
           'foxy-internal-number-control[infer="weight"]'
-        ) as LitElement & {
-          label: string;
-        };
-      expect(weight().label).to.equal('label');
+        ) as LitElement & { label: string; suffix: string | null };
+      expect(weight().suffix).to.be.null;
       (element as unknown as { __categoryUnits: Map<string, string> }).__categoryUnits = new Map([
         ['DEFAULT', 'LBS'],
         ['beans', 'KGS'],
       ]);
       await element.requestUpdate();
-      expect(weight().label).to.equal('general.weight.label_in');
+      expect(weight().suffix, 'the default category').to.equal('lb');
+      expect(weight().label, 'the label stays plain').to.equal('label');
+      element.edit({ definition: { ...element.form.definition, category_code: 'beans' } });
+      await element.requestUpdate();
+      expect(weight().suffix).to.equal('kg');
     });
 
     it('explains the list price behind a (?) icon, and the price not at all', async () => {
@@ -1364,11 +1366,16 @@ describe('ProductForm', () => {
       expect(element.renderRoot.querySelector('foxy-internal-product-form-help')).to.not.exist;
     });
 
-    it('names the currency in the price labels, and leaves them plain when it is unknown', async () => {
-      const { price } = await mount('USD');
-      expect(price.label).to.equal('general.price.label_in');
+    it('shows the currency after the prices, and none when it is unknown', async () => {
+      const { element, price } = await mount('USD');
+      const listPrice = element.renderRoot.querySelector(
+        'foxy-internal-number-control[infer="list-price"]'
+      ) as HTMLElement & { suffix: string | null };
+      expect((price as unknown as { suffix: string }).suffix).to.equal('USD');
+      expect(listPrice.suffix).to.equal('USD');
+      expect(price.label, 'the label stays plain').to.equal('label');
       const { price: plain } = await mount();
-      expect(plain.label).to.equal('label');
+      expect((plain as unknown as { suffix: string | null }).suffix).to.be.null;
     });
   });
 

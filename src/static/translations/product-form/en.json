@@ -55,15 +55,13 @@
       "label": "Price",
       "placeholder": "0.00",
       "helper_text": "",
-      "v8n_negative": "Must be zero or greater.",
-      "label_in": "Price ({{currency}})"
+      "v8n_negative": "Must be zero or greater."
     },
     "list-price": {
       "label": "List price",
       "placeholder": "",
       "helper_text": "The higher price it used to sell for, shown struck through beside the price.",
-      "v8n_negative": "Must be zero or greater.",
-      "label_in": "List price ({{currency}})"
+      "v8n_negative": "Must be zero or greater."
     },
     "template": {
       "label": "Template",
@@ -153,8 +151,7 @@
     "weight": {
       "label": "Weight",
       "placeholder": "0",
-      "helper_text": "",
-      "label_in": "Weight ({{unit}})"
+      "helper_text": ""
     },
     "brand": {
       "label": "Brand",

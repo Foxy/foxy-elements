@@ -39,7 +39,6 @@ import { css } from 'lit-element';
 import {
   DEFAULT_LOW_STOCK_THRESHOLD,
   collectionTree,
-  currencyFormat,
   groupProducts,
   loadAll,
   loadAllProducts,
@@ -658,7 +657,7 @@ export class ProductForm extends Base<Data> {
               min="0"
               property="definition.price"
               placeholder=${ifDefined(inherited?.price?.toString() ?? undefined)}
-              .label=${this.__currencyLabel('general.price.label_in')}
+              suffix=${ifDefined(this.currencyCode ?? undefined)}
               .helperText=${''}
               .setValue=${(value: number) => this.__setDefinitionNumber('price', value)}
             >
@@ -671,7 +670,7 @@ export class ProductForm extends Base<Data> {
               min="0"
               property="definition.list_price"
               placeholder=${ifDefined(inherited?.list_price?.toString() ?? undefined)}
-              .label=${this.__currencyLabel('general.list-price.label_in')}
+              suffix=${ifDefined(this.currencyCode ?? undefined)}
               .setValue=${(value: number) => this.__setDefinitionNumber('list_price', value)}
             >
             </foxy-internal-number-control>
@@ -681,7 +680,7 @@ export class ProductForm extends Base<Data> {
               infer="weight"
               min="0"
               placeholder=${ifDefined(inherited?.weight?.toString() ?? undefined)}
-              .label=${this.__weightLabel}
+              suffix=${ifDefined(this.__weightUnit ?? undefined)}
               .getValue=${() => this.form.definition?.weight}
               .setValue=${(value: number) => this.__setDefinitionNumber('weight', value)}
             >
@@ -1550,14 +1549,12 @@ export class ProductForm extends Base<Data> {
 
   /** A "?" after a field's label, which says what `key` translates to. */
   /**
-   * The weight field's label naming the unit of the product's item category,
-   * such as "Weight (lb)", which is the store's default category without one
-   * of its own; unknown, the plain label.
+   * The weight unit of the product's item category, such as "lb", shown after the weight:
+   * the store's default category's without one of its own; unknown, null.
    */
-  private get __weightLabel(): string | null {
+  private get __weightUnit(): string | null {
     const code = this.form.definition?.category_code || this.__inheritedCategory?.code || 'DEFAULT';
-    const unit = WEIGHT_UNITS[this.__categoryUnits.get(code) ?? ''];
-    return unit ? this.t('general.weight.label_in', { unit }) : null;
+    return WEIGHT_UNITS[this.__categoryUnits.get(code) ?? ''] ?? null;
   }
 
   // An emptied field is left out, so the product inherits it again.
@@ -1678,16 +1675,6 @@ export class ProductForm extends Base<Data> {
         ${body}
       </foxy-internal-summary-control>
     `;
-  }
-
-  /** A price field's label naming the store's currency, such as "Price (USD $)"; unknown, the plain label. */
-  private __currencyLabel(key: string): string | null {
-    const code = this.currencyCode;
-    const format = code ? currencyFormat(code, this.lang, 'narrowSymbol') : null;
-    if (!code || !format) return null;
-    const symbol = format.formatToParts(0).find(part => part.type === 'currency')?.value ?? '';
-    const currency = symbol && symbol !== code ? `${code} ${symbol}` : code;
-    return this.t(key, { currency });
   }
 
   /** The stock to tell in the subtitle, such as "12 in stock · 1 low"; untracked, nothing. */
