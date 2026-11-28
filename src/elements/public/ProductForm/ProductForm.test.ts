@@ -4034,7 +4034,7 @@ describe('ProductForm', () => {
       }
     });
 
-    it("tells a template's stock in the subtitle, as what its products start with", async () => {
+    it("tells only a template's kind in the subtitle, its stock or not", async () => {
       const { element } = await load(4);
       const inventory = element.renderRoot.querySelector('[data-testid="section-inventory"]') as
         | (HTMLElement & { label: string; helperText: string })
@@ -4045,13 +4045,12 @@ describe('ProductForm', () => {
 
       element.edit({ stock_level: 10 });
       await element.requestUpdate();
-      expect(element.headerSubtitleKey).to.equal('subtitle_with_stock');
+      expect(element.headerSubtitleKey, 'never sold, so no stock').to.equal('subtitle_template');
       expect(element.headerSubtitleOptions).to.include({
         type: 'header.subtitle_template',
-        stock: 'sections.inventory.starting_stock',
+        stock: '',
       });
 
-      // No stock to tell: the kind of product alone.
       element.edit({ stock_level: null });
       await element.requestUpdate();
       expect(element.headerSubtitleKey).to.equal('subtitle_template');

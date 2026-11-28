@@ -1628,13 +1628,12 @@ export class ProductForm extends Base<Data> {
   /** The stock to tell in the subtitle, such as "12 in stock · 1 low"; untracked, nothing. */
   private get __inventorySummary(): string {
     const data = this.data;
-    if (!data || data.product_type === 'template' || data.product_type === 'variant') {
+    // A template is never sold, so its stock isn't told.
+    if (this.form.product_type === 'template') return '';
+    if (!data || data.product_type === 'variant') {
       const level = this.form.stock_level;
-      const isTemplate = this.form.product_type === 'template';
       if (level === null || level === undefined) return '';
-      return this.t(`sections.inventory.${isTemplate ? 'starting_stock' : 'in_stock'}`, {
-        count: level,
-      });
+      return this.t('sections.inventory.in_stock', { count: level });
     }
 
     const group = groupProducts([data, ...this.variants])[0];
@@ -1646,7 +1645,7 @@ export class ProductForm extends Base<Data> {
       stock.low ? this.t('sections.inventory.low', { count: stock.low }) : '',
     ]
       .filter(Boolean)
-      .join(' · ');
+      .join(' • ');
   }
 
   private get __savedModifiers(): ProductModifier[] {
