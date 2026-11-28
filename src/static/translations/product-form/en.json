@@ -237,6 +237,8 @@
     "label": "Images",
     "add": "Add images",
     "add_button": "Add",
+    "use_parent": "Use parent's images",
+    "use_template": "Use template's images",
     "drop_title": "Drop images here, or click to choose",
     "drop_hint": "JPEG, PNG, GIF or WebP, up to 10 MB each",
     "or": "or add by URL",

@@ -542,9 +542,21 @@ export class InternalProductFormImagesControl extends InternalControl {
             this.__takeFiles(evt.dataTransfer?.files);
           }}
         >
-          <p class="text-m text-body mb-xs" data-testid="images-title" ?hidden=${!title}>
-            ${title}
-          </p>
+          <div class="flex items-center justify-between gap-s mb-xs">
+            <p class="text-m text-body" data-testid="images-title" ?hidden=${!title}>${title}</p>
+            ${this.__resetKey && !locked
+              ? html`
+                  <foxy-internal-button
+                    theme="tertiary-inline"
+                    class="text-m"
+                    data-testid="images-reset"
+                    @click=${() => this.__useInherited()}
+                  >
+                    ${this.t(this.__resetKey)}
+                  </foxy-internal-button>
+                `
+              : ''}
+          </div>
           <div
             class="pd-grid"
             data-testid="images"
@@ -1100,6 +1112,28 @@ export class InternalProductFormImagesControl extends InternalControl {
   private __endDrag() {
     this.__dragFrom = null;
     this.__dragOver = null;
+  }
+
+  /**
+   * The words for going back to the parent's or template's images, while the product has
+   * its own copy and something to inherit from; otherwise null.
+   */
+  private get __resetKey(): string | null {
+    if (this.getImages) return null;
+    const form = this.nucleon as ProductForm | null;
+    const parent = form?.parentProduct;
+    const own = form?.form.definition?.images;
+    if (!parent || own === undefined || own === null) return null;
+    return parent.product_type === 'template' ? 'use_template' : 'use_parent';
+  }
+
+  /** Drops the product's own images, so it inherits its parent's or template's again. */
+  private __useInherited() {
+    const form = this.nucleon as ProductForm | null;
+    if (!form) return;
+    const definition = { ...form.form.definition };
+    delete definition.images;
+    form.edit({ definition });
   }
 
   /**

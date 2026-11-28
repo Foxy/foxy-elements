@@ -1793,8 +1793,9 @@ describe('ProductForm', () => {
       expect(box.localName).to.equal('foxy-internal-summary-control');
       expect(box.label).to.equal('');
       expect(box.layout).to.be.null;
-      const row = title.parentElement!;
+      const row = title.parentElement!.parentElement!;
       expect(row.parentElement, "the row is the box's child").to.equal(box);
+      expect(all('images-reset'), 'its own images, with nothing to go back to').to.have.length(0);
       expect(row.contains(grid)).to.be.true;
       expect(title).to.have.class('text-m');
       expect(all('images-edit-toggle'), 'reordering is always on').to.have.length(0);
@@ -2294,7 +2295,19 @@ describe('ProductForm', () => {
       await settle();
       expect(tiles()).to.have.length(2);
 
+      // Its own copy can go back to the parent's.
+      const reset = () =>
+        control.renderRoot.querySelector<HTMLElement>('[data-testid="images-reset"]');
+      expect(reset()).to.include.text('use_parent');
+      reset()!.click();
+      expect(element.form.definition, 'its own images left out').to.not.have.property('images');
+      await settle();
+      expect(tiles()).to.have.length(3);
+      expect(reset(), 'nothing to go back to now').to.not.exist;
+
       // Undone, it follows the parent again, and a reorder copies it too.
+      control.renderRoot.querySelectorAll<HTMLElement>('[data-testid="image-remove"]')[1].click();
+      await settle();
       element.undo();
       await settle();
       expect(element.form.definition?.images).to.be.undefined;
