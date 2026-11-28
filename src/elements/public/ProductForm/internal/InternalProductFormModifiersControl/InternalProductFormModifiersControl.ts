@@ -187,19 +187,22 @@ export class InternalProductFormModifiersControl extends InternalControl {
           ${locked || reordering
             ? ''
             : html`
-                <button
-                  type="button"
-                  class="pd-row-button"
-                  style="width: auto"
-                  data-testid="add-modifier"
-                  aria-haspopup="dialog"
-                  ?disabled=${on >= LIMITS.modifiers}
-                  @click=${(evt: Event) => this.__open('new', null, evt.currentTarget)}
-                >
-                  <span class="text-primary font-medium">
-                    ${this.t('add_modifier')} ${inlineIcon('add', 'add-modifier-icon')}
-                  </span>
-                </button>
+                <!-- A row of the list, as every other row is: the button inside it. -->
+                <div>
+                  <button
+                    type="button"
+                    class="pd-row-button"
+                    style="width: auto"
+                    data-testid="add-modifier"
+                    aria-haspopup="dialog"
+                    ?disabled=${on >= LIMITS.modifiers}
+                    @click=${(evt: Event) => this.__open('new', null, evt.currentTarget)}
+                  >
+                    <span class="text-primary font-medium">
+                      ${this.t('add_modifier')} ${inlineIcon('add', 'add-modifier-icon')}
+                    </span>
+                  </button>
+                </div>
               `}
         </foxy-internal-summary-control>
       </div>
