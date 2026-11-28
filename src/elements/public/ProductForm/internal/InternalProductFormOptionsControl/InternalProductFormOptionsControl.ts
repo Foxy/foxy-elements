@@ -270,7 +270,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
 
       <foxy-internal-product-form-dialog
         infer=""
-        data-testid="value-dialog"
+        data-testid="option-value-dialog"
         header=${this.__valueIndex === null ? 'new_value' : 'value_header'}
         save-key=${this.__valueIndex === null ? 'create' : 'save'}
         alert
@@ -466,8 +466,8 @@ export class InternalProductFormOptionsControl extends InternalControl {
           type="button"
           class="pd-option-chip-remove"
           data-testid="option-chip-remove"
-          aria-label=${this.t('remove_named', { option: name })}
-          title=${this.t('remove_named', { option: name })}
+          aria-label=${this.t('remove_named', { name })}
+          title=${this.t('remove_named', { name })}
           ?disabled=${locked}
           @click=${() => this.__setOptions(this.__options.filter((_, i) => i !== index))}
         >
@@ -654,7 +654,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
             this.t('values_label'),
             values.length > 1 && !locked
               ? reorderToggle({
-                  testid: 'values-edit-toggle',
+                  testid: 'option-values-edit-toggle',
                   reordering,
                   t: key => this.t(key),
                   onToggle: () => this.__setValuesReordering(!reordering),
@@ -726,10 +726,10 @@ export class InternalProductFormOptionsControl extends InternalControl {
                 </div>
               `;
               return swipeRow({
-                testid: 'value-swipe',
-                removeTestid: 'value-remove',
+                testid: 'option-value-swipe',
+                removeTestid: 'option-value-remove',
                 removeText: this.t('remove'),
-                removeLabel: this.t('remove_named', { option: name }),
+                removeLabel: this.t('remove_named', { name }),
                 locked,
                 onRemove: () =>
                   this.__setOptionValues(
@@ -740,14 +740,14 @@ export class InternalProductFormOptionsControl extends InternalControl {
               });
             })}
             ${addRow({
-              testid: 'add-value',
+              testid: 'add-option-value',
               text: this.t('add_value'),
               disabled: locked || values.length >= LIMITS.values,
               onClick: opener => this.__openValue(null, opener),
             })}
           </foxy-internal-summary-control>
           ${error(`${path}.values`)
-            ? html`<p class="text-s text-error" data-testid="option-values-error">
+            ? html`<p class="text-xs text-error" data-testid="option-values-error">
                 ${error(`${path}.values`)}
               </p>`
             : ''}
@@ -1136,7 +1136,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
   }
 
   private get __valueDialog(): InternalProductFormDialog | null {
-    return this.renderRoot.querySelector('[data-testid="value-dialog"]');
+    return this.renderRoot.querySelector('[data-testid="option-value-dialog"]');
   }
 
   /** Where the value editor draws: the value dialog's window. */

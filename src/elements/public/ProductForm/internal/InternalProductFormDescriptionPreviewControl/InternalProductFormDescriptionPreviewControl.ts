@@ -3,6 +3,7 @@ import type { ProductDefinition } from '../../types';
 
 import { InternalControl } from '../../../../internal/InternalControl/InternalControl';
 import { css, html } from 'lit-element';
+import { renderHelpTooltip } from '../../../../../utils/render-help-tooltip';
 import { render } from 'lit-html';
 
 export type DescriptionLayout = 'auto' | 'none' | 'tabs' | 'accordion';
@@ -163,11 +164,7 @@ export class InternalProductFormDescriptionPreviewControl extends InternalContro
                     )}
                   </select>
                 </label>
-                <foxy-internal-product-form-help
-                  data-testid="description-preview-help"
-                  .text=${this.t('helper_text')}
-                >
-                </foxy-internal-product-form-help>
+                ${renderHelpTooltip(this.t('helper_text'))}
               </div>
               <slot></slot>
             </div>

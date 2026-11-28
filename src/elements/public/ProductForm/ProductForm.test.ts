@@ -1221,8 +1221,8 @@ describe('ProductForm', () => {
       expect(details[0].layout).to.equal('auto');
       expect(details[0].product.sku).to.equal('COF-HUILA-340');
       expect(details[0].product.definition).to.include({ name: 'Huila Pink Bourbon', description });
-      const help = preview.renderRoot.querySelector('[data-testid="description-preview-help"]');
-      expect((help as unknown as { text: string }).text).to.equal('helper_text');
+      const help = preview.renderRoot.querySelector('vcf-tooltip');
+      expect(help).to.include.text('helper_text');
       expect(localStorage.getItem('foxy-product-form-description-preview')).to.equal('open');
 
       toggle().click();
@@ -1379,7 +1379,6 @@ describe('ProductForm', () => {
       } as unknown as Data;
       await element.requestUpdate();
       expect(control('price').helperText, 'not even when it inherits one').to.equal('');
-      expect(element.renderRoot.querySelector('foxy-internal-product-form-help')).to.not.exist;
     });
 
     it('shows the currency after the prices, and none when it is unknown', async () => {
@@ -1392,28 +1391,6 @@ describe('ProductForm', () => {
       expect(price.label, 'the label stays plain').to.equal('label');
       const { price: plain } = await mount();
       expect((plain as unknown as { suffix: string | null }).suffix).to.be.null;
-    });
-  });
-
-  describe('foxy-internal-product-form-help', () => {
-    it('reads its text once, and keeps it open while the pointer is on it until Escape', async () => {
-      const help = await fixture<LitElement>(html`
-        <foxy-internal-product-form-help .text=${'Some help'}></foxy-internal-product-form-help>
-      `);
-      const button = help.renderRoot.querySelector('button')!;
-      const tip = help.renderRoot.querySelector('[popover]') as HTMLElement;
-      expect(button.getAttribute('aria-label')).to.equal('Some help');
-      expect(button.hasAttribute('aria-describedby')).to.be.false;
-      expect(tip.getAttribute('aria-hidden')).to.equal('true');
-
-      button.dispatchEvent(new Event('pointerenter'));
-      button.dispatchEvent(new Event('pointerleave'));
-      tip.dispatchEvent(new Event('pointerenter'));
-      await new Promise(resolve => setTimeout(resolve, 400));
-      expect(tip.matches(':popover-open')).to.be.true;
-
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-      expect(tip.matches(':popover-open')).to.be.false;
     });
   });
 
@@ -2752,7 +2729,8 @@ describe('ProductForm', () => {
 
     /** The value dialog's window. */
     const valueRoot = (options: Control) =>
-      (options.renderRoot.querySelector('[data-testid="value-dialog"]') as Control).renderRoot;
+      (options.renderRoot.querySelector('[data-testid="option-value-dialog"]') as Control)
+        .renderRoot;
 
     /** The edited option's values, with the value the value dialog edits in its place. */
     const valuesOf = (options: Control) => {
@@ -2773,7 +2751,7 @@ describe('ProductForm', () => {
 
     /** Opens the value dialog on a new value, types it, and creates it. */
     async function createValue(element: ProductForm, options: Control, value: string) {
-      byTestId(editorRoot(options), 'add-value')[0].click();
+      byTestId(editorRoot(options), 'add-option-value')[0].click();
       await settle(element, options);
       await textRow(options, 'value-value').type(element, value);
       await saveValue(element, options);
@@ -2812,6 +2790,18 @@ describe('ProductForm', () => {
       return found;
     }
 
+    /** The dialog that asks before a save deletes variants. It's in the form, closed, until then. */
+    const confirmation = (element: ProductForm) =>
+      element.renderRoot.querySelector('[data-testid="delete-confirmation"]') as LitElement & {
+        open: boolean;
+      };
+
+    /** Waits for the delete confirmation to open, and returns what it shows. */
+    async function asked(element: ProductForm) {
+      await waitUntil(() => confirmation(element).open, 'asks first', { timeout: 3000 });
+      return confirmation(element).renderRoot;
+    }
+
     /** Finds by test id in `root`, and in the windows its product form dialogs draw in. */
     const byTestId = (root: ParentNode, id: string) => {
       const roots: ParentNode[] = [root];
@@ -2845,7 +2835,7 @@ describe('ProductForm', () => {
       await textRow(options, 'option-name').type(element, 'size');
 
       await createValue(element, options, 'M');
-      byTestId(editorRoot(options), 'add-value')[0].click();
+      byTestId(editorRoot(options), 'add-option-value')[0].click();
       await settle(element, options);
       await textRow(options, 'value-value').type(element, '2XL');
       // Price and weight are rows like the rest, kept as typed until Save.
@@ -2954,8 +2944,8 @@ describe('ProductForm', () => {
       expect(chips[0]).to.have.attribute('aria-haspopup', 'dialog');
       const removes = byTestId(row, 'option-chip-remove');
       expect(removes.map(r => r.getAttribute('aria-label'))).to.deep.equal([
-        'remove_named{"option":"Colour"}',
-        'remove_named{"option":"Size"}',
+        'remove_named{"name":"Colour"}',
+        'remove_named{"name":"Size"}',
       ]);
       const add = byTestId(row, 'add-option-chip')[0];
       expect(add.previousElementSibling, 'the add chip comes last').to.equal(
@@ -3017,7 +3007,7 @@ describe('ProductForm', () => {
       expect(order()).to.deep.equal(['S', 'M', 'L', '2XL']);
       expect(rows()[0]).to.not.have.attribute('draggable');
 
-      const toggle = byTestId(window, 'values-edit-toggle')[0];
+      const toggle = byTestId(window, 'option-values-edit-toggle')[0];
       expect(toggle).to.include.text('reorder');
       toggle.click();
       await settle(element, options);
@@ -3240,11 +3230,11 @@ describe('ProductForm', () => {
       expect(byTestId(list, 'value-value'), 'no fields in the list').to.be.empty;
 
       // As with images, Remove sits behind each row in swipe actions.
-      const swipes = byTestId(list, 'value-swipe');
+      const swipes = byTestId(list, 'option-value-swipe');
       expect(swipes.map(swipe => swipe.localName)).to.deep.equal(
         Array(4).fill('foxy-swipe-actions')
       );
-      const remove = byTestId(swipes[0], 'value-remove')[0];
+      const remove = byTestId(swipes[0], 'option-value-remove')[0];
       expect(remove).to.have.attribute('slot', 'action');
       expect(remove).to.include.text('remove');
       remove.click();
@@ -3258,7 +3248,9 @@ describe('ProductForm', () => {
       byTestId(editorRoot(options), 'undo-value')[0].click();
       await settle(element, options);
 
-      const dialog = options.renderRoot.querySelector('[data-testid="value-dialog"]') as Control & {
+      const dialog = options.renderRoot.querySelector(
+        '[data-testid="option-value-dialog"]'
+      ) as Control & {
         open: boolean;
         header: string;
       };
@@ -3271,7 +3263,7 @@ describe('ProductForm', () => {
       (dialog as unknown as { hide: (c: boolean) => Promise<void> }).hide(true);
       await settle(element, options);
 
-      byTestId(list, 'add-value')[0].click();
+      byTestId(list, 'add-option-value')[0].click();
       await settle(element, options);
       expect(dialog.header).to.equal('new_value');
       expect(dialog).to.have.attribute('save-key', 'create');
@@ -3414,7 +3406,7 @@ describe('ProductForm', () => {
 
     it('leaves a new value unmarked until it is left, and creates it on Create', async () => {
       const { element, options } = await withSwatches();
-      byTestId(editorRoot(options), 'add-value')[0].click();
+      byTestId(editorRoot(options), 'add-option-value')[0].click();
       await settle(element, options);
       const value = textRow(options, 'value-value');
       expect(value.invalid()).to.be.false;
@@ -4090,7 +4082,6 @@ describe('ProductForm', () => {
       expect(hidden.getValue()).to.be.true;
       expect(element.hiddenSelector.matches('general:hidden', true)).to.be.false;
       expect((hidden as unknown as { helperText: string }).helperText).to.equal('helper_text');
-      expect(element.renderRoot.querySelector('foxy-internal-product-form-help')).to.not.exist;
       const template = (await load(4)).element;
       expect(template.hiddenSelector.matches('general:hidden', true)).to.be.true;
       expect(template.renderRoot.querySelector('foxy-internal-switch-control[infer="hidden"]')).to
@@ -4464,7 +4455,7 @@ describe('ProductForm', () => {
       expect(picker.searchFields).to.deep.equal(['sku']);
     });
 
-    it('starts the delete confirmation on its Cancel button and gives focus back when it closes', async () => {
+    it('asks to delete in a dialog that gives focus back when it closes', async () => {
       const { element } = await load(1);
       const [color, size] = element.data!.definition.options!;
       const withoutRed = { ...color, values: color.values.filter(v => v.value !== 'Red') };
@@ -4477,20 +4468,14 @@ describe('ProductForm', () => {
       try {
         save.focus();
         element.submit();
-        await element.requestUpdate();
-        await element.updateComplete;
+        const dialog = await asked(element);
+        expect(confirmation(element)).to.have.attribute('alert');
+        expect(confirmation(element)).to.have.attribute('closable');
 
-        const dialog = byTestId(element.renderRoot, 'delete-confirmation')[0];
-        expect(dialog.matches('dialog:modal')).to.be.true;
-        expect((element.renderRoot as ShadowRoot).activeElement).to.equal(
-          byTestId(dialog, 'delete-cancel')[0]
-        );
-
-        dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
-        await element.requestUpdate();
-        await element.updateComplete;
-        expect(byTestId(element.renderRoot, 'delete-confirmation')).to.have.length(0);
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await waitUntil(() => !confirmation(element).open, 'closes on Escape', { timeout: 3000 });
         expect(document.activeElement).to.equal(save);
+        expect(byTestId(dialog, 'delete-cancel')).to.have.length(1);
       } finally {
         save.remove();
       }
@@ -4508,11 +4493,8 @@ describe('ProductForm', () => {
       expect(element.errors).to.include('options:v8n_confirm_delete');
 
       element.submit();
-      await element.requestUpdate();
+      const dialog = await asked(element);
       expect(element.in({ idle: { snapshot: 'dirty' } }), 'nothing is saved yet').to.be.true;
-      const dialog = byTestId(element.renderRoot, 'delete-confirmation')[0];
-      expect(dialog).to.have.attribute('role', 'alertdialog');
-      expect(dialog.matches('dialog:modal'), 'is a modal dialog').to.be.true;
       expect(
         byTestId(dialog, 'deleting').map(li => li.textContent!.replace(/\s+/g, ' ').trim())
       ).to.have.length(1);
@@ -4520,8 +4502,7 @@ describe('ProductForm', () => {
 
       // Going back saves nothing and keeps the edit.
       byTestId(dialog, 'delete-cancel')[0].click();
-      await element.requestUpdate();
-      expect(byTestId(element.renderRoot, 'delete-confirmation')).to.have.length(0);
+      await waitUntil(() => !confirmation(element).open, 'closes', { timeout: 3000 });
       expect(element.errors).to.include('options:v8n_confirm_delete');
       // Removing more lists more.
       element.edit({ definition: { ...element.form.definition, options: [withoutRed] } });
@@ -4546,8 +4527,7 @@ describe('ProductForm', () => {
       // Agreeing saves.
       element.edit({ definition: { ...element.form.definition, options: [withoutRed, size] } });
       element.submit();
-      await element.requestUpdate();
-      byTestId(element.renderRoot, 'delete-confirm')[0].click();
+      byTestId(await asked(element), 'delete-confirm')[0].click();
       await waitUntil(() => element.in({ idle: { snapshot: 'clean' } }), '', { timeout: 5000 });
       const product = await getTestData<Data>('https://demo.api/hapi/products/1', router);
       expect(product.definition.options![0].values.map(v => v.value)).to.not.include('Red');
@@ -4650,7 +4630,10 @@ describe('ProductForm', () => {
       async function save(element: ProductForm) {
         element.submit();
         await element.requestUpdate();
-        byTestId(element.renderRoot, 'delete-confirm')[0]?.click();
+        await new Promise(resolve => setTimeout(resolve, 100));
+        if (confirmation(element).open) {
+          byTestId(confirmation(element).renderRoot, 'delete-confirm')[0].click();
+        }
         await waitUntil(() => element.in({ idle: 'snapshot' }) && !element.combinationsSaving, '', {
           timeout: 5000,
         });
@@ -4752,12 +4735,11 @@ describe('ProductForm', () => {
           });
           addMaterial(element);
           element.submit();
-          await element.requestUpdate();
 
-          const dialog = byTestId(element.renderRoot, 'delete-confirmation')[0];
+          const dialog = await asked(element);
           const remade = byTestId(dialog, 'confirm-remade');
           expect(remade).to.have.length(1);
-          expect(remade[0].textContent).to.contain('variants.confirm_remade');
+          expect(remade[0].textContent).to.contain('delete-variants.remade');
           expect(remade[0].textContent).to.contain('"from":2');
           expect(remade[0].textContent).to.contain('"to":4');
           expect(byTestId(dialog, 'deleting')).to.be.empty;
@@ -4771,9 +4753,8 @@ describe('ProductForm', () => {
           element.markVariantForDeletion(variantBySku(element, 'TSHIRT-RED-L')._links.self.href);
           addMaterial(element);
           element.submit();
-          await element.requestUpdate();
 
-          const dialog = byTestId(element.renderRoot, 'delete-confirmation')[0];
+          const dialog = await asked(element);
           expect(byTestId(dialog, 'deleting').map(li => li.textContent)).to.have.length(1);
           expect(byTestId(dialog, 'deleting')[0].textContent).to.contain('TSHIRT-RED-L');
           expect(byTestId(dialog, 'confirm-remade')[0].textContent).to.contain('"from":1');
@@ -4824,7 +4805,7 @@ describe('ProductForm', () => {
             await element.requestUpdate();
             await new Promise(resolve => setTimeout(resolve, 100));
 
-            expect(byTestId(element.renderRoot, 'delete-confirmation'), 'not asked').to.be.empty;
+            expect(confirmation(element).open, 'not asked').to.be.false;
             expect(sent).to.be.empty;
             expect(element.in({ idle: { snapshot: 'dirty' } })).to.be.true;
           } finally {

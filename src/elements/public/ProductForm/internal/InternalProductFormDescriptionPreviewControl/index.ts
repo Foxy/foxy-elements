@@ -1,4 +1,4 @@
-import '../InternalProductFormHelp/index';
+import '@vaadin-component-factory/vcf-tooltip';
 import '../../../../internal/InternalControl/index';
 
 import { InternalProductFormDescriptionPreviewControl } from './InternalProductFormDescriptionPreviewControl';

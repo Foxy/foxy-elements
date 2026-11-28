@@ -478,7 +478,7 @@ export class InternalProductFormImagesControl extends InternalControl {
                     ${this.t('add')} ${inlineIcon('add', 'images-add-icon')}
                   </foxy-internal-button>
                   ${error
-                    ? html`<p class="text-s text-error w-full" role="alert">${error}</p>`
+                    ? html`<p class="text-xs text-error w-full" role="alert">${error}</p>`
                     : ''}
                 </div>
               `}
@@ -702,7 +702,7 @@ export class InternalProductFormImagesControl extends InternalControl {
           </foxy-internal-text-control>
         </foxy-internal-summary-control>
         ${this.__urlError
-          ? html`<p class="text-s text-error" role="alert" data-testid="images-url-error">
+          ? html`<p class="text-xs text-error" role="alert" data-testid="images-url-error">
               ${this.__urlError}
             </p>`
           : ''}
@@ -805,7 +805,7 @@ export class InternalProductFormImagesControl extends InternalControl {
     return swipeRow({
       testid: 'image-swipe',
       removeTestid: 'image-remove',
-      removeText: this.t('delete'),
+      removeText: this.t('remove'),
       locked,
       onRemove: () => this.__changeImages(images.filter((_, i) => i !== index)),
       content: html`
@@ -905,8 +905,8 @@ export class InternalProductFormImagesControl extends InternalControl {
           type="button"
           class="pd-tile-remove"
           data-testid="image-remove"
-          aria-label=${`${this.t('delete')} ${name}`}
-          title=${this.t('delete')}
+          aria-label=${this.t('remove_named', { name })}
+          title=${this.t('remove')}
           @click=${() => this.__changeImages(images.filter((_, i) => i !== index))}
         >
           ${inlineIcon('remove', 'image-remove-icon')}
@@ -940,7 +940,7 @@ export class InternalProductFormImagesControl extends InternalControl {
                 type="button"
                 class="pd-tile-remove"
                 data-testid="${testid}-remove"
-                aria-label=${`${this.t('delete')} ${pending.name}`}
+                aria-label=${this.t('remove_named', { name: pending.name })}
                 @click=${remove}
               >
                 ${inlineIcon('remove', `${testid}-remove-icon`)}

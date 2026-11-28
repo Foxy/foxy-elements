@@ -150,7 +150,7 @@ export class InternalProductFormModifiersControl extends InternalControl {
       </div>
       <div class="grid gap-s" @focusout=${this.__handleFocusOut}>
         ${error('modifiers')
-          ? html`<p class="text-s text-error" data-testid="modifiers-error">
+          ? html`<p class="text-xs text-error" data-testid="modifiers-error">
               ${error('modifiers')}
             </p>`
           : ''}
@@ -188,7 +188,6 @@ export class InternalProductFormModifiersControl extends InternalControl {
                 testid: 'add-modifier',
                 text: this.t('add_modifier'),
                 disabled: on >= LIMITS.modifiers,
-                style: 'width: auto',
                 onClick: opener => this.__open('new', null, opener),
               })}
         </foxy-internal-summary-control>
@@ -599,7 +598,7 @@ export class InternalProductFormModifiersControl extends InternalControl {
           })}
         </foxy-internal-summary-control>
         ${error(`${path}.values`)
-          ? html`<p class="text-s text-error" data-testid="modifier-values-error">
+          ? html`<p class="text-xs text-error" data-testid="modifier-values-error">
               ${error(`${path}.values`)}
             </p>`
           : ''}

@@ -185,7 +185,7 @@ export class InternalProductFormCombinationsControl extends InternalControl {
             ? html`<div class="leading-s">
                 ${failed.length
                   ? html`<p
-                      class="text-s text-error"
+                      class="text-xs text-error"
                       role="alert"
                       data-testid="combinations-failed"
                     >
@@ -193,7 +193,7 @@ export class InternalProductFormCombinationsControl extends InternalControl {
                     </p>`
                   : ''}
                 ${carry
-                  ? html`<p class="text-s text-error" data-testid="combinations-carry-warning">
+                  ? html`<p class="text-xs text-error" data-testid="combinations-carry-warning">
                       ${this.t('carry_warning')}
                     </p>`
                   : ''}

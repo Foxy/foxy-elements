@@ -5,6 +5,7 @@ import type { BooleanSelector, Resource } from '@foxy.io/sdk/core';
 import type { Rels } from '@foxy.io/sdk/backend';
 import type { ListedCollection } from '../ProductList/listing';
 import type { FormDialog } from '../FormDialog/FormDialog';
+import type { InternalProductFormDialog } from './internal/InternalProductFormDialog/InternalProductFormDialog';
 import type {
   Data,
   ProductDefinition,
@@ -48,7 +49,7 @@ import {
 import { cartHost, itemHref, orderedByPath, withParams } from './internal/links';
 import { uploadImage } from './internal/upload';
 import { identifierRow, inventorySummary, renderInventory } from './internal/inventory';
-import { renderDeleteConfirmation, showWhileRendered } from './internal/delete-confirmation';
+import { focusedElement, renderDeleteConfirmation } from './internal/delete-confirmation';
 import { keepFromAutofill } from './internal/autofill';
 import { editDefinition } from './internal/fields';
 import { TranslatableMixin } from '../../../mixins/translatable';
@@ -128,7 +129,6 @@ export class ProductForm extends Base<Data> {
       generatedCount: { attribute: false },
       __deleteConfirmed: { attribute: false },
       __saveAttempted: { attribute: false },
-      __confirming: { attribute: false },
       __variants: { attribute: false },
       __queuedImages: { attribute: false },
       __ticked: { attribute: false },
@@ -276,13 +276,8 @@ export class ProductForm extends Base<Data> {
 
   private __nextQueuedImageId = 0;
 
-  private __confirming = false;
-
   /** Whether the form's only edit is the empty one that makes pending changes count as an edit. */
   private __pendingEdit = false;
-
-  /** What had focus when each dialog opened. */
-  private __openers = new Map<string, HTMLElement | null>();
 
   /** Whether a save was tried, after which the fields that stopped it stand out. */
   private __saveAttempted = false;
@@ -601,7 +596,16 @@ export class ProductForm extends Base<Data> {
             false
           )}
       ${this.__isNewProduct ? this.__renderNewProductNote() : ''} ${super.renderBody()}
-      ${this.__renderDeleteConfirmation()}
+
+      <foxy-internal-product-form-dialog
+        infer="delete-variants"
+        data-testid="delete-confirmation"
+        header="header"
+        alert
+        closable
+        .content=${() => this.__renderDeleteConfirmation()}
+      >
+      </foxy-internal-product-form-dialog>
     `;
   }
 
@@ -964,7 +968,6 @@ export class ProductForm extends Base<Data> {
     if ((pending && this.in({ idle: { snapshot: 'clean' } })) || changes.has('skuPattern')) {
       this.__syncPendingEdit();
     }
-    showWhileRendered(this.renderRoot, 'delete-confirmation', this.__openers);
     keepFromAutofill(this.renderRoot);
     this.__syncTemplate();
   }
@@ -1239,10 +1242,7 @@ export class ProductForm extends Base<Data> {
     if (this.variantLimitLeft < 0) return super.submit(reportValidity);
 
     const skus = this.variantsToDelete.map(variant => variant.sku).join(' ');
-    if (skus && this.__deleteConfirmed !== skus) {
-      this.__confirming = true;
-      return;
-    }
+    if (skus && this.__deleteConfirmed !== skus) return void this.__askToDelete();
 
     super.submit(reportValidity);
   }
@@ -1332,8 +1332,21 @@ export class ProductForm extends Base<Data> {
     `;
   }
 
-  private __renderDeleteConfirmation(): TemplateResult | string {
-    if (!this.__confirming) return '';
+  /** The dialog that asks before a save deletes variants. */
+  private get __deleteDialog(): InternalProductFormDialog | null {
+    return this.renderRoot.querySelector('[data-testid="delete-confirmation"]');
+  }
+
+  /** Opens the dialog that asks before the save deletes variants, unless it's open. */
+  private async __askToDelete() {
+    const opener = focusedElement();
+    this.requestUpdate();
+    await this.updateComplete;
+    const dialog = this.__deleteDialog;
+    if (dialog && !dialog.open) await dialog.show(opener);
+  }
+
+  private __renderDeleteConfirmation(): TemplateResult {
     const all = this.variantsToDelete;
     const sources = new Map<Data, string[]>();
     this.__remadeBy(this.form, sources);
@@ -1346,13 +1359,13 @@ export class ProductForm extends Base<Data> {
       // A variant is re-made when a combination that replaces it is still going to be made.
       remadeFrom: all.filter(v => sources.get(v)?.some(key => pendingKeys.has(key))),
       remadeTo: pending.filter(p => p.remade).length,
-      onCancel: () => (this.__confirming = false),
+      onCancel: () => void this.__deleteDialog?.hide(true),
       onConfirm: () => {
         this.__deleteConfirmed = all.map(variant => variant.sku).join(' ');
-        this.__confirming = false;
         // Validation reads the agreement, and only runs on an edit.
         this.edit({});
         this.submit();
+        void this.__deleteDialog?.hide();
       },
     });
   }

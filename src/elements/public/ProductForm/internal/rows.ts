@@ -168,7 +168,6 @@ export function addRow(params: {
   testid: string;
   text: string;
   disabled?: boolean;
-  style?: string;
   onClick: (opener: HTMLElement) => void;
 }): TemplateResult {
   return html`
@@ -176,7 +175,6 @@ export function addRow(params: {
       <button
         type="button"
         class="pd-row-button"
-        style=${ifDefined(params.style)}
         data-testid=${params.testid}
         aria-haspopup="dialog"
         ?disabled=${!!params.disabled}

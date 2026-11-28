@@ -3,73 +3,8 @@ import { css } from 'lit-element';
 /** The padding of a summary list's rows, which the form's own boxes and gaps match. */
 export const rowPadding = css`calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)`;
 
-/** The form's own: its sections, the description layout and the dialog that confirms deletions. */
+/** The form's own: its sections and the description layout. */
 export const formStyles = css`
-  .pd-button:focus-visible {
-    outline: 2px solid var(--lumo-primary-color-50pct);
-    outline-offset: -2px;
-  }
-
-  .pd-button {
-    height: 2.25rem;
-    padding: 0 0.875rem;
-    border-radius: var(--lumo-border-radius-s);
-    font-size: var(--lumo-font-size-s);
-    cursor: pointer;
-  }
-
-  .pd-button:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
-  .pd-button-secondary {
-    background: var(--lumo-contrast-10pct);
-  }
-
-  .pd-overlay {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    box-sizing: border-box;
-    width: 100%;
-    max-width: none;
-    height: 100%;
-    max-height: none;
-    margin: 0;
-    padding: 1rem;
-    border: 0;
-    background: rgba(26, 39, 55, 0.45);
-    color: inherit;
-  }
-
-  .pd-overlay[open] {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .pd-overlay::backdrop {
-    background: transparent;
-  }
-
-  .pd-dialog {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    box-sizing: border-box;
-    width: 30rem;
-    max-width: 100%;
-    max-height: 100%;
-    padding: 1.375rem;
-    overflow-y: auto;
-    border-radius: var(--lumo-border-radius-l);
-    background: var(--lumo-base-color);
-    box-shadow: 0 16px 40px rgba(26, 39, 55, 0.25);
-  }
-
   /* The preview's toggle sits on the description's label row. Open, the
      preview sits beside the description while both have room, and below it
      after. */
@@ -98,37 +33,15 @@ export const formStyles = css`
     }
   }
 
-  .pd-button-danger {
-    background: var(--lumo-error-color);
-    color: var(--lumo-error-contrast-color);
-    font-weight: 500;
-  }
-
-  .pd-mono {
-    font-family: ui-monospace, Menlo, monospace;
-    overflow-wrap: anywhere;
-  }
-
-  .pd-delete-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    margin: 0;
-    padding: 0.625rem 0.875rem 0.625rem 1.875rem;
-    border-radius: var(--lumo-border-radius-m);
-    background: var(--lumo-error-color-10pct);
-    font-size: var(--lumo-font-size-s);
-    list-style: disc;
-  }
-
   .pd-invalid {
     background-color: var(--lumo-error-color-10pct);
   }
 
-  /* The variant dialog has no box of its own, so the Variants section's spacing
-     gives it no gap after the combinations. A stylesheet, since the dialog resets
-     its own inline display on every update. */
-  [data-testid='variant-dialog'] {
+  /* The dialogs have no box of their own, so the spacing around them gives them no gap:
+     the variant dialog after the combinations, the delete confirmation after the form.
+     A stylesheet, since a dialog resets its own inline display on every update. */
+  [data-testid='variant-dialog'],
+  [data-testid='delete-confirmation'] {
     display: contents;
   }
 
@@ -250,6 +163,24 @@ export const rowStyles = css`
 
   .pd-swatch-color {
     box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+  }
+
+  /* The SKUs a save deletes, in the dialog that asks first. */
+  .pd-delete-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0.625rem 0.875rem 0.625rem 1.875rem;
+    border-radius: var(--lumo-border-radius-m);
+    background: var(--lumo-error-color-10pct);
+    font-size: var(--lumo-font-size-s);
+    list-style: disc;
+  }
+
+  .pd-mono {
+    font-family: ui-monospace, Menlo, monospace;
+    overflow-wrap: anywhere;
   }
 
   /* A row of a summary list that pads its own rows, such as a swatch's image. */
