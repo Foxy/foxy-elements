@@ -15,7 +15,7 @@ import { InternalEditableControl } from '../InternalEditableControl/InternalEdit
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { classMap } from '../../../utils/class-map';
 import { render } from 'lit-html';
-import { html } from 'lit-element';
+import { html, svg } from 'lit-element';
 
 export class InternalAsyncListControl extends InternalEditableControl {
   static get properties(): PropertyDeclarations {
@@ -25,6 +25,7 @@ export class InternalAsyncListControl extends InternalEditableControl {
       keepDialogOpenOnPost: { type: Boolean, attribute: 'keep-dialog-open-on-post' },
       hideDeleteButton: { type: Boolean, attribute: 'hide-delete-button' },
       hideCreateButton: { type: Boolean, attribute: 'hide-create-button' },
+      createIcon: { type: Boolean, attribute: 'create-icon' },
       createPageHref: { attribute: 'create-page-href' },
       getPageHref: { attribute: false },
       related: { type: Array },
@@ -113,6 +114,9 @@ export class InternalAsyncListControl extends InternalEditableControl {
 
   /** Hides Create button if true. */
   hideCreateButton = false;
+
+  /** Puts a plus after the Create button's text, such as "Add a tag +". */
+  createIcon = false;
 
   /** If set, renders list items as <a> tags. */
   getPageHref: ((itemHref: string, item: unknown) => string | null) | null = null;
@@ -575,6 +579,9 @@ export class InternalAsyncListControl extends InternalEditableControl {
               }}
             >
               <foxy-i18n infer="pagination" key="create_button_text"></foxy-i18n>
+              ${this.createIcon
+                ? svg`<svg data-testid="create-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" style="display: inline-block; width: 1em; height: 1em; margin-left: 0.25em; vertical-align: -0.125em"><path d="M8 3v10M3 8h10"></path></svg>`
+                : ''}
             </foxy-internal-button>
           `,
     ].filter(v => !!v);

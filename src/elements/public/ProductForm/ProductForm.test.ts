@@ -1348,6 +1348,32 @@ describe('ProductForm', () => {
       expect(weight().suffix).to.equal('kg');
     });
 
+    it('shows the price as the list price placeholder, or the inherited list price', async () => {
+      const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
+      const listPrice = () =>
+        (
+          element.renderRoot.querySelector('[infer="list-price"]') as HTMLElement & {
+            placeholder: string;
+          }
+        ).placeholder;
+      element.edit({ definition: { name: 'Tee', price: 18 } });
+      await element.requestUpdate();
+      expect(listPrice(), 'its own price').to.equal('18');
+
+      element.parentProduct = {
+        product_type: 'parent',
+        compiled_definition: { name: 'Tee', price: 15, list_price: 20 },
+      } as unknown as Data;
+      element.edit({ definition: { name: 'Tee' } });
+      await element.requestUpdate();
+      expect(listPrice(), 'the inherited list price').to.equal('20');
+
+      // Its own price replaces the inherited pricing, list price included.
+      element.edit({ definition: { name: 'Tee', price: 18 } });
+      await element.requestUpdate();
+      expect(listPrice()).to.equal('18');
+    });
+
     it('explains the list price behind a (?) icon, and the price not at all', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const control = (infer: string) =>
@@ -2116,6 +2142,10 @@ describe('ProductForm', () => {
       ) as HTMLElement & { helperText: string };
       expect(tags.localName).to.equal('foxy-internal-async-list-control');
       expect(tags, 'collapsed until opened').to.have.attribute('layout', 'details');
+      expect(tags, 'Add a tag +').to.have.attribute('create-icon');
+      expect(root.querySelector('[infer="stock-rules"]'), 'Add a product +').to.have.attribute(
+        'create-icon'
+      );
       expect(tags.helperText, 'with no description').to.equal('');
       expect(root.querySelector('[data-testid="section-properties"] > [infer="properties"]')).to
         .exist;

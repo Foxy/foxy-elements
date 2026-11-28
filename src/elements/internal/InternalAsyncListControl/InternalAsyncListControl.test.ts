@@ -145,6 +145,14 @@ describe('InternalAsyncListControl', () => {
     });
   });
 
+  it('has a reactive property "createIcon"', () => {
+    expect(new Control()).to.have.property('createIcon', false);
+    expect(Control).to.have.deep.nested.property('properties.createIcon', {
+      type: Boolean,
+      attribute: 'create-icon',
+    });
+  });
+
   it('has a reactive property "createPageHref"', () => {
     expect(new Control()).to.have.property('createPageHref', null);
     expect(Control).to.have.deep.nested.property('properties.createPageHref', {
@@ -971,6 +979,14 @@ describe('InternalAsyncListControl', () => {
       expect(dialogShowMethod).to.have.been.called;
       expect(dialog).to.have.property('header', 'header_create');
       expect(dialog).to.have.property('href', '');
+
+      // A plus after the words only when asked for.
+      expect(button.querySelector('[data-testid="create-icon"]')).to.not.exist;
+      control.createIcon = true;
+      await control.requestUpdate();
+      const icon = button.querySelector('[data-testid="create-icon"]');
+      expect(icon).to.exist;
+      expect(button.lastElementChild, 'after the words').to.equal(icon);
     });
 
     it(`renders Create link when .createPageHref is defined in ${layoutLabel} layout`, async () => {

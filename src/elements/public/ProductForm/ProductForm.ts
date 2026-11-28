@@ -669,7 +669,7 @@ export class ProductForm extends Base<Data> {
               helper-text-as-tooltip
               min="0"
               property="definition.list_price"
-              placeholder=${ifDefined(inherited?.list_price?.toString() ?? undefined)}
+              placeholder=${ifDefined(this.__listPricePlaceholder)}
               suffix=${ifDefined(this.currencyCode ?? undefined)}
               .setValue=${(value: number) => this.__setDefinitionNumber('list_price', value)}
             >
@@ -909,6 +909,7 @@ export class ProductForm extends Base<Data> {
                 <foxy-internal-async-list-control
                   layout="details"
                   infer="tags"
+                  create-icon
                   first=${ifDefined(this.data?._links['fx:product_tags']?.href)}
                   item="foxy-product-tag-card"
                   form="foxy-product-tag-form"
@@ -978,6 +979,7 @@ export class ProductForm extends Base<Data> {
               <foxy-internal-async-list-control
                 layout="details"
                 infer="stock-rules"
+                create-icon
                 first=${ifDefined(this.data?._links['fx:product_stock_rules']?.href)}
                 item="foxy-product-stock-rule-card"
                 form="foxy-product-stock-rule-form"
@@ -1939,6 +1941,21 @@ export class ProductForm extends Base<Data> {
   }
 
   /** The compiled modifiers of the product this one inherits from. */
+  /**
+   * What an empty list price shows: the inherited one while the product sets none of the
+   * pricing group, which would replace it, else the price, its own or inherited.
+   */
+  private get __listPricePlaceholder(): string | undefined {
+    const own = (this.form.definition ?? {}) as Record<string, unknown>;
+    const inherited = this.__inherited;
+    const ownPricing = PRICING_GROUP.some(key => own[key] !== undefined && own[key] !== null);
+    const value =
+      (ownPricing ? undefined : inherited?.list_price) ??
+      this.form.definition?.price ??
+      inherited?.price;
+    return value === undefined || value === null ? undefined : String(value);
+  }
+
   /**
    * The product's definition without what overrides its parent's or template's, or null
    * when nothing does. A field the parent has goes, the pricing group as one, as the API
