@@ -4,7 +4,8 @@ import type { ProductForm } from '../../ProductForm';
 
 import { InternalControl } from '../../../../internal/InternalControl/InternalControl';
 import { ResponsiveMixin } from '../../../../../mixins/responsive';
-import { enterSaves, inlineIcon, isShown, leftField, summaryText } from '../fields';
+import { addRow, removeButton, swipeRow } from '../rows';
+import { editDefinition, enterSaves, errorAt, isShown, leftField, summaryText } from '../fields';
 import { labelStyles, rowStyles } from '../styles';
 import { html } from 'lit-element';
 
@@ -89,40 +90,23 @@ export class InternalProductFormPropertiesControl extends ResponsiveMixin(Intern
               </button>
             </div>
           `;
-          if (locked) return row;
-          return html`
-            <foxy-swipe-actions class="pd-swipe" data-testid="property-swipe">
-              ${row}
-              <foxy-internal-button
-                slot="action"
-                theme="primary error"
-                class="h-full rounded-none"
-                data-testid="property-remove"
-                aria-label=${this.t('remove_named', { name })}
-                @click=${() => this.__remove(name)}
-              >
-                ${this.t('remove')}
-              </foxy-internal-button>
-            </foxy-swipe-actions>
-          `;
+          return swipeRow({
+            testid: 'property-swipe',
+            removeTestid: 'property-remove',
+            removeText: this.t('remove'),
+            removeLabel: this.t('remove_named', { name }),
+            locked,
+            onRemove: () => this.__remove(name),
+            content: row,
+          });
         })}
         ${locked
           ? ''
-          : html`
-              <div>
-                <button
-                  type="button"
-                  class="pd-row-button"
-                  data-testid="add-property"
-                  aria-haspopup="dialog"
-                  @click=${(evt: Event) => this.__open(null, evt.currentTarget)}
-                >
-                  <span class="text-primary font-medium">
-                    ${this.t('add_property')} ${inlineIcon('add', 'add-property-icon')}
-                  </span>
-                </button>
-              </div>
-            `}
+          : addRow({
+              testid: 'add-property',
+              text: this.t('add_property'),
+              onClick: opener => this.__open(null, opener),
+            })}
       </foxy-internal-summary-control>
 
       <foxy-internal-product-form-dialog
@@ -146,14 +130,7 @@ export class InternalProductFormPropertiesControl extends ResponsiveMixin(Intern
   private __renderDialog(locked: boolean) {
     const draft = this.__draft;
     if (!draft) return html``;
-    const errors = this.__errors();
-    const error = (path: string): string | undefined => {
-      const found = errors.find(e => e.path === path);
-      if (!found) return undefined;
-      // A wrong name shows at once; a missing one only once the merchant is done with it.
-      const missing = found.code.endsWith('_required');
-      return missing && !isShown(path, this.__shown) ? undefined : this.t(found.code);
-    };
+    const error = errorAt(this.__errors(), this.__shown, key => this.t(key));
     const set = (changed: Draft) => (this.__draft = changed);
 
     return html`
@@ -239,23 +216,17 @@ export class InternalProductFormPropertiesControl extends ResponsiveMixin(Intern
           : ''}
         ${this.__draftName === null
           ? ''
-          : html`
-              <div class="flex">
-                <foxy-internal-button
-                  theme="error"
-                  data-testid="remove-property"
-                  ?disabled=${locked}
-                  @click=${() => {
-                    const name = this.__draftName;
-                    this.__draft = null;
-                    if (name !== null) this.__remove(name);
-                    void this.__dialog?.hide(true);
-                  }}
-                >
-                  ${this.t('remove')}
-                </foxy-internal-button>
-              </div>
-            `}
+          : removeButton({
+              testid: 'remove-property',
+              text: this.t('remove'),
+              disabled: locked,
+              onClick: () => {
+                const name = this.__draftName;
+                this.__draft = null;
+                if (name !== null) this.__remove(name);
+                void this.__dialog?.hide(true);
+              },
+            })}
       </div>
     `;
   }
@@ -349,12 +320,7 @@ export class InternalProductFormPropertiesControl extends ResponsiveMixin(Intern
   }
 
   private __setProperties(properties: Properties) {
-    const form = this.nucleon as ProductForm | null;
-    if (!form) return;
-    const definition = { ...form.form.definition };
-    if (Object.keys(properties).length) definition.properties = properties;
-    else delete definition.properties;
-    form.edit({ definition });
+    editDefinition(this.nucleon as ProductForm | null, 'properties', properties);
   }
 }
 

@@ -16,21 +16,29 @@ import {
 import { labelStyles, rowStyles } from '../styles';
 import { css, html } from 'lit-element';
 import { repeat } from 'lit-html/directives/repeat';
+import { previewFallback, previewSrc } from '../images';
+import {
+  addRow,
+  inlineIcon,
+  listTitle,
+  move,
+  removeButton,
+  reorderToggle,
+  sortSlotAt,
+  sortableRow,
+  swipeRow,
+} from '../rows';
 import {
   amountSummary,
-  GRIP_ICON,
-  inlineIcon,
-  isShown,
-  leftField,
-  move,
-  parseWeight,
-  previewFallback,
-  previewSrc,
-  sortShift,
-  sortSlotAt,
-  summaryText,
+  editDefinition,
   enterSaves,
+  errorAt,
+  focusInput,
+  isShown,
+  parseWeight,
+  summaryText,
   withField,
+  withLeftField,
 } from '../fields';
 
 /**
@@ -529,12 +537,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
   }
 
   private readonly __handleFocusOut = (evt: Event) => {
-    const path = leftField(evt);
-    if (!path) return;
-    // Leaving the display name is done with the parameter name made from it, too.
-    const paths = path.endsWith('.label') ? [path, path.replace(/\.label$/, '.name')] : [path];
-    const added = paths.filter(p => !isShown(p, this.__shown));
-    if (added.length) this.__shown = [...this.__shown, ...added];
+    this.__shown = withLeftField(evt, this.__shown);
   };
 
   /** How many active variants have this value for this option. */
@@ -552,7 +555,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
     );
   }
 
-  /** A value's row while the values are reordered: the whole row is the drag handle. */
+  /** A value's row while the values are reordered. */
   private __renderSortableValue(
     value: ProductOptionValue,
     name: string,
@@ -560,55 +563,32 @@ export class InternalProductFormOptionsControl extends InternalControl {
     values: ProductOptionValue[],
     optionIndex: number
   ) {
-    const shift = sortShift(index, this.__valueFrom, this.__valueOver);
-    const moveTo = async (to: number) => {
-      if (to < 0 || to >= values.length) return;
-      this.__setOptionValues(optionIndex, move(values, index, to));
-      await this.updateComplete;
-      await this.__dialog?.updateComplete;
-      this.__editorRoot
-        .querySelector<HTMLElement>(`[data-testid="option-value"][data-index="${to}"]`)
-        ?.focus();
-    };
-    return html`
-      <div
-        class="pd-sortable ${this.__valueFrom === null ? '' : 'pd-sorting'} ${this.__valueFrom ===
-        index
-          ? 'pd-dragging'
-          : ''}"
-        style=${shift ? `transform: translateY(calc(${shift} * (100% + 1px)))` : ''}
-        data-testid="option-value"
-        data-index=${index}
-        role="button"
-        tabindex="0"
-        aria-label=${`${name}. ${this.t('drag')}`}
-        title=${this.t('drag')}
-        draggable="true"
-        @dragstart=${(evt: DragEvent) => {
-          if (evt.dataTransfer) {
-            // Firefox starts a drag only when it carries data.
-            evt.dataTransfer.setData('text/plain', String(index));
-            evt.dataTransfer.effectAllowed = 'move';
-            evt.dataTransfer.setDragImage(evt.currentTarget as HTMLElement, 16, 16);
-          }
-          this.__valueFrom = index;
-        }}
-        @dragend=${this.__endValueDrag}
-        @keydown=${(evt: KeyboardEvent) => {
-          const step = evt.key === 'ArrowUp' ? -1 : evt.key === 'ArrowDown' ? 1 : 0;
-          if (!step) return;
-          evt.preventDefault();
-          void moveTo(index + step);
-        }}
-      >
-        <span class="pd-grip" aria-hidden="true">${GRIP_ICON}</span>
+    return sortableRow({
+      testid: 'option-value',
+      index,
+      name,
+      hint: this.t('drag'),
+      from: this.__valueFrom,
+      over: this.__valueOver,
+      onDragStart: () => (this.__valueFrom = index),
+      onDragEnd: this.__endValueDrag,
+      onMove: async to => {
+        if (to < 0 || to >= values.length) return;
+        this.__setOptionValues(optionIndex, move(values, index, to));
+        await this.updateComplete;
+        await this.__dialog?.updateComplete;
+        this.__editorRoot
+          .querySelector<HTMLElement>(`[data-testid="option-value"][data-index="${to}"]`)
+          ?.focus();
+      },
+      content: html`
         ${swatch(value, this.nucleon as ProductForm | null)}
         <span class="truncate">${name}</span>
         <span class="ml-auto text-s text-secondary">
           ${amountSummary(value, (key, options) => this.t(key, options))}
         </span>
-      </div>
-    `;
+      `,
+    });
   }
 
   /** Turns reordering of the values on or off; off, a drag in progress is dropped. */
@@ -670,26 +650,18 @@ export class InternalProductFormOptionsControl extends InternalControl {
         </foxy-internal-summary-control>
 
         <div class="grid">
-          <!-- The title is drawn here, as images draw theirs, so Reorder can sit on its line. -->
-          <div class="leading-s mb-s flex items-center justify-between gap-s">
-            <p class="font-medium text-body text-l" data-testid="option-values-title">
-              ${this.t('values_label')}
-            </p>
-            ${values.length > 1 && !locked
-              ? html`
-                  <foxy-internal-button
-                    theme="tertiary-inline"
-                    class="text-m"
-                    data-testid="values-edit-toggle"
-                    aria-pressed=${reordering ? 'true' : 'false'}
-                    @click=${() => this.__setValuesReordering(!reordering)}
-                  >
-                    ${this.t(reordering ? 'done' : 'reorder')}
-                    ${inlineIcon(reordering ? 'done' : 'reorder', 'values-edit-toggle-icon')}
-                  </foxy-internal-button>
-                `
-              : ''}
-          </div>
+          ${listTitle(
+            'option-values-title',
+            this.t('values_label'),
+            values.length > 1 && !locked
+              ? reorderToggle({
+                  testid: 'values-edit-toggle',
+                  reordering,
+                  t: key => this.t(key),
+                  onToggle: () => this.__setValuesReordering(!reordering),
+                })
+              : ''
+          )}
           <foxy-internal-summary-control
             infer=""
             data-testid="option-values"
@@ -754,42 +726,26 @@ export class InternalProductFormOptionsControl extends InternalControl {
                     : ''}
                 </div>
               `;
-              if (locked) return row;
-              // As with images: Remove sits behind the row, a swipe or a hover away.
-              return html`
-                <foxy-swipe-actions class="pd-swipe" data-testid="value-swipe">
-                  ${row}
-                  <foxy-internal-button
-                    slot="action"
-                    theme="primary error"
-                    class="h-full rounded-none"
-                    data-testid="value-remove"
-                    aria-label=${this.t('remove_named', { option: name })}
-                    @click=${() =>
-                      this.__setOptionValues(
-                        index,
-                        values.filter((_, i) => i !== valueIndex)
-                      )}
-                  >
-                    ${this.t('remove')}
-                  </foxy-internal-button>
-                </foxy-swipe-actions>
-              `;
+              return swipeRow({
+                testid: 'value-swipe',
+                removeTestid: 'value-remove',
+                removeText: this.t('remove'),
+                removeLabel: this.t('remove_named', { option: name }),
+                locked,
+                onRemove: () =>
+                  this.__setOptionValues(
+                    index,
+                    values.filter((_, i) => i !== valueIndex)
+                  ),
+                content: row,
+              });
             })}
-            <div>
-              <button
-                type="button"
-                class="pd-row-button"
-                data-testid="add-value"
-                aria-haspopup="dialog"
-                ?disabled=${locked || values.length >= LIMITS.values}
-                @click=${(evt: Event) => this.__openValue(null, evt.currentTarget as HTMLElement)}
-              >
-                <span class="text-primary font-medium">
-                  ${this.t('add_value')} ${inlineIcon('add', 'add-value-icon')}
-                </span>
-              </button>
-            </div>
+            ${addRow({
+              testid: 'add-value',
+              text: this.t('add_value'),
+              disabled: locked || values.length >= LIMITS.values,
+              onClick: opener => this.__openValue(null, opener),
+            })}
           </foxy-internal-summary-control>
           ${error(`${path}.values`)
             ? html`<p class="text-s text-error" data-testid="option-values-error">
@@ -831,29 +787,22 @@ export class InternalProductFormOptionsControl extends InternalControl {
 
         ${this.__origin === null
           ? ''
-          : html`
-              <!-- As a form's Delete looks, and where it sits. -->
-              <div class="flex">
-                <foxy-internal-button
-                  theme="error"
-                  data-testid="remove-option"
-                  ?disabled=${locked}
-                  @click=${() => {
-                    // Removing doesn't wait for Save, as the chip's × doesn't, and leaves
-                    // the dialog nothing to show.
-                    const origin = this.__origin;
-                    this.__draft = null;
-                    this.__editing = null;
-                    if (origin !== null) {
-                      this.__setOptions(this.__options.filter((_, i) => i !== origin));
-                    }
-                    void this.__dialog?.hide(true);
-                  }}
-                >
-                  ${this.t('remove')}
-                </foxy-internal-button>
-              </div>
-            `}
+          : removeButton({
+              testid: 'remove-option',
+              text: this.t('remove'),
+              disabled: locked,
+              onClick: () => {
+                // Removing doesn't wait for Save, as the chip's × doesn't, and leaves
+                // the dialog nothing to show.
+                const origin = this.__origin;
+                this.__draft = null;
+                this.__editing = null;
+                if (origin !== null) {
+                  this.__setOptions(this.__options.filter((_, i) => i !== origin));
+                }
+                void this.__dialog?.hide(true);
+              },
+            })}
       </div>
     `;
   }
@@ -1073,19 +1022,12 @@ export class InternalProductFormOptionsControl extends InternalControl {
         </div>
         ${params.isNew
           ? ''
-          : html`
-              <!-- As a form's Delete looks, and where it sits. -->
-              <div class="flex">
-                <foxy-internal-button
-                  theme="error"
-                  data-testid="remove-value"
-                  ?disabled=${locked}
-                  @click=${params.onRemove}
-                >
-                  ${this.t('remove')}
-                </foxy-internal-button>
-              </div>
-            `}
+          : removeButton({
+              testid: 'remove-value',
+              text: this.t('remove'),
+              disabled: locked,
+              onClick: params.onRemove,
+            })}
       </div>
     `;
   }
@@ -1132,13 +1074,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
     this.__valueDraft = index === null ? { value: '' } : { ...option.values[index] };
     await this.updateComplete;
     await this.__valueDialog?.show(opener);
-    if (index === null) {
-      const row = this.__valueRoot.querySelector<HTMLElement & { renderRoot?: ShadowRoot }>(
-        '[data-testid="value-value"]'
-      );
-      await (row as LitElement | null)?.updateComplete;
-      row?.renderRoot?.querySelector('input')?.focus();
-    }
+    if (index === null) await focusInput(this.__valueRoot, 'value-value');
   }
 
   /** The option dialog's options with the value dialog's value in its place. */
@@ -1303,13 +1239,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
 
   /** What is wrong at a path, as the merchant should see it now. */
   private __errorOf(errors: CatalogError[]) {
-    return (path: string): string | undefined => {
-      const found = errors.find(e => e.path === path);
-      if (!found) return undefined;
-      // A wrong value shows at once; a missing one only once the merchant is done with it.
-      const missing = found.code.endsWith('_required');
-      return missing && !isShown(path, this.__shown) ? undefined : this.t(found.code);
-    };
+    return errorAt(errors, this.__shown, key => this.t(key));
   }
 
   private get __options(): ProductOption[] {
@@ -1318,12 +1248,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
   }
 
   private __setOptions(options: ProductOption[]) {
-    const form = this.nucleon as ProductForm | null;
-    if (!form) return;
-    const definition = { ...form.form.definition };
-    if (options.length) definition.options = options;
-    else delete definition.options;
-    form.edit({ definition });
+    editDefinition(this.nucleon as ProductForm | null, 'options', options);
   }
 }
 

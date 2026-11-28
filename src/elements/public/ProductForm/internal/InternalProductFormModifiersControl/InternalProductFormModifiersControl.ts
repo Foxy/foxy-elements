@@ -9,18 +9,26 @@ import { LIMITS, isRemoval, nameFromLabel, validateModifiers } from '../../catal
 import { labelStyles, rowStyles } from '../styles';
 import { html } from 'lit-element';
 import {
-  amountSummary,
-  enterSaves,
-  GRIP_ICON,
-  inlineIcon,
-  isShown,
-  leftField,
+  addRow,
+  listTitle,
   move,
-  parseWeight,
-  sortShift,
+  removeButton,
+  reorderToggle,
   sortSlotAt,
+  sortableRow,
+  swipeRow,
+} from '../rows';
+import {
+  amountSummary,
+  editDefinition,
+  enterSaves,
+  errorAt,
+  focusInput,
+  isShown,
+  parseWeight,
   summaryText,
   withField,
+  withLeftField,
 } from '../fields';
 
 type Own = ProductModifier | ProductModifierRemoval;
@@ -128,18 +136,12 @@ export class InternalProductFormModifiersControl extends InternalControl {
             ${this.t('title')}
           </p>
           ${ownRows.length > 1 && !locked
-            ? html`
-                <foxy-internal-button
-                  theme="tertiary-inline"
-                  class="text-m"
-                  data-testid="modifiers-edit-toggle"
-                  aria-pressed=${reordering ? 'true' : 'false'}
-                  @click=${() => this.__setReordering(!reordering)}
-                >
-                  ${this.t(reordering ? 'done' : 'reorder')}
-                  ${inlineIcon(reordering ? 'done' : 'reorder', 'modifiers-edit-toggle-icon')}
-                </foxy-internal-button>
-              `
+            ? reorderToggle({
+                testid: 'modifiers-edit-toggle',
+                reordering,
+                t: key => this.t(key),
+                onToggle: () => this.__setReordering(!reordering),
+              })
             : ''}
         </div>
         <p class="text-s text-secondary" data-testid="modifiers-description">
@@ -182,24 +184,13 @@ export class InternalProductFormModifiersControl extends InternalControl {
           })}
           ${locked || reordering
             ? ''
-            : html`
-                <!-- A row of the list, as every other row is: the button inside it. -->
-                <div>
-                  <button
-                    type="button"
-                    class="pd-row-button"
-                    style="width: auto"
-                    data-testid="add-modifier"
-                    aria-haspopup="dialog"
-                    ?disabled=${on >= LIMITS.modifiers}
-                    @click=${(evt: Event) => this.__open('new', null, evt.currentTarget)}
-                  >
-                    <span class="text-primary font-medium">
-                      ${this.t('add_modifier')} ${inlineIcon('add', 'add-modifier-icon')}
-                    </span>
-                  </button>
-                </div>
-              `}
+            : addRow({
+                testid: 'add-modifier',
+                text: this.t('add_modifier'),
+                disabled: on >= LIMITS.modifiers,
+                style: 'width: auto',
+                onClick: opener => this.__open('new', null, opener),
+              })}
         </foxy-internal-summary-control>
       </div>
 
@@ -316,24 +307,15 @@ export class InternalProductFormModifiersControl extends InternalControl {
           : ''}
       </div>
     `;
-    if (locked) return content;
-
-    // As with images: Remove sits behind the row.
-    return html`
-      <foxy-swipe-actions class="pd-swipe" data-testid="modifier-swipe">
-        ${content}
-        <foxy-internal-button
-          slot="action"
-          theme="primary error"
-          class="h-full rounded-none"
-          data-testid="modifier-remove"
-          aria-label=${this.t('remove_named', { name })}
-          @click=${() => this.__remove(kind, index)}
-        >
-          ${this.t('remove')}
-        </foxy-internal-button>
-      </foxy-swipe-actions>
-    `;
+    return swipeRow({
+      testid: 'modifier-swipe',
+      removeTestid: 'modifier-remove',
+      removeText: this.t('remove'),
+      removeLabel: this.t('remove_named', { name }),
+      locked,
+      onRemove: () => this.__remove(kind, index),
+      content,
+    });
   }
 
   /**
@@ -352,55 +334,29 @@ export class InternalProductFormModifiersControl extends InternalControl {
     }
   }
 
-  /** One of the product's own while they are reordered: the whole row is the drag handle. */
+  /** One of the product's own while they are reordered. */
   private __renderSortable(row: Row & { kind: 'own' }, index: number, ownRows: Row[]) {
     const modifier = row.modifier;
-    const name = modifier.label || modifier.name || this.t('new_modifier');
-    const shift = sortShift(index, this.__from, this.__over);
-    const moveTo = async (to: number) => {
-      if (to < 0 || to >= ownRows.length) return;
-      this.__moveOwn(ownRows, index, to);
-      await this.updateComplete;
-      this.renderRoot
-        .querySelector<HTMLElement>(`[data-testid="modifier"][data-index="${to}"]`)
-        ?.focus();
-    };
-
-    return html`
-      <div
-        class="pd-sortable ${this.__from === null ? '' : 'pd-sorting'} ${this.__from === index
-          ? 'pd-dragging'
-          : ''}"
-        style=${shift ? `transform: translateY(calc(${shift} * (100% + 1px)))` : ''}
-        data-testid="modifier"
-        data-name=${modifier.name}
-        data-index=${index}
-        role="button"
-        tabindex="0"
-        aria-label=${`${name}. ${this.t('drag')}`}
-        title=${this.t('drag')}
-        draggable="true"
-        @dragstart=${(evt: DragEvent) => {
-          if (evt.dataTransfer) {
-            // Firefox starts a drag only when it carries data.
-            evt.dataTransfer.setData('text/plain', String(index));
-            evt.dataTransfer.effectAllowed = 'move';
-            evt.dataTransfer.setDragImage(evt.currentTarget as HTMLElement, 16, 16);
-          }
-          this.__from = index;
-        }}
-        @dragend=${this.__endDrag}
-        @keydown=${(evt: KeyboardEvent) => {
-          const step = evt.key === 'ArrowUp' ? -1 : evt.key === 'ArrowDown' ? 1 : 0;
-          if (!step) return;
-          evt.preventDefault();
-          void moveTo(index + step);
-        }}
-      >
-        <span class="pd-grip" aria-hidden="true">${GRIP_ICON}</span>
-        ${this.__renderTitle(modifier)}
-      </div>
-    `;
+    return sortableRow({
+      testid: 'modifier',
+      index,
+      name: modifier.label || modifier.name || this.t('new_modifier'),
+      hint: this.t('drag'),
+      from: this.__from,
+      over: this.__over,
+      dataName: modifier.name,
+      onDragStart: () => (this.__from = index),
+      onDragEnd: this.__endDrag,
+      onMove: async to => {
+        if (to < 0 || to >= ownRows.length) return;
+        this.__moveOwn(ownRows, index, to);
+        await this.updateComplete;
+        this.renderRoot
+          .querySelector<HTMLElement>(`[data-testid="modifier"][data-index="${to}"]`)
+          ?.focus();
+      },
+      content: this.__renderTitle(modifier),
+    });
   }
 
   // --- The modifier dialog ---
@@ -528,31 +484,24 @@ export class InternalProductFormModifiersControl extends InternalControl {
                 })}
               </foxy-internal-summary-control>
             `}
-        ${kind === 'own' || kind === 'override' || kind === 'inherited'
-          ? html`
-              <!-- As a form's Delete looks, and where it sits. -->
-              <div class="flex">
-                <foxy-internal-button
-                  theme="error"
-                  data-testid="remove-modifier"
-                  ?disabled=${locked}
-                  @click=${() => {
-                    // Doesn't wait for Save, and leaves the dialog nothing to show.
-                    // An inherited one is found by the modifier it started from.
-                    const at =
-                      kind === 'inherited'
-                        ? this.inherited.indexOf(this.__draftBase as ProductModifier)
-                        : this.__draftIndex;
-                    this.__draft = null;
-                    if (at !== null && at !== -1) this.__remove(kind, at);
-                    void this.__dialog?.hide(true);
-                  }}
-                >
-                  ${this.t('remove')}
-                </foxy-internal-button>
-              </div>
-            `
-          : ''}
+        ${kind === 'new'
+          ? ''
+          : removeButton({
+              testid: 'remove-modifier',
+              text: this.t('remove'),
+              disabled: locked,
+              onClick: () => {
+                // Doesn't wait for Save, and leaves the dialog nothing to show.
+                // An inherited one is found by the modifier it started from.
+                const at =
+                  kind === 'inherited'
+                    ? this.inherited.indexOf(this.__draftBase as ProductModifier)
+                    : this.__draftIndex;
+                this.__draft = null;
+                if (at !== null && at !== -1) this.__remove(kind, at);
+                void this.__dialog?.hide(true);
+              },
+            })}
       </div>
     `;
   }
@@ -571,25 +520,18 @@ export class InternalProductFormModifiersControl extends InternalControl {
 
     return html`
       <div class="grid">
-        <div class="leading-s mb-s flex items-center justify-between gap-s">
-          <p class="font-medium text-body text-l" data-testid="modifier-values-title">
-            ${this.t('values_label')}
-          </p>
-          ${values.length > 1 && !locked
-            ? html`
-                <foxy-internal-button
-                  theme="tertiary-inline"
-                  class="text-m"
-                  data-testid="modifier-values-edit-toggle"
-                  aria-pressed=${reordering ? 'true' : 'false'}
-                  @click=${() => this.__setValuesReordering(!reordering)}
-                >
-                  ${this.t(reordering ? 'done' : 'reorder')}
-                  ${inlineIcon(reordering ? 'done' : 'reorder', 'modifier-values-edit-toggle-icon')}
-                </foxy-internal-button>
-              `
-            : ''}
-        </div>
+        ${listTitle(
+          'modifier-values-title',
+          this.t('values_label'),
+          values.length > 1 && !locked
+            ? reorderToggle({
+                testid: 'modifier-values-edit-toggle',
+                reordering,
+                t: key => this.t(key),
+                onToggle: () => this.__setValuesReordering(!reordering),
+              })
+            : ''
+        )}
         <foxy-internal-summary-control
           infer=""
           data-testid="modifier-values"
@@ -639,37 +581,22 @@ export class InternalProductFormModifiersControl extends InternalControl {
                   : ''}
               </div>
             `;
-            if (locked) return row;
-            return html`
-              <foxy-swipe-actions class="pd-swipe" data-testid="modifier-value-swipe">
-                ${row}
-                <foxy-internal-button
-                  slot="action"
-                  theme="primary error"
-                  class="h-full rounded-none"
-                  data-testid="modifier-value-remove"
-                  aria-label=${this.t('remove_named', { name })}
-                  @click=${() => setValues(values.filter((_, i) => i !== index))}
-                >
-                  ${this.t('remove')}
-                </foxy-internal-button>
-              </foxy-swipe-actions>
-            `;
+            return swipeRow({
+              testid: 'modifier-value-swipe',
+              removeTestid: 'modifier-value-remove',
+              removeText: this.t('remove'),
+              removeLabel: this.t('remove_named', { name }),
+              locked,
+              onRemove: () => setValues(values.filter((_, i) => i !== index)),
+              content: row,
+            });
           })}
-          <div>
-            <button
-              type="button"
-              class="pd-row-button"
-              data-testid="add-modifier-value"
-              aria-haspopup="dialog"
-              ?disabled=${locked || values.length >= LIMITS.values}
-              @click=${(evt: Event) => this.__openValue(null, evt.currentTarget)}
-            >
-              <span class="text-primary font-medium">
-                ${this.t('add_value')} ${inlineIcon('add', 'add-modifier-value-icon')}
-              </span>
-            </button>
-          </div>
+          ${addRow({
+            testid: 'add-modifier-value',
+            text: this.t('add_value'),
+            disabled: locked || values.length >= LIMITS.values,
+            onClick: opener => this.__openValue(null, opener),
+          })}
         </foxy-internal-summary-control>
         ${error(`${path}.values`)
           ? html`<p class="text-s text-error" data-testid="modifier-values-error">
@@ -680,59 +607,36 @@ export class InternalProductFormModifiersControl extends InternalControl {
     `;
   }
 
-  /** A value's row while the values are reordered: the whole row is the drag handle. */
+  /** A value's row while the values are reordered. */
   private __renderSortableValue(
     value: ProductModifierValue,
     name: string,
     index: number,
     values: ProductModifierValue[]
   ) {
-    const shift = sortShift(index, this.__valueFrom, this.__valueOver);
-    const moveTo = async (to: number) => {
-      if (to < 0 || to >= values.length || !this.__draft) return;
-      this.__draft = { ...this.__draft, values: move(values, index, to) };
-      await this.updateComplete;
-      await this.__dialog?.updateComplete;
-      this.__dialogRoot
-        .querySelector<HTMLElement>(`[data-testid="modifier-value"][data-index="${to}"]`)
-        ?.focus();
-    };
-
-    return html`
-      <div
-        class="pd-sortable ${this.__valueFrom === null ? '' : 'pd-sorting'} ${this.__valueFrom ===
-        index
-          ? 'pd-dragging'
-          : ''}"
-        style=${shift ? `transform: translateY(calc(${shift} * (100% + 1px)))` : ''}
-        data-testid="modifier-value"
-        data-index=${index}
-        role="button"
-        tabindex="0"
-        aria-label=${`${name}. ${this.t('drag')}`}
-        title=${this.t('drag')}
-        draggable="true"
-        @dragstart=${(evt: DragEvent) => {
-          if (evt.dataTransfer) {
-            evt.dataTransfer.setData('text/plain', String(index));
-            evt.dataTransfer.effectAllowed = 'move';
-            evt.dataTransfer.setDragImage(evt.currentTarget as HTMLElement, 16, 16);
-          }
-          this.__valueFrom = index;
-        }}
-        @dragend=${this.__endValueDrag}
-        @keydown=${(evt: KeyboardEvent) => {
-          const step = evt.key === 'ArrowUp' ? -1 : evt.key === 'ArrowDown' ? 1 : 0;
-          if (!step) return;
-          evt.preventDefault();
-          void moveTo(index + step);
-        }}
-      >
-        <span class="pd-grip" aria-hidden="true">${GRIP_ICON}</span>
+    return sortableRow({
+      testid: 'modifier-value',
+      index,
+      name,
+      hint: this.t('drag'),
+      from: this.__valueFrom,
+      over: this.__valueOver,
+      onDragStart: () => (this.__valueFrom = index),
+      onDragEnd: this.__endValueDrag,
+      onMove: async to => {
+        if (to < 0 || to >= values.length || !this.__draft) return;
+        this.__draft = { ...this.__draft, values: move(values, index, to) };
+        await this.updateComplete;
+        await this.__dialog?.updateComplete;
+        this.__dialogRoot
+          .querySelector<HTMLElement>(`[data-testid="modifier-value"][data-index="${to}"]`)
+          ?.focus();
+      },
+      content: html`
         <span class="truncate">${name}</span>
         <span class="ml-auto text-s text-secondary">${this.__valueDetails(value)}</span>
-      </div>
-    `;
+      `,
+    });
   }
 
   // --- The value dialog ---
@@ -838,28 +742,19 @@ export class InternalProductFormModifiersControl extends InternalControl {
 
         ${isNew
           ? ''
-          : html`
-              <div class="flex">
-                <foxy-internal-button
-                  theme="error"
-                  data-testid="remove-modifier-value"
-                  ?disabled=${locked}
-                  @click=${() => {
-                    const values = this.__draft?.values ?? [];
-                    if (this.__draft) {
-                      this.__draft = {
-                        ...this.__draft,
-                        values: values.filter((_, i) => i !== index),
-                      };
-                    }
-                    this.__valueDraft = null;
-                    void this.__valueDialog?.hide(true);
-                  }}
-                >
-                  ${this.t('remove')}
-                </foxy-internal-button>
-              </div>
-            `}
+          : removeButton({
+              testid: 'remove-modifier-value',
+              text: this.t('remove'),
+              disabled: locked,
+              onClick: () => {
+                const values = this.__draft?.values ?? [];
+                if (this.__draft) {
+                  this.__draft = { ...this.__draft, values: values.filter((_, i) => i !== index) };
+                }
+                this.__valueDraft = null;
+                void this.__valueDialog?.hide(true);
+              },
+            })}
       </div>
     `;
   }
@@ -938,13 +833,7 @@ export class InternalProductFormModifiersControl extends InternalControl {
     this.__valueDraft = index === null ? { value: '' } : { ...values[index] };
     await this.updateComplete;
     await this.__valueDialog?.show((opener as HTMLElement | null) ?? undefined);
-    if (index === null) {
-      const row = this.__valueRoot.querySelector<HTMLElement & { renderRoot?: ShadowRoot }>(
-        '[data-testid="value-value"]'
-      );
-      await (row as unknown as { updateComplete?: Promise<unknown> } | null)?.updateComplete;
-      row?.renderRoot?.querySelector('input')?.focus();
-    }
+    if (index === null) await focusInput(this.__valueRoot, 'value-value');
   }
 
   private __canSaveValue(): boolean {
@@ -1010,13 +899,7 @@ export class InternalProductFormModifiersControl extends InternalControl {
 
   /** What is wrong at a path, as the merchant should see it now. */
   private __errorOf(errors: CatalogError[]) {
-    return (path: string): string | undefined => {
-      const found = errors.find(e => e.path === path);
-      if (!found) return undefined;
-      // A wrong value shows at once; a missing one only once the merchant is done with it.
-      const missing = found.code.endsWith('_required');
-      return missing && !isShown(path, this.__shown) ? undefined : this.t(found.code);
-    };
+    return errorAt(errors, this.__shown, key => this.t(key));
   }
 
   /** The first mistake shown in a modifier or value, for its row. */
@@ -1028,12 +911,7 @@ export class InternalProductFormModifiersControl extends InternalControl {
   }
 
   private readonly __handleFocusOut = (evt: Event) => {
-    const path = leftField(evt);
-    if (!path) return;
-    // Leaving the display name is done with the parameter name made from it, too.
-    const paths = path.endsWith('.label') ? [path, path.replace(/\.label$/, '.name')] : [path];
-    const added = paths.filter(p => !isShown(p, this.__shown));
-    if (added.length) this.__shown = [...this.__shown, ...added];
+    this.__shown = withLeftField(evt, this.__shown);
   };
 
   // --- Reordering ---
@@ -1156,12 +1034,7 @@ export class InternalProductFormModifiersControl extends InternalControl {
   }
 
   private __setOwn(modifiers: Own[]) {
-    const form = this.nucleon as ProductForm | null;
-    if (!form) return;
-    const definition = { ...form.form.definition };
-    if (modifiers.length) definition.modifiers = modifiers;
-    else delete definition.modifiers;
-    form.edit({ definition });
+    editDefinition(this.nucleon as ProductForm | null, 'modifiers', modifiers);
   }
 }
 

@@ -1,6 +1,8 @@
-import type { SVGTemplateResult, TemplateResult } from 'lit-html';
+import type { Data, ProductDefinition } from '../types';
+import type { LitElement } from 'lit-element';
+import type { TemplateResult } from 'lit-html';
 
-import { html, svg } from 'lit-html';
+import { html } from 'lit-html';
 
 /**
  * Whether what the merchant is done with covers `path`: a field they have left, an entry
@@ -16,45 +18,63 @@ export function leftField(evt: Event): string | undefined {
   return field?.dataset.field;
 }
 
-export const ACCEPTED_IMAGE_TYPES = 'image/jpeg,image/png,image/gif,image/webp';
-
-/** The grip that shows a row or tile can be dragged. */
-export const GRIP_ICON = html`
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 16 16"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.6"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01"></path>
-  </svg>
-`;
-
-export const PLACEHOLDER_IMAGE =
-  'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="40" height="40"%3E%3Crect width="40" height="40" fill="%23E8E8E8"/%3E%3C/svg%3E';
-
-/** What a preview loads: the small version of the image where there is one. */
-export function previewSrc(
-  src: string | undefined,
-  getThumbnailUrl: ((src: string) => string) | null | undefined
-): string {
-  if (!src) return PLACEHOLDER_IMAGE;
-  return getThumbnailUrl?.(src) || src;
+/**
+ * `shown` with the field a `focusout` event left, or `shown` itself when it has it already.
+ * Leaving a display name is done with the parameter name made from it, too.
+ */
+export function withLeftField(evt: Event, shown: string[]): string[] {
+  const path = leftField(evt);
+  if (!path) return shown;
+  const paths = path.endsWith('.label') ? [path, path.replace(/\.label$/, '.name')] : [path];
+  const added = paths.filter(p => !isShown(p, shown));
+  return added.length ? [...shown, ...added] : shown;
 }
 
-/** For a preview that fails: the image itself in place of its small version, then a placeholder. */
-export function previewFallback(src: string | undefined): (evt: Event) => void {
-  return evt => {
-    const img = evt.currentTarget as HTMLImageElement;
-    const tried = img.getAttribute('src');
-    if (tried === PLACEHOLDER_IMAGE) return;
-    img.setAttribute('src', src && tried !== src ? src : PLACEHOLDER_IMAGE);
+/**
+ * What is wrong at a path, as the merchant should see it now: a wrong value at once, a
+ * missing one only once the merchant is done with it.
+ */
+export function errorAt(
+  errors: readonly { path: string; code: string }[],
+  shown: readonly string[],
+  t: (key: string) => string
+): (path: string) => string | undefined {
+  return path => {
+    const found = errors.find(e => e.path === path);
+    if (!found) return undefined;
+    const missing = found.code.endsWith('_required');
+    return missing && !isShown(path, shown) ? undefined : t(found.code);
   };
+}
+
+/**
+ * Sets a field of the form's definition, or removes it when it's empty, which is what makes
+ * the product inherit it again. Empty is nothing, a blank string, a number that isn't one, or
+ * an empty list or object.
+ */
+export function editDefinition(
+  form: { form: Partial<Data>; edit(changes: Partial<Data>): void } | null,
+  key: keyof ProductDefinition,
+  value: unknown
+): void {
+  if (!form) return;
+  const definition = { ...(form.form.definition as ProductDefinition | undefined) };
+  const empty =
+    value === undefined ||
+    value === null ||
+    value === '' ||
+    (typeof value === 'number' && !Number.isFinite(value)) ||
+    (typeof value === 'object' && !Object.keys(value as Record<string, unknown>).length);
+  if (empty) delete definition[key];
+  else (definition as Record<string, unknown>)[key] = value;
+  form.edit({ definition } as Partial<Data>);
+}
+
+/** Focuses the input of the text row `testid` in `root`, once the row has drawn. */
+export async function focusInput(root: ParentNode, testid: string): Promise<void> {
+  const row = root.querySelector<LitElement>(`[data-testid="${testid}"]`);
+  await row?.updateComplete;
+  row?.renderRoot?.querySelector('input')?.focus();
 }
 
 /** "Price +79.50 · Weight +0.5" for the changes a value makes, or nothing. */
@@ -73,12 +93,6 @@ export function amountSummary(
     .join(' · ');
 }
 
-export function move<T>(list: T[], from: number, to: number): T[] {
-  const result = [...list];
-  result.splice(to, 0, ...result.splice(from, 1));
-  return result;
-}
-
 /** Sets `key` to `value`, or removes it when the value is empty. */
 export function withField<T>(item: T, key: string, value: unknown): T {
   const result = { ...item } as Record<string, unknown>;
@@ -92,23 +106,6 @@ export function parseWeight(value: string): number | string | undefined {
   if (value === '') return undefined;
   const number = Number(value);
   return Number.isFinite(number) ? number : value;
-}
-
-/** Plus, up and down arrows, a check and a pencil, drawn on the 16px grid the form's icons use. */
-export const INLINE_ICONS = {
-  add: 'M8 3v10M3 8h10',
-  reorder: 'M5 13V3M2.5 5.5 5 3l2.5 2.5M11 3v10M8.5 10.5 11 13l2.5-2.5',
-  done: 'M3 8.5 6.5 12 13 4.5',
-  details: 'M10 3.5 12.5 6 6 12.5H3.5V10z',
-  remove: 'M4.5 4.5 11.5 11.5M11.5 4.5 4.5 11.5',
-};
-
-/**
- * An icon after the words of an inline button: as tall as the letters, so the
- * line keeps its height, and stroked to match the button's medium weight.
- */
-export function inlineIcon(name: keyof typeof INLINE_ICONS, testid: string): SVGTemplateResult {
-  return svg`<svg class="pd-inline-icon" data-testid=${testid} viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${INLINE_ICONS[name]}></path></svg>`;
 }
 
 /**
@@ -168,28 +165,4 @@ export function enterSaves(dialog: () => { save: () => Promise<void> } | null): 
       void dialog()?.save();
     },
   };
-}
-
-/** As with images: how many rows a row slides while the row at `from` is dragged over `over`. */
-export function sortShift(index: number, from: number | null, over: number | null): number {
-  if (from === null || over === null) return 0;
-  if (index === from) return over - from;
-  if (from < index && index <= over) return -1;
-  if (over <= index && index < from) return 1;
-  return 0;
-}
-
-/**
- * The position a row dropped at `clientY` would take among `count` rows starting at `first`.
- * Reads the rows where they sit before sliding, so a row sliding under the pointer doesn't
- * change the answer.
- */
-// ponytail: assumes rows of one height, as images do; measure each row if a row grows.
-export function sortSlotAt(first: HTMLElement | null, clientY: number, count: number): number {
-  if (!first || count === 0) return 0;
-  const step = first.offsetHeight + 1; // A summary's rows are 1px apart.
-  // The slide as it is drawn now, part way through its transition or not.
-  const slide = new DOMMatrix(getComputedStyle(first).transform).m42;
-  const top = first.getBoundingClientRect().top - slide;
-  return Math.min(count - 1, Math.max(0, Math.floor((clientY - top) / step)));
 }

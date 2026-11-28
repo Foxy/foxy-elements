@@ -5,7 +5,7 @@ import type { Combination } from '../../catalog';
 
 import { InternalControl } from '../../../../internal/InternalControl/InternalControl';
 import { LIMITS, allCombinations, combinationKey } from '../../catalog';
-import { INLINE_ICONS, inlineIcon } from '../fields';
+import { INLINE_ICONS, inlineIcon } from '../rows';
 import { rowStyles } from '../styles';
 import { css, html, svg } from 'lit-element';
 

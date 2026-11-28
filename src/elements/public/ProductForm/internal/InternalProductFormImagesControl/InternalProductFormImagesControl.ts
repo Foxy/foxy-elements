@@ -5,14 +5,8 @@ import type { CSSResultArray, PropertyDeclarations, TemplateResult } from 'lit-e
 
 import { InternalControl } from '../../../../internal/InternalControl/InternalControl';
 import { ImageTooLargeError, isImageUrl } from '../../catalog';
-import {
-  ACCEPTED_IMAGE_TYPES,
-  GRIP_ICON,
-  inlineIcon,
-  move,
-  previewFallback,
-  previewSrc,
-} from '../fields';
+import { ACCEPTED_IMAGE_TYPES, previewFallback, previewSrc } from '../images';
+import { GRIP_ICON, inlineIcon, move, startDrag, swipeRow } from '../rows';
 import { rowStyles } from '../styles';
 import { classMap } from '../../../../../utils/class-map';
 import { css, html } from 'lit-element';
@@ -808,8 +802,13 @@ export class InternalProductFormImagesControl extends InternalControl {
       `;
     }
 
-    return html`
-      <foxy-swipe-actions class="pd-swipe" data-testid="image-swipe">
+    return swipeRow({
+      testid: 'image-swipe',
+      removeTestid: 'image-remove',
+      removeText: this.t('delete'),
+      locked,
+      onRemove: () => this.__changeImages(images.filter((_, i) => i !== index)),
+      content: html`
         <div
           class="pd-image pd-viewing"
           data-testid="image"
@@ -824,17 +823,8 @@ export class InternalProductFormImagesControl extends InternalControl {
             ${content}
           </button>
         </div>
-        <foxy-internal-button
-          slot="action"
-          theme="primary error"
-          class="h-full rounded-none"
-          data-testid="image-remove"
-          @click=${() => this.__changeImages(images.filter((_, i) => i !== index))}
-        >
-          ${this.t('delete')}
-        </foxy-internal-button>
-      </foxy-swipe-actions>
-    `;
+      `,
+    });
   }
 
   /**
@@ -880,13 +870,8 @@ export class InternalProductFormImagesControl extends InternalControl {
         data-testid="image-tile"
         draggable=${reorderable ? 'true' : 'false'}
         @dragstart=${(evt: DragEvent) => {
-          if (evt.dataTransfer) {
-            // Firefox starts a drag only when it carries data.
-            evt.dataTransfer.setData('text/plain', String(index));
-            evt.dataTransfer.effectAllowed = 'move';
-            const tile = evt.currentTarget as HTMLElement;
-            evt.dataTransfer.setDragImage(tile, tile.offsetWidth / 2, tile.offsetHeight / 2);
-          }
+          const tile = evt.currentTarget as HTMLElement;
+          startDrag(evt, index, tile, tile.offsetWidth / 2, tile.offsetHeight / 2);
           this.__dragFrom = index;
           this.__dragOver = index;
         }}
