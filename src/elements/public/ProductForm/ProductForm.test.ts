@@ -1282,20 +1282,21 @@ describe('ProductForm', () => {
       expect(weight().label).to.equal('general.weight.label_in');
     });
 
-    it('explains the list price, and the price only for a product that inherits one', async () => {
+    it('explains the list price behind a (?) icon, and the price not at all', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const control = (infer: string) =>
         element.renderRoot.querySelector(
           `foxy-internal-number-control[infer="${infer}"]`
         ) as HTMLElement & { helperText: string };
       expect(control('list-price').helperText).to.equal('helper_text');
+      expect(control('list-price')).to.have.attribute('helper-text-as-tooltip');
       expect(control('price').helperText).to.equal('');
       element.parentProduct = {
         product_type: 'template',
         compiled_definition: { name: 'Coffee', price: 18.75 },
       } as unknown as Data;
       await element.requestUpdate();
-      expect(control('price').helperText).to.equal('general.price.help');
+      expect(control('price').helperText, 'not even when it inherits one').to.equal('');
       expect(element.renderRoot.querySelector('foxy-internal-product-form-help')).to.not.exist;
     });
 
@@ -4179,6 +4180,60 @@ describe('ProductForm', () => {
         false,
       ]);
       expect(byTestId(root, 'snippet')[0].textContent).to.contain('<foxy-product-form ');
+    });
+
+    it("fills a new product's placeholders from the template picked, and empties them when it goes", async () => {
+      const router = createRouter();
+      const element = await fixture<ProductForm>(html`
+        <foxy-product-form
+          parent="https://demo.api/hapi/products"
+          @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
+        >
+        </foxy-product-form>
+      `);
+      const template = await getTestData<Data>('https://demo.api/hapi/products/4', router);
+      expect(template.product_type, 'the demo template').to.equal('template');
+      const picker = element.renderRoot.querySelector(
+        'foxy-internal-resource-picker-control[infer="template"]'
+      ) as HTMLElement & { getValue: () => string | undefined; setValue: (href: string) => void };
+      const name = () =>
+        (
+          element.renderRoot.querySelector('[infer="name"]') as HTMLElement & {
+            placeholder: string;
+          }
+        ).placeholder;
+      const before = name();
+
+      picker.setValue('https://demo.api/hapi/products/4');
+      expect(picker.getValue(), 'its href beside the list').to.equal(
+        'https://demo.api/hapi/products/4'
+      );
+      await waitUntil(() => element.parentProduct?.sku === template.sku, 'the template loads');
+      await element.requestUpdate();
+      expect(name()).to.equal(template.definition.name);
+      expect(
+        await getByTestId(element, 'inheritance-note'),
+        'named in its row under Type, not above the form'
+      ).to.not.exist;
+
+      picker.setValue('');
+      await element.requestUpdate();
+      await element.requestUpdate();
+      expect(element.parentProduct, 'nothing to inherit').to.be.null;
+      expect(name()).to.equal(before);
+    });
+
+    it("finds a template beside a store's product list as well", async () => {
+      const element = await fixture<ProductForm>(html`
+        <foxy-product-form parent="https://demo.api/hapi/stores/0/products?limit=5">
+        </foxy-product-form>
+      `);
+      element.edit({ inherit_from_id: 4 });
+      await element.requestUpdate();
+      const picker = element.renderRoot.querySelector(
+        'foxy-internal-resource-picker-control[infer="template"]'
+      ) as HTMLElement & { getValue: () => string | undefined };
+      expect(picker.getValue()).to.equal('https://demo.api/hapi/products/4');
     });
 
     it('searches the template picker by SKU', async () => {

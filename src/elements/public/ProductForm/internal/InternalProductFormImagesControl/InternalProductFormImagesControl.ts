@@ -434,7 +434,9 @@ export class InternalProductFormImagesControl extends InternalControl {
   renderControl(): TemplateResult {
     const form = this.nucleon as ProductForm | null;
     const images = this.__images;
-    const inherited = form?.data?.compiled_definition?.images ?? [];
+    // What its parent or template has, which it uses while it has none: before a save too.
+    const parent = form?.parentProduct;
+    const inherited = (parent?.compiled_definition ?? parent?.definition)?.images ?? [];
     const locked = this.disabled || this.readonly;
     // A product that isn't created yet keeps the files, and its save uploads them.
     const isNew = !form?.data;

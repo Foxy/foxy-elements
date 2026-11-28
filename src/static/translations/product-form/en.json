@@ -24,7 +24,6 @@
       "done": "Copied to clipboard"
     }
   },
-  "inheritance_note_template": "Uses the template {{product}}. Empty fields show what it inherits from there.",
   "inheritance_note_parent": "A variant of {{product}}. Empty fields show what it inherits from there.",
   "general": {
     "label": "General",
@@ -54,8 +53,7 @@
       "placeholder": "0.00",
       "helper_text": "",
       "v8n_negative": "Must be zero or greater.",
-      "label_in": "Price ({{currency}})",
-      "help": "A price or list price set here replaces all the pricing this product would inherit."
+      "label_in": "Price ({{currency}})"
     },
     "list-price": {
       "label": "List price",

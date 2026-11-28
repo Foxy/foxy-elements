@@ -295,6 +295,9 @@ export class ProductForm extends Base<Data> {
   /** The SKUs the merchant agreed to delete, so a further removal asks again. */
   private __deleteConfirmed = '';
 
+  /** The `inherit_from_id` the form last had, so only a change to it loads a template. */
+  private __seenInheritFrom: number | null | undefined = undefined;
+
   private readonly __kindGetValue = () =>
     this.form.product_type === 'template' ? 'template' : 'standalone';
 
@@ -304,10 +307,15 @@ export class ProductForm extends Base<Data> {
     else this.edit({ product_type: 'standalone' });
   };
 
+  // A product's href is /products/{id}, whether the list is /products or /stores/{id}/products.
   private readonly __templateGetValue = () => {
     const id = this.form.inherit_from_id;
     const products = this.__productsHref;
-    return id && products ? new URL(`../../products/${id}`, products).toString() : undefined;
+    if (!id || !products) return undefined;
+    const url = new URL(products);
+    url.search = '';
+    url.pathname = `${url.pathname.replace(/(\/stores\/[^/]+)?\/products\/?$/, '')}/products/${id}`;
+    return url.toString();
   };
 
   private readonly __templateSetValue = (href: string) => {
@@ -328,8 +336,13 @@ export class ProductForm extends Base<Data> {
     if (!id) return undefined;
     const self = this.data?._links.self.href;
     if (self) return new URL(`../product_collections/${id}`, self).toString();
-    if (this.productCollections)
-      return new URL(`../../product_collections/${id}`, this.productCollections).toString();
+    if (!this.productCollections) return undefined;
+    // The list is /product_collections or /stores/{id}/product_collections.
+    const url = new URL(this.productCollections);
+    url.search = '';
+    const base = url.pathname.replace(/(\/stores\/[^/]+)?\/product_collections\/?$/, '');
+    url.pathname = `${base}/product_collections/${id}`;
+    return url.toString();
   };
 
   // By path, so that each collection follows its parent in the picker.
@@ -514,14 +527,13 @@ export class ProductForm extends Base<Data> {
 
     return html`
       ${this.renderHeader()}
-      ${parent
+      ${parent && parent.product_type !== 'template'
         ? html`
+            <!-- A variant names its parent. A template is named in its own row under Type. -->
             <p class="text-s text-secondary leading-s" data-testid="inheritance-note">
               <foxy-i18n
                 infer=""
-                key=${parent.product_type === 'template'
-                  ? 'inheritance_note_template'
-                  : 'inheritance_note_parent'}
+                key="inheritance_note_parent"
                 .options=${{ product: this.__parentLabel }}
               >
               </foxy-i18n>
@@ -605,7 +617,7 @@ export class ProductForm extends Base<Data> {
               property="definition.price"
               placeholder=${ifDefined(inherited?.price?.toString() ?? undefined)}
               .label=${this.__currencyLabel('general.price.label_in')}
-              .helperText=${this.parentProduct ? this.t('general.price.help') : ''}
+              .helperText=${''}
               .setValue=${(value: number) => this.__setDefinitionNumber('price', value)}
             >
             </foxy-internal-number-control>
@@ -613,6 +625,7 @@ export class ProductForm extends Base<Data> {
             <foxy-internal-number-control
               layout="summary-item"
               infer="list-price"
+              helper-text-as-tooltip
               min="0"
               property="definition.list_price"
               placeholder=${ifDefined(inherited?.list_price?.toString() ?? undefined)}
@@ -971,6 +984,37 @@ export class ProductForm extends Base<Data> {
     }
     this.__showOrLeave('delete-confirmation');
     this.__keepFromAutofill();
+    this.__syncTemplate();
+  }
+
+  /**
+   * Keeps `parentProduct` the template picked, so its values show as placeholders as
+   * soon as it's chosen: picked, changed, cleared or undone, before a save. Only a
+   * change to `inherit_from_id` does this, so a `parentProduct` set from outside stays,
+   * and a variant's parent is left alone.
+   */
+  private __syncTemplate() {
+    const id = this.form.inherit_from_id ?? null;
+    if (id === this.__seenInheritFrom) return;
+    const first = this.__seenInheritFrom === undefined;
+    this.__seenInheritFrom = id;
+    if (first || this.__isVariant) return;
+
+    const href = this.parentProduct?._links?.self?.href;
+    if (id === (href ? getResourceId(href) : null)) return;
+    if (id === null) {
+      this.parentProduct = null;
+      return;
+    }
+
+    const templateHref = this.__templateGetValue();
+    if (!templateHref) return;
+    this._fetch<Data>(templateHref)
+      .then(template => {
+        // Another may have been picked while this one loaded.
+        if ((this.form.inherit_from_id ?? null) === id) this.parentProduct = template;
+      })
+      .catch(() => void 0);
   }
 
   /**
@@ -1871,7 +1915,9 @@ export class ProductForm extends Base<Data> {
 
   /** Field placeholders show what an empty field inherits. */
   private get __inherited(): ProductDefinition | undefined {
-    return this.parentProduct?.compiled_definition as ProductDefinition | undefined;
+    // Its own definition when the parent comes without the compiled one, as options do.
+    const parent = this.parentProduct;
+    return (parent?.compiled_definition ?? parent?.definition) as ProductDefinition | undefined;
   }
 
   /**
