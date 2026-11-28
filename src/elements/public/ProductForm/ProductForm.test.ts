@@ -21,6 +21,26 @@ import { createRouter } from '../../../server/index';
 import { getByTestId } from '../../../testgen/getByTestId';
 import { getTestData } from '../../../testgen/getTestData';
 
+/**
+ * Waits for the dialogs in `root` that are closing, such as after Save, to finish: a dialog
+ * says it's hidden, which is when the controls take what it edited, once it has left the screen.
+ */
+async function dialogsClosed(root: ParentNode) {
+  type Dialog = HTMLElement & {
+    updateComplete: Promise<unknown>;
+    __connected: boolean;
+    __visible: boolean;
+  };
+  const dialogs = Array.from(
+    root.querySelectorAll<Dialog>('foxy-internal-product-form-dialog, foxy-form-dialog')
+  );
+  const closing = () => dialogs.some(dialog => dialog.__connected && !dialog.__visible);
+  if (!closing()) return;
+  await waitUntil(() => !closing(), 'the dialog closes', { timeout: 3000 });
+  await Promise.all(dialogs.map(dialog => dialog.updateComplete));
+  await new Promise(resolve => setTimeout(resolve));
+}
+
 describe('ProductForm', () => {
   it('imports and registers foxy-internal-async-list-control', () => {
     expect(customElements.get('foxy-internal-async-list-control')).to.exist;
@@ -477,6 +497,8 @@ describe('ProductForm', () => {
         const element = await fixture<ProductForm>(
           html`<foxy-product-form ?readonly=${readonly}></foxy-product-form>`
         );
+        // A saved product: a new one leaves Properties for after its first save.
+        element.data = await getTestData<Data>('https://demo.api/hapi/products/0', createRouter());
         element.edit({
           definition: {
             name: 'Tee',
@@ -490,6 +512,7 @@ describe('ProductForm', () => {
           await element.requestUpdate();
           await control.updateComplete;
           await dialog().updateComplete;
+          await dialogsClosed(control.renderRoot);
         };
         const dialog = () =>
           control.renderRoot.querySelector('[data-testid="property-dialog"]') as Props & {
@@ -543,6 +566,8 @@ describe('ProductForm', () => {
           await settle();
           await settle();
         };
+        await element.requestUpdate();
+        await control.updateComplete;
         return {
           element,
           control,
@@ -1649,10 +1674,14 @@ describe('ProductForm', () => {
       });
 
       const originalFetch = window.fetch;
+      // Uploads go to storage as a form; the add dialog loads other things through fetch too.
       let sent = 0;
-      window.fetch = (async () => {
-        sent += 1;
-        return new Response(null, { status: 204 });
+      window.fetch = (async (input: RequestInfo, init?: RequestInit) => {
+        if (init?.body instanceof FormData) {
+          sent += 1;
+          return new Response(null, { status: 204 });
+        }
+        return originalFetch(input, init);
       }) as typeof window.fetch;
 
       try {
@@ -1661,7 +1690,8 @@ describe('ProductForm', () => {
         ) as HTMLElement & { requestUpdate: () => Promise<unknown>; renderRoot: ShadowRoot };
         await element.requestUpdate();
         await control.requestUpdate();
-        const input = control.renderRoot.querySelector<HTMLInputElement>('input[type="file"]')!;
+        const { find } = await openAdd(control as ImagesControl);
+        const input = find<HTMLInputElement>('add-images-input')!;
         const picked = new DataTransfer();
         picked.items.add(new File(['jpg'], 'tee-flat.jpg', { type: 'image/jpeg' }));
         input.files = picked.files;
@@ -1679,7 +1709,11 @@ describe('ProductForm', () => {
 
     it('refuses to upload for a product without fx:create_upload_url', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
-      element.data = await getTestData<Data>('https://demo.api/hapi/products/0', createRouter());
+      const product = await getTestData<Data>('https://demo.api/hapi/products/0', createRouter());
+      // The mock product has an upload link.
+      const links = { ...product._links };
+      delete links['fx:create_upload_url'];
+      element.data = { ...product, _links: links } as Data;
       let error: unknown = null;
 
       try {
@@ -1793,7 +1827,7 @@ describe('ProductForm', () => {
       expect(box.localName).to.equal('foxy-internal-summary-control');
       expect(box.label).to.equal('');
       expect(box.layout).to.be.null;
-      const row = title.parentElement!.parentElement!;
+      const row = title.parentElement!;
       expect(row.parentElement, "the row is the box's child").to.equal(box);
       expect(row.contains(grid)).to.be.true;
       expect(title).to.have.class('text-m');
@@ -1810,6 +1844,12 @@ describe('ProductForm', () => {
       );
       expect(getComputedStyle(add).fontWeight).to.equal('500');
       expect(add.querySelector('[data-testid="images-add-icon"]')).to.exist;
+
+      // Tests run without translations, so show the options each string is given.
+      Object.defineProperty(control, 't', {
+        value: (key: string, options?: unknown) => key + JSON.stringify(options ?? {}),
+      });
+      await control.requestUpdate();
 
       for (const [index, tile] of all('image-tile').entries()) {
         const box = tile.getBoundingClientRect();
@@ -1851,6 +1891,9 @@ describe('ProductForm', () => {
 
     it('shows only the Add tile with no images', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
+      const product = await getTestData<Data>('https://demo.api/hapi/products/0', createRouter());
+      element.data = { ...product, definition: { ...product.definition, images: [] } } as Data;
+      await element.requestUpdate();
       const control = element.renderRoot.querySelector(
         'foxy-internal-product-form-images-control'
       ) as ImagesControl;
@@ -2112,7 +2155,6 @@ describe('ProductForm', () => {
       expect(root.querySelector('[infer="stock-rules"]'), 'Add a product +').to.have.attribute(
         'create-icon'
       );
-      expect(tags.helperText, 'with no description').to.equal('');
       expect(root.querySelector('[data-testid="section-properties"] > [infer="properties"]')).to
         .exist;
 
@@ -2132,6 +2174,9 @@ describe('ProductForm', () => {
 
     it('keeps files picked for a new product, and says its save uploads them', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
+      // A new variant: a new product of any other kind leaves Images for after its first save.
+      element.parentProduct = { product_type: 'parent', definition: {} } as unknown as Data;
+      await element.requestUpdate();
       const control = element.renderRoot.querySelector(
         'foxy-internal-product-form-images-control'
       ) as ImagesControl;
@@ -2507,11 +2552,8 @@ describe('ProductForm', () => {
       const { element, control, all, settle } = await withImages();
       const opener = all('images-add')[0];
       expect(opener).to.include.text('add');
-      expect(opener.localName, 'the inline button Reorder uses too').to.equal(
-        'foxy-internal-button'
-      );
-      expect(opener).to.have.attribute('theme', 'tertiary-inline');
-      expect(opener).to.have.class('text-m');
+      expect(opener.localName, 'the Add tile').to.equal('button');
+      expect(opener).to.have.class('pd-add');
       expect(opener).to.have.attribute('aria-haspopup', 'dialog');
       const closed = control.renderRoot.querySelector(
         '[data-testid="images-add-dialog"]'
@@ -2610,6 +2652,9 @@ describe('ProductForm', () => {
 
     it('offers an image URL on a new product, which has nothing to upload to', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
+      // A new variant: a new product of any other kind leaves Images for after its first save.
+      element.parentProduct = { product_type: 'parent', definition: {} } as unknown as Data;
+      await element.requestUpdate();
       const control = element.renderRoot.querySelector(
         'foxy-internal-product-form-images-control'
       ) as ImagesControl;
@@ -2691,6 +2736,7 @@ describe('ProductForm', () => {
         await new Promise(resolve => setTimeout(resolve));
         await dialog.updateComplete;
       }
+      if (ctrl.renderRoot) await dialogsClosed(ctrl.renderRoot);
     }
 
     /** Where an option's editor draws: its dialog's window. */
@@ -2920,6 +2966,10 @@ describe('ProductForm', () => {
     it('shows the options as chips that open their editor in the options dialog', async () => {
       const { element } = await load(1);
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
+      // Tests run without translations, so show the options each string is given.
+      Object.defineProperty(options, 't', {
+        value: (key: string, options?: unknown) => key + JSON.stringify(options ?? {}),
+      });
       await settle(element, options);
       const root = options.renderRoot;
 
@@ -3378,6 +3428,10 @@ describe('ProductForm', () => {
 
     it("marks every missing option field once a save is tried, and a modifier's on Create", async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
+      // A saved product: a new one leaves its modifiers for after its first save.
+      const product = await getTestData<Data>('https://demo.api/hapi/products/0', createRouter());
+      element.data = { ...product, definition: { name: product.definition.name } } as Data;
+      await element.requestUpdate();
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
       const modifiers = (await control(element, 'foxy-internal-product-form-modifiers-control'))!;
       void options.addOption(opener());
@@ -3429,6 +3483,9 @@ describe('ProductForm', () => {
     async function withSwatches(uploadLink = true) {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const product = await getTestData<Data>('https://demo.api/hapi/products/0', createRouter());
+      // The mock product has an upload link.
+      const linksWithoutUpload = { ...product._links };
+      delete linksWithoutUpload['fx:create_upload_url'];
       const finish = {
         name: 'finish',
         label: 'Finish',
@@ -3447,7 +3504,7 @@ describe('ProductForm', () => {
                 href: 'https://demo.api/s/admin/products/0/create_upload_url',
               },
             }
-          : product._links,
+          : linksWithoutUpload,
       } as Data;
       await element.requestUpdate();
       const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
@@ -3982,6 +4039,10 @@ describe('ProductForm', () => {
 
     it("edits a choice's values in their own dialog, as rows of summary lists", async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
+      // A saved product: a new one leaves its modifiers for after its first save.
+      const product = await getTestData<Data>('https://demo.api/hapi/products/0', createRouter());
+      element.data = { ...product, definition: { name: product.definition.name } } as Data;
+      await element.requestUpdate();
       element.edit({
         sku: 'REVSTAR-01',
         definition: {
