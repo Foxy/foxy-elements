@@ -24,6 +24,8 @@
       "done": "Copied to clipboard"
     }
   },
+  "new_product_note": "Once the product is created, you can add images, properties, modifiers, variants and stock, and its brand and codes.",
+  "new_template_note": "Once the product template is created, you can add images, properties, modifiers and starting stock, and its brand and codes.",
   "inheritance_note_parent": "A variant of {{product}}. Empty fields show what it inherits from there.",
   "general": {
     "label": "General",

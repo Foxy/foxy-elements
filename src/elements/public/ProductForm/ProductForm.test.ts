@@ -285,6 +285,72 @@ describe('ProductForm', () => {
         .not.exist;
     });
 
+    it('starts a new product with its basics and catalog place, and shows the rest once saved', async () => {
+      const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
+      const root = element.renderRoot;
+      const shown = (el: Element | null) => !!el && getComputedStyle(el).display !== 'none';
+      const control = (infer: string) => root.querySelector(`[infer="${infer}"]`);
+      const section = (key: string) => root.querySelector(`[data-testid="section-${key}"]`);
+      const rows = ['kind', 'template', 'name', 'sku', 'price', 'description'];
+      const catalog = ['category', 'collection', 'hidden'];
+      const later = ['list-price', 'weight', 'brand', 'images'];
+      const laterSections = ['properties', 'modifiers', 'variants', 'inventory'];
+
+      const check = async (isNew: boolean) => {
+        for (const infer of later) {
+          await waitUntil(
+            () => shown(control(infer)) !== isNew,
+            `${infer} ${isNew ? 'hidden' : 'shown'}`
+          );
+        }
+        for (const key of laterSections) {
+          expect(shown(section(key)), key).to.equal(!isNew);
+        }
+        for (const infer of [...rows.slice(1), ...catalog]) {
+          expect(shown(control(infer)), infer).to.be.true;
+        }
+        expect(shown(section('catalog'))).to.be.true;
+      };
+
+      await check(true);
+      expect(shown(control('kind')), 'a new product picks its type').to.be.true;
+      type Section = HTMLElement & { label: string; helperText: string };
+      const catalogSection = () => section('catalog') as Section;
+      expect(catalogSection().label, 'no title while new').to.equal('');
+      expect(catalogSection().helperText).to.equal('');
+      const note = () => root.querySelector('[data-testid="new-product-note"]');
+      expect(note(), 'says what comes after the first save').to.include.text('new_product_note');
+      expect(note(), 'as an info notice').to.have.attribute('role', 'note');
+      expect(note()).to.have.class('bg-primary-10');
+      expect(note()!.nextElementSibling, 'at the bottom, above the buttons').to.have.property(
+        'localName',
+        'foxy-internal-timestamps-control'
+      );
+      element.edit({ product_type: 'template' });
+      await element.requestUpdate();
+      expect(note()).to.include.text('new_template_note');
+      element.edit({ product_type: 'standalone' });
+      await element.requestUpdate();
+
+      // Once saved, the whole form.
+      element.data = await getTestData<Data>('https://demo.api/hapi/products/0', createRouter());
+      element.href = 'https://demo.api/hapi/products/0';
+      await element.requestUpdate();
+      await check(false);
+      expect(catalogSection().label).to.equal('sections.catalog.title');
+      expect(catalogSection().helperText).to.equal('sections.catalog.description');
+      expect(note(), 'nothing left to wait for').to.not.exist;
+
+      // A new variant needs its options, images and stock from the start.
+      const variant = await fixture<ProductForm>(html`
+        <foxy-product-form
+          .parentProduct=${{ product_type: 'parent', compiled_definition: {} } as unknown as Data}
+        ></foxy-product-form>
+      `);
+      expect(variant.hiddenSelector.matches('images', true)).to.be.false;
+      expect(variant.hiddenSelector.matches('inventory', true)).to.be.false;
+    });
+
     it('renders each section as an always-open section summary, titled but for general and the lists', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const sections = Array.from(
@@ -309,7 +375,8 @@ describe('ProductForm', () => {
       for (const section of sections) {
         const key = section.dataset.testid!.replace('section-', '');
         // General is the product itself; the lists draw their own titles, as images do.
-        const titled = !['general', 'modifiers', 'properties'].includes(key);
+        // Catalog is untitled while the product is new, as it is here.
+        const titled = !['general', 'modifiers', 'properties', 'catalog'].includes(key);
         // Every title has a description under it.
         const described = titled;
         expect(section).to.have.attribute('layout', 'section');

@@ -34,7 +34,7 @@ import {
 import { TranslatableMixin } from '../../../mixins/translatable';
 import { InternalForm } from '../../internal/InternalForm/InternalForm';
 import { ifDefined } from 'lit-html/directives/if-defined';
-import { html } from 'lit-html';
+import { html, svg } from 'lit-html';
 import { css } from 'lit-element';
 import {
   DEFAULT_LOW_STOCK_THRESHOLD,
@@ -59,6 +59,22 @@ type SectionKey =
   | 'storefront'
   | 'properties'
   | 'catalog';
+
+/**
+ * What a new product leaves for after its first save: rows by their path, sections by
+ * their key. It keeps Type, Template, Name, SKU, Price, Description, Item category,
+ * Collection and Hide from the catalog.
+ */
+const NEW_PRODUCT_HIDDEN = [
+  'general:list-price',
+  'general:weight',
+  'general:brand',
+  'images',
+  'properties',
+  'modifiers',
+  'variants',
+  'inventory',
+];
 
 /** Codes that identify the product in feeds and search. */
 const IDENTIFIERS = ['brand', 'gtin', 'mpn'] as const;
@@ -128,6 +144,12 @@ export class ProductForm extends Base<Data> {
            its own inline display on every update. */
         [data-testid='variant-dialog'] {
           display: contents;
+        }
+
+        /* A section the form leaves out for now. A stylesheet, since a control resets its own
+           inline display on every update. */
+        .pd-section-hidden {
+          display: none;
         }
 
         /* Groups in a section as far apart as the sections are: the section's own grid puts
@@ -467,6 +489,13 @@ export class ProductForm extends Base<Data> {
     // These sub-collections need the saved product's links.
     if (!this.href) {
       alwaysMatch.unshift('tags', 'stock-rules', 'template-products');
+    }
+
+    // A new product starts with what it is and where it sits in the catalog; the rest
+    // comes once it's saved. A new variant needs its options, images and stock, so it
+    // keeps them.
+    if (this.__isNewProduct) {
+      alwaysMatch.unshift(...NEW_PRODUCT_HIDDEN);
     }
 
     return new (super.hiddenSelector.constructor as new (s: string) => BooleanSelector)(
@@ -868,7 +897,8 @@ export class ProductForm extends Base<Data> {
                 >
                 </foxy-internal-async-list-control>
               `}
-        `
+        `,
+        !this.__isNewProduct
       )}
       ${this.__renderSection(
         'inventory',
@@ -939,6 +969,21 @@ export class ProductForm extends Base<Data> {
             `,
             false
           )}
+      ${this.__isNewProduct
+        ? html`
+            <!-- What waits for the first save, so the short form doesn't look like all there is.
+                 An info notice, as the template config form's. -->
+            <div
+              role="note"
+              class="flex items-start rounded bg-primary-10 text-body leading-s"
+              style="gap: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px); padding: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)"
+              data-testid="new-product-note"
+            >
+              ${svg`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" class="flex-shrink-0 text-primary" style="width: 1.25em; height: calc(1em * var(--lumo-line-height-s))"><path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.253a.25.25 0 0 1 .244.304l-.459 2.066A1.75 1.75 0 0 0 10.747 15H11a.75.75 0 0 0 0-1.5h-.253a.25.25 0 0 1-.244-.304l.459-2.066A1.75 1.75 0 0 0 9.253 9H9Z" clip-rule="evenodd" /></svg>`}
+              <p>${this.t(isTemplate ? 'new_template_note' : 'new_product_note')}</p>
+            </div>
+          `
+        : ''}
       ${super.renderBody()} ${this.__renderDeleteConfirmation()}
     `;
   }
@@ -1605,7 +1650,7 @@ export class ProductForm extends Base<Data> {
       <foxy-internal-summary-control
         infer=""
         layout="section"
-        class="pd-section"
+        class="pd-section ${this.hiddenSelector.matches(key, true) ? 'pd-section-hidden' : ''}"
         data-testid="section-${key}"
         label=${titled ? this.t(`sections.${key}.title`) : ''}
         helper-text=${described ? this.t(`sections.${key}.description`) : ''}
@@ -1874,6 +1919,11 @@ export class ProductForm extends Base<Data> {
   /** A variant, saved or new, of a parent rather than a product using a template. */
   private get __isVariant(): boolean {
     return this.__isVariantForm(this.form);
+  }
+
+  /** A product not saved yet that isn't a variant, which starts with its basics alone. */
+  private get __isNewProduct(): boolean {
+    return !this.href && !this.data && !this.__isVariant;
   }
 
   private __isVariantForm(form: Partial<Data>): boolean {
