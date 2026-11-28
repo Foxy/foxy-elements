@@ -4,7 +4,6 @@ import type { NucleonV8N } from '../NucleonElement/types';
 import type { BooleanSelector, Resource } from '@foxy.io/sdk/core';
 import type { Rels } from '@foxy.io/sdk/backend';
 import type { ListedCollection } from '../ProductList/listing';
-import type { DescriptionPreview } from './internal/InternalProductFormDescriptionPreviewControl/InternalProductFormDescriptionPreviewControl';
 import type { FormDialog } from '../FormDialog/FormDialog';
 import type {
   Data,
@@ -16,21 +15,38 @@ import type {
   QueuedImage,
 } from './types';
 import type { Combination } from './catalog';
+import type { LoadedVariants } from './internal/variants';
 
 import { getResourceId } from '@foxy.io/sdk/core';
 import {
-  ImageTooLargeError,
   LIMITS,
   MAX_IMAGE_BYTES,
   combinationKey,
   defaultSkuPattern,
-  isRemoval,
   mergeModifiers,
   skuForCombination,
   skuPatternError,
   validateModifiers,
   validateOptions,
 } from './catalog';
+import {
+  inheritedCategory,
+  inheritedDefinition,
+  inheritedModifiers,
+  listPricePlaceholder,
+  previewProduct,
+  resetDefinition,
+  savedModifiers,
+} from './internal/inheritance';
+import {
+  addsOption,
+  declaredCombination,
+  lostVariants,
+  remadeCombinations,
+  variantsToDelete,
+} from './internal/variants';
+import { cartHost, itemHref, orderedByPath, withParams } from './internal/links';
+import { uploadImage } from './internal/upload';
 import { TranslatableMixin } from '../../../mixins/translatable';
 import { InternalForm } from '../../internal/InternalForm/InternalForm';
 import { ifDefined } from 'lit-html/directives/if-defined';
@@ -74,9 +90,6 @@ const NEW_PRODUCT_HIDDEN = [
   'variants',
   'inventory',
 ];
-
-/** Fields the API replaces as one when a product sets any of them. */
-const PRICING_GROUP = ['price', 'list_price', 'prices', 'list_prices'];
 
 /** Codes that identify the product in feeds and search. */
 const IDENTIFIERS = ['brand', 'gtin', 'mpn'] as const;
@@ -307,7 +320,7 @@ export class ProductForm extends Base<Data> {
   private __store: Resource<Rels.Store> | null = null;
 
   /** The active variants of a product that has any, with the options they were loaded for. */
-  private __variants: { options: ProductOption[]; list: Data[] } | null = null;
+  private __variants: LoadedVariants | null = null;
 
   /** Stops following changes to the variants made in their own dialogs. */
   private __untrackVariants: (() => void) | null = null;
@@ -330,15 +343,10 @@ export class ProductForm extends Base<Data> {
     else this.edit({ product_type: 'standalone' });
   };
 
-  // A product's href is /products/{id}, whether the list is /products or /stores/{id}/products.
   private readonly __templateGetValue = () => {
     const id = this.form.inherit_from_id;
     const products = this.__productsHref;
-    if (!id || !products) return undefined;
-    const url = new URL(products);
-    url.search = '';
-    url.pathname = `${url.pathname.replace(/(\/stores\/[^/]+)?\/products\/?$/, '')}/products/${id}`;
-    return url.toString();
+    return id && products ? itemHref(products, 'products', id) : undefined;
   };
 
   private readonly __templateSetValue = (href: string) => {
@@ -359,25 +367,13 @@ export class ProductForm extends Base<Data> {
     if (!id) return undefined;
     const self = this.data?._links.self.href;
     if (self) return new URL(`../product_collections/${id}`, self).toString();
-    if (!this.productCollections) return undefined;
-    // The list is /product_collections or /stores/{id}/product_collections.
-    const url = new URL(this.productCollections);
-    url.search = '';
-    const base = url.pathname.replace(/(\/stores\/[^/]+)?\/product_collections\/?$/, '');
-    url.pathname = `${base}/product_collections/${id}`;
-    return url.toString();
+    const list = this.productCollections;
+    return list ? itemHref(list, 'product_collections', id) : undefined;
   };
 
   // By path, so that each collection follows its parent in the picker.
   private get __collectionsHref(): string | undefined {
-    if (!this.productCollections) return undefined;
-    try {
-      const url = new URL(this.productCollections);
-      url.searchParams.set('order', 'path asc');
-      return url.toString();
-    } catch {
-      return this.productCollections;
-    }
+    return this.productCollections ? orderedByPath(this.productCollections) : undefined;
   }
 
   private readonly __collectionSetValue = (href: string) => {
@@ -410,11 +406,7 @@ export class ProductForm extends Base<Data> {
   private readonly __categoryGetValue = () => {
     const code = this.form.definition?.category_code;
     const categories = this.__itemCategoriesHref;
-    if (!code || !categories) return undefined;
-    const url = new URL(categories);
-    url.searchParams.set('code', code);
-    url.searchParams.set('limit', '1');
-    return url.toString();
+    return code && categories ? withParams(categories, { code, limit: '1' }) : undefined;
   };
 
   private readonly __categorySetValue = async (href: string) => {
@@ -510,7 +502,7 @@ export class ProductForm extends Base<Data> {
    * follows it again everywhere at once.
    */
   renderHeaderActions(data: Data): TemplateResult | null {
-    const reset = this.__resetDefinition;
+    const reset = resetDefinition(this.parentProduct, this.form.definition);
     const parent = this.parentProduct;
     if (!reset || !parent || this.disabled || this.readonly) {
       return super.renderHeaderActions(data);
@@ -572,7 +564,8 @@ export class ProductForm extends Base<Data> {
       this.form.definition?.modifiers ?? []
     );
     const modifierNames = modifiers.map(modifier => modifier.name);
-    const categoryFrom = this.__inheritedCategory;
+    const categoryFrom = inheritedCategory(this.form.definition, this.parentProduct, this.data);
+    const storeHost = cartHost(this.__store, this.defaultDomain);
     const invalid = (prefix: string) =>
       this.__saveAttempted && this.errors.some(error => error.startsWith(prefix))
         ? 'pd-invalid'
@@ -668,7 +661,7 @@ export class ProductForm extends Base<Data> {
               helper-text-as-tooltip
               min="0"
               property="definition.list_price"
-              placeholder=${ifDefined(this.__listPricePlaceholder)}
+              placeholder=${ifDefined(listPricePlaceholder(this.form.definition, inherited))}
               suffix=${ifDefined(this.currencyCode ?? undefined)}
               .setValue=${(value: number) => this.__setDefinitionNumber('list_price', value)}
             >
@@ -742,7 +735,7 @@ export class ProductForm extends Base<Data> {
               ? html`
                   <foxy-internal-product-form-description-preview-control
                     infer="description-preview"
-                    .product=${this.__previewProduct}
+                    .product=${previewProduct(this.form, this.parentProduct)}
                   >
                   </foxy-internal-product-form-description-preview-control>
                 `
@@ -773,21 +766,18 @@ export class ProductForm extends Base<Data> {
         // The list draws its own title, as images do, so Reorder can sit on its line.
         false
       )}
-      ${this.__cartHost &&
-      this.data &&
-      !isTemplate &&
-      !this.hiddenSelector.matches('storefront', true)
+      ${storeHost && this.data && !isTemplate && !this.hiddenSelector.matches('storefront', true)
         ? this.__renderSection(
             'storefront',
             html`
               <foxy-internal-product-form-storefront-control
                 infer="storefront"
-                host=${this.__cartHost}
+                host=${storeHost}
                 script=${ifDefined(this.storefrontScript ?? undefined)}
                 look-href=${ifDefined(this.storefrontElementsHref ?? undefined)}
                 .product=${this.data}
                 .variants=${this.variants}
-                .modifiers=${this.__savedModifiers}
+                .modifiers=${savedModifiers(this.data, this.parentProduct)}
               >
               </foxy-internal-product-form-storefront-control>
             `
@@ -1246,7 +1236,7 @@ export class ProductForm extends Base<Data> {
     const wanted = new Map<string, Combination>();
 
     for (const values of list) {
-      const declared = this.__declared(options, values);
+      const declared = declaredCombination(options, values);
       const key = declared && combinationKey(declared);
       if (declared && key && !sold.has(key) && !pending.has(key)) wanted.set(key, declared);
     }
@@ -1299,10 +1289,10 @@ export class ProductForm extends Base<Data> {
 
     const options = this.form.definition?.options ?? [];
     const remade = new Set(this.__remadeBy(this.form).map(p => combinationKey(p.values)));
-    const lost = new Set(this.__lostBy(this.form));
+    const lost = new Set(lostVariants(this.__variants, this.form.definition?.options ?? []));
 
     this.__ticked = this.__ticked.flatMap(tick => {
-      const values = this.__declared(options, tick.values);
+      const values = declaredCombination(options, tick.values);
       return values ? [{ ...tick, values }] : [];
     });
     this.__declined = this.__declined.filter(key => remade.has(key));
@@ -1311,116 +1301,10 @@ export class ProductForm extends Base<Data> {
     );
   }
 
-  /** The combination with each value as the options declare it, or `null` if one isn't theirs. */
-  private __declared(options: ProductOption[], values: Combination): Combination | null {
-    if (!options.length || Object.keys(values).some(name => !options.some(o => o.name === name))) {
-      return null;
-    }
-
-    const declared: Combination = {};
-    for (const option of options) {
-      const wanted = values[option.name]?.toLowerCase();
-      const found = option.values.find(v => v.value.toLowerCase() === wanted);
-      if (!found) return null;
-      declared[option.name] = found.value;
-    }
-
-    return declared;
-  }
-
-  /**
-   * The combinations to make again because of how the options were edited: for each variant,
-   * one per value of an option added to the saved ones, and one under the new value of a value
-   * renamed at the same position. Each carries the fields its variant sets.
-   */
+  /** The combinations a change to the options makes again. See `remadeCombinations`. */
   private __remadeBy(form: Partial<Data>, sources?: Map<Data, string[]>): PendingCombination[] {
-    const saved = this.__variants?.options ?? [];
-    const list = this.__variants?.list ?? [];
-    const edited = form.definition?.options ?? [];
-    // An option taken away deletes every variant, and none is re-made.
-    if (!list.length || saved.some(s => !edited.some(e => e.name === s.name))) return [];
-
-    const remade = new Map<string, PendingCombination>();
-    const added = edited.some(e => !saved.some(s => s.name === e.name));
-    const marked = this.__marked ?? [];
-
-    for (const variant of list) {
-      // A variant marked for deletion goes, and isn't made again.
-      if (marked.includes(variant._links.self.href)) continue;
-
-      let combinations: Combination[] = [{}];
-      let changed = added;
-      let gone = false;
-
-      for (const option of edited) {
-        const was = saved.find(s => s.name === option.name);
-        if (!was) {
-          combinations = combinations.flatMap(c =>
-            option.values.map(v => ({ ...c, [option.name]: v.value }))
-          );
-          continue;
-        }
-
-        const old = variant.option_values?.[option.name]?.toLowerCase();
-        let value = option.values.find(v => v.value.toLowerCase() === old);
-
-        if (!value) {
-          // Another value in the old one's place, which the option didn't have, is a rename.
-          const renamed = option.values[was.values.findIndex(v => v.value.toLowerCase() === old)];
-          const isNew = !was.values.some(
-            v => v.value.toLowerCase() === renamed?.value.toLowerCase()
-          );
-          if (renamed && isNew) [value, changed] = [renamed, true];
-        }
-
-        if (!value) {
-          gone = true;
-          break;
-        }
-
-        combinations = combinations.map(c => ({ ...c, [option.name]: value!.value }));
-      }
-
-      if (gone || !changed) continue;
-
-      const carry: Record<string, unknown> = {};
-      for (const key of ['price', 'weight', 'name', 'description', 'images'] as const) {
-        const own = variant.definition?.[key];
-        const empty =
-          own === undefined || own === null || own === '' || (Array.isArray(own) && !own.length);
-        if (!empty) carry[key] = own;
-      }
-      if (variant.hidden) carry.hidden = true;
-
-      for (const values of combinations) {
-        const key = combinationKey(values);
-        sources?.set(variant, [...(sources.get(variant) ?? []), key]);
-        if (remade.has(key)) continue;
-        remade.set(key, {
-          values,
-          ...(Object.keys(carry).length ? { carry: carry as PendingCombination['carry'] } : {}),
-          remade: true,
-        });
-      }
-    }
-
-    return [...remade.values()];
-  }
-
-  /** The variants that use an option or a value the edited options no longer have. */
-  private __lostBy(form: Partial<Data>): Data[] {
-    const saved = this.__variants?.options ?? [];
-    const edited = form.definition?.options ?? [];
-    if (!this.__variants?.list.length || !saved.length) return [];
-
-    return this.__variants.list.filter(variant =>
-      saved.some(option => {
-        const value = variant.option_values?.[option.name]?.toLowerCase();
-        if (value === undefined) return false;
-        const kept = edited.find(o => o.name === option.name);
-        return !kept?.values.some(v => v.value.toLowerCase() === value);
-      })
-    );
+    const options = form.definition?.options ?? [];
+    return remadeCombinations(this.__variants, options, this.__marked ?? [], sources);
   }
 
   /** Files picked for a product that isn't created yet, in the order picked. */
@@ -1552,7 +1436,8 @@ export class ProductForm extends Base<Data> {
    * the store's default category's without one of its own; unknown, null.
    */
   private get __weightUnit(): string | null {
-    const code = this.form.definition?.category_code || this.__inheritedCategory?.code || 'DEFAULT';
+    const inherited = inheritedCategory(this.form.definition, this.parentProduct, this.data);
+    const code = this.form.definition?.category_code || inherited?.code || 'DEFAULT';
     return WEIGHT_UNITS[this.__categoryUnits.get(code) ?? ''] ?? null;
   }
 
@@ -1699,16 +1584,6 @@ export class ProductForm extends Base<Data> {
       .join(' • ');
   }
 
-  private get __savedModifiers(): ProductModifier[] {
-    const data = this.data;
-    if (!data) return [];
-    return (data.compiled_definition?.modifiers?.filter(m => !isRemoval(m)) ??
-      mergeModifiers(
-        this.__inheritedModifiers,
-        data.definition?.modifiers ?? []
-      )) as ProductModifier[];
-  }
-
   private __renderDeleteConfirmation(): TemplateResult | string {
     if (!this.__confirming) return '';
     const all = this.variantsToDelete;
@@ -1800,39 +1675,8 @@ export class ProductForm extends Base<Data> {
     return this.__uploadTo(createUploadUrl, file);
   }
 
-  private async __uploadTo(createUploadUrl: string, file: File): Promise<string> {
-    if (file.size > MAX_IMAGE_BYTES) throw new ImageTooLargeError();
-
-    type Upload = {
-      upload_url: string;
-      upload_fields: Record<string, string>;
-      max_bytes?: number;
-      image_url: string;
-    };
-
-    let upload: Upload;
-    try {
-      upload = await this._fetch<Upload>(createUploadUrl, {
-        method: 'POST',
-        body: JSON.stringify({ type: file.type, size: file.size }),
-      });
-    } catch (err) {
-      throw err instanceof Response && err.status === 413 ? new ImageTooLargeError() : err;
-    }
-
-    if (typeof upload.max_bytes === 'number' && file.size > upload.max_bytes) {
-      throw new ImageTooLargeError();
-    }
-
-    // A signed form for storage: plain fetch, since API credentials mustn't go there.
-    // Storage reads the fields in order and takes none after the file.
-    const body = new FormData();
-    for (const [name, value] of Object.entries(upload.upload_fields)) body.append(name, value);
-    body.append('file', file);
-    const response = await fetch(upload.upload_url, { method: 'POST', body });
-    if (!response.ok) throw new Error(`Image upload failed with ${response.status}.`);
-
-    return upload.image_url;
+  private __uploadTo(createUploadUrl: string, file: File): Promise<string> {
+    return uploadImage((href, init) => this._fetch(href, init), createUploadUrl, file);
   }
 
   /**
@@ -1871,24 +1715,7 @@ export class ProductForm extends Base<Data> {
 
   // Validation runs inside the state machine, so this reads only the form it's given and fields.
   private __variantsToDeleteBy(form: Partial<Data>): Data[] {
-    const list = this.__variants?.list ?? [];
-    if (!list.length) return [];
-
-    const lost = this.__lostBy(form);
-    const marked = this.__marked ?? [];
-    // Adding an option re-makes every variant, which deletes the old one.
-    const adding = this.__addsOptionBy(form);
-
-    return list.filter(
-      variant => adding || lost.includes(variant) || marked.includes(variant._links.self.href)
-    );
-  }
-
-  /** Whether the edited options add one to a product with variants. */
-  private __addsOptionBy(form: Partial<Data>): boolean {
-    const saved = this.__variants?.options ?? [];
-    if (!this.__variants?.list.length) return false;
-    return (form.definition?.options ?? []).some(e => !saved.some(s => s.name === e.name));
+    return variantsToDelete(this.__variants, form.definition?.options ?? [], this.__marked ?? []);
   }
 
   // The store's products collection. A product's own href is /products/{id}.
@@ -1901,18 +1728,8 @@ export class ProductForm extends Base<Data> {
   private get __templateProductsHref(): string | undefined {
     const products = this.__productsHref;
     if (!products || !this.data || this.data.product_type !== 'template') return;
-    const url = new URL(products);
-    url.searchParams.set('inherit_from_id', String(getResourceId(this.data._links.self.href)));
-    return url.toString();
-  }
-
-  private get __cartHost(): string | undefined {
-    const store = this.__store;
-    if (!store) return;
-    const host = store.use_remote_domain
-      ? store.store_domain
-      : this.defaultDomain && `${store.store_domain}.${this.defaultDomain}`;
-    return host || undefined;
+    const id = String(getResourceId(this.data._links.self.href));
+    return withParams(products, { inherit_from_id: id });
   }
 
   /** A variant, saved or new, of a parent rather than a product using a template. */
@@ -1937,61 +1754,8 @@ export class ProductForm extends Base<Data> {
     return parent?.compiled_definition?.options ?? parent?.definition?.options ?? [];
   }
 
-  /**
-   * What an empty list price shows: the inherited one while the product sets none of the
-   * pricing group, which would replace it, else the price, its own or inherited.
-   */
-  private get __listPricePlaceholder(): string | undefined {
-    const own = (this.form.definition ?? {}) as Record<string, unknown>;
-    const inherited = this.__inherited;
-    const ownPricing = PRICING_GROUP.some(key => own[key] !== undefined && own[key] !== null);
-    const value =
-      (ownPricing ? undefined : inherited?.list_price) ??
-      this.form.definition?.price ??
-      inherited?.price;
-    return value === undefined || value === null ? undefined : String(value);
-  }
-
-  /**
-   * The product's definition without what overrides its parent's or template's, or null
-   * when nothing does. A field the parent has goes, the pricing group as one, as the API
-   * replaces it; so do changes and removals of inherited modifiers. What the product adds
-   * (fields and modifiers the parent doesn't have) stays.
-   */
-  private get __resetDefinition(): ProductDefinition | null {
-    const inherited = this.__inherited;
-    if (!this.parentProduct || !inherited) return null;
-    const own = (this.form.definition ?? {}) as Record<string, unknown>;
-    const has = (key: string) => inherited[key as keyof ProductDefinition] !== undefined;
-    const pricingInherited = PRICING_GROUP.some(has);
-    const inheritedNames = new Set(this.__inheritedModifiers.map(modifier => modifier.name));
-    const kept: Record<string, unknown> = {};
-    let changed = false;
-
-    for (const [key, value] of Object.entries(own)) {
-      if (value === undefined || value === null) continue;
-      if (key === 'modifiers' && Array.isArray(value)) {
-        const additions = (value as (ProductModifier | { name: string; remove: true })[]).filter(
-          modifier => !isRemoval(modifier) && !inheritedNames.has(modifier.name)
-        );
-        if (additions.length !== value.length) changed = true;
-        if (additions.length) kept.modifiers = additions;
-      } else if (PRICING_GROUP.includes(key) ? pricingInherited : has(key)) {
-        changed = true;
-      } else {
-        kept[key] = value;
-      }
-    }
-
-    return changed ? (kept as ProductDefinition) : null;
-  }
-
   private get __inheritedModifiers(): ProductModifier[] {
-    const parent = this.parentProduct;
-    if (!parent) return [];
-    const compiled = parent.compiled_definition?.modifiers;
-    const modifiers = compiled ?? parent.definition?.modifiers ?? [];
-    return modifiers.filter(m => !isRemoval(m)) as ProductModifier[];
+    return inheritedModifiers(this.parentProduct);
   }
 
   // Stored as declared on the parent; matched case-insensitively.
@@ -2009,43 +1773,9 @@ export class ProductForm extends Base<Data> {
     this.edit({ option_values: values });
   }
 
-  /** What the storefront would show: each field this product leaves empty is inherited. */
-  private get __previewProduct(): DescriptionPreview['product'] {
-    const own = Object.entries(this.form.definition ?? {}).filter(([, value]) =>
-      typeof value === 'string' ? value.trim() !== '' : value !== null && value !== undefined
-    );
-    return {
-      sku: this.form.sku ?? '',
-      product_type: this.form.product_type ?? 'standalone',
-      definition: { ...this.__inherited, ...Object.fromEntries(own) },
-      is_in_stock: true,
-    };
-  }
-
   /** Field placeholders show what an empty field inherits. */
   private get __inherited(): ProductDefinition | undefined {
-    // Its own definition when the parent comes without the compiled one, as options do.
-    const parent = this.parentProduct;
-    return (parent?.compiled_definition ?? parent?.definition) as ProductDefinition | undefined;
-  }
-
-  /**
-   * The category a product without one of its own takes, and where from. A category
-   * compiled in that neither the product nor what it inherits from sets comes from its
-   * collection.
-   */
-  private get __inheritedCategory(): { code: string; from: string } | null {
-    if (this.form.definition?.category_code) return null;
-    const fromParent = this.__inherited?.category_code;
-    if (fromParent) {
-      const from = this.parentProduct?.product_type === 'template' ? 'template' : 'parent';
-      return { code: fromParent, from };
-    }
-    const compiled = this.data?.compiled_definition?.category_code;
-    if (compiled && !this.data?.definition?.category_code) {
-      return { code: compiled, from: 'collection' };
-    }
-    return null;
+    return inheritedDefinition(this.parentProduct);
   }
 
   protected async _sendGet(): Promise<Data> {
@@ -2162,7 +1892,9 @@ export class ProductForm extends Base<Data> {
     // Read before the save, which changes the options these come from.
     const pending = this.pendingCombinations;
     const marked = this.__marked;
-    const live = this.__addsOptionBy(this.form) ? this.variants : [];
+    const live = addsOption(this.__variants, this.form.definition?.options ?? [])
+      ? this.variants
+      : [];
     // Re-made combinations go when their variants do, so ticks keep them and what they carry.
     this.__ticked = [...pending];
 
