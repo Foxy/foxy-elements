@@ -128,8 +128,7 @@ export class InternalProductFormStorefrontControl extends InternalControl {
                 </label>
                 <select
                   id="variant"
-                  class="rounded-s border border-contrast-30 bg-base text-s"
-                  style="height: 2.25rem; padding: 0 0.5rem"
+                  class="h-m px-s rounded-s border border-contrast-30 bg-base text-s"
                   data-testid="variant-select"
                   @change=${(evt: Event) =>
                     (this.__variant = (evt.currentTarget as HTMLSelectElement).value)}
@@ -207,8 +206,8 @@ export class InternalProductFormStorefrontControl extends InternalControl {
     return html`
       <div class="flex items-start" style="gap: 0.625rem">
         <pre
-          class="flex-1 min-w-0 m-0 rounded text-s"
-          style="padding: 0.75rem 0.875rem; background: var(--lumo-contrast-90pct); color: var(--lumo-base-color); overflow-x: auto; white-space: pre; line-height: 1.6"
+          class="flex-1 min-w-0 m-0 rounded text-s bg-contrast-90 text-base overflow-x-auto whitespace-pre"
+          style="padding: 0.75rem 0.875rem; line-height: 1.6"
           data-testid="snippet"
         ><code>${code}</code></pre>
         <foxy-copy-to-clipboard infer="copy-code" layout="text" text=${code}>

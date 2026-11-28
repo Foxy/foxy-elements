@@ -13,7 +13,7 @@ import {
   skuPatternError,
   validateOptions,
 } from '../../catalog';
-import { labelStyles, rowStyles } from '../styles';
+import { rowStyles } from '../styles';
 import { css, html } from 'lit-element';
 import { repeat } from 'lit-html/directives/repeat';
 import { previewFallback, previewSrc } from '../images';
@@ -70,7 +70,6 @@ export class InternalProductFormOptionsControl extends InternalControl {
     return [
       ...super.styles,
       rowStyles,
-      labelStyles,
       css`
         .pd-option-chips {
           display: flex;
@@ -760,9 +759,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
                 style="gap: 0.75rem"
                 data-testid="removed-value"
               >
-                <span class="flex-1" style="text-decoration: line-through">
-                  ${value.label || value.value}
-                </span>
+                <span class="flex-1 line-through"> ${value.label || value.value} </span>
                 <span class="text-error">
                   ${used ? this.t('removed_used', { count: used }) : this.t('removed_unused')}
                 </span>
@@ -1261,19 +1258,16 @@ function withNames(options: ProductOption[]): ProductOption[] {
 
 /** A value's swatch in its row: its image, else its color, else nothing. */
 function swatch(value: ProductOptionValue, form: ProductForm | null) {
-  const style = 'width: 1.25rem; height: 1.25rem; flex-shrink: 0; border-radius: 999px';
   if (value.image?.src) {
     return html`<img
-      style="${style}; object-fit: cover"
+      class="pd-swatch"
       src=${previewSrc(value.image.src, form?.getThumbnailUrl)}
       alt=""
       @error=${previewFallback(value.image.src)}
     />`;
   }
   if (value.color) {
-    return html`<span
-      style="${style}; background: ${value.color}; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2)"
-    ></span>`;
+    return html`<span class="pd-swatch pd-swatch-color" style="background: ${value.color}"></span>`;
   }
   return '';
 }

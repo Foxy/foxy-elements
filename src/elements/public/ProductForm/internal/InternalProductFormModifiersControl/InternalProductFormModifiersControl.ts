@@ -6,7 +6,7 @@ import type { ProductForm } from '../../ProductForm';
 
 import { InternalControl } from '../../../../internal/InternalControl/InternalControl';
 import { LIMITS, isRemoval, nameFromLabel, validateModifiers } from '../../catalog';
-import { labelStyles, rowStyles } from '../styles';
+import { rowStyles } from '../styles';
 import { html } from 'lit-element';
 import {
   addRow,
@@ -75,7 +75,7 @@ export class InternalProductFormModifiersControl extends InternalControl {
   }
 
   static get styles(): CSSResultArray {
-    return [...super.styles, rowStyles, labelStyles];
+    return [...super.styles, rowStyles];
   }
 
   /** The compiled modifiers of the product this one inherits from. */
@@ -253,7 +253,7 @@ export class InternalProductFormModifiersControl extends InternalControl {
   /** A row's title and summary, such as "Gift wrap  Choice: No thanks, Wrap it (+4.50)". */
   private __renderTitle(modifier: ProductModifier) {
     return html`
-      <span class="grid min-w-0" style="gap: 0.125rem">
+      <span class="pd-stack">
         <span class="truncate" data-testid="modifier-title">
           ${modifier.label || modifier.name || this.t('new_modifier')}
         </span>

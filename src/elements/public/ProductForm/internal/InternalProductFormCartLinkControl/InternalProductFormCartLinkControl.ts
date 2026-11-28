@@ -104,9 +104,7 @@ export class InternalProductFormCartLinkControl extends InternalControl {
         ${link
           ? html`
               <div class="flex items-center justify-between gap-m" data-testid="cart-link">
-                <span class="block text-s text-secondary min-w-0" style="word-break: break-all">
-                  ${link}
-                </span>
+                <span class="block text-s text-secondary min-w-0 break-all"> ${link} </span>
                 <foxy-copy-to-clipboard infer="copy" layout="text" text=${link}>
                 </foxy-copy-to-clipboard>
               </div>

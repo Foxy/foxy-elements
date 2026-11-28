@@ -55,14 +55,13 @@ import { TranslatableMixin } from '../../../mixins/translatable';
 import { InternalForm } from '../../internal/InternalForm/InternalForm';
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { html, svg } from 'lit-html';
-import { css } from 'lit-element';
 import {
   DEFAULT_LOW_STOCK_THRESHOLD,
   collectionTree,
   loadAll,
   loadAllProducts,
 } from '../ProductList/listing';
-import { dialogStyles, sectionStyles } from './internal/styles';
+import { formStyles } from './internal/styles';
 
 const NS = 'product-form';
 const Base = TranslatableMixin(InternalForm, NS);
@@ -144,35 +143,7 @@ export class ProductForm extends Base<Data> {
   }
 
   static get styles(): CSSResultArray {
-    return [
-      ...super.styles,
-      dialogStyles,
-      sectionStyles,
-      css`
-        .pd-invalid {
-          background-color: var(--lumo-error-color-10pct);
-        }
-
-        /* The variant dialog has no box of its own, so the Variants section's spacing
-           gives it no gap after the combinations. A stylesheet, since the dialog resets
-           its own inline display on every update. */
-        [data-testid='variant-dialog'] {
-          display: contents;
-        }
-
-        /* A section the form leaves out for now. A stylesheet, since a control resets its own
-           inline display on every update. */
-        .pd-section-hidden {
-          display: none;
-        }
-
-        /* Groups in a section as far apart as the sections are: the section's own grid puts
-           1px between its rows, so each margin is 1px less. */
-        .pd-section > :not([hidden]) ~ :not([hidden]) {
-          margin-top: calc(var(--lumo-space-m) - 1px);
-        }
-      `,
-    ];
+    return [...super.styles, formStyles];
   }
 
   static get v8n(): NucleonV8N<Data> {
@@ -950,11 +921,10 @@ export class ProductForm extends Base<Data> {
     return html`
       <div
         role="note"
-        class="flex items-start rounded bg-primary-10 text-body leading-s"
-        style="gap: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px); padding: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)"
+        class="pd-note flex items-start rounded bg-primary-10 text-body leading-s"
         data-testid="new-product-note"
       >
-        ${svg`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" class="flex-shrink-0 text-primary" style="width: 1.25em; height: calc(1em * var(--lumo-line-height-s))"><path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.253a.25.25 0 0 1 .244.304l-.459 2.066A1.75 1.75 0 0 0 10.747 15H11a.75.75 0 0 0 0-1.5h-.253a.25.25 0 0 1-.244-.304l.459-2.066A1.75 1.75 0 0 0 9.253 9H9Z" clip-rule="evenodd" /></svg>`}
+        ${svg`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" class="flex-shrink-0 text-primary"><path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.253a.25.25 0 0 1 .244.304l-.459 2.066A1.75 1.75 0 0 0 10.747 15H11a.75.75 0 0 0 0-1.5h-.253a.25.25 0 0 1-.244-.304l.459-2.066A1.75 1.75 0 0 0 9.253 9H9Z" clip-rule="evenodd" /></svg>`}
         <p>${this.t(isTemplate ? 'new_template_note' : 'new_product_note')}</p>
       </div>
     `;

@@ -57,7 +57,7 @@ export function renderDeleteConfirmation(params: {
             `
           )}
         </ul>
-        <div class="flex justify-end" style="gap: 0.5rem; padding-top: 0.25rem">
+        <div class="flex justify-end gap-s pt-xs">
           <button
             type="button"
             class="pd-button pd-button-secondary"

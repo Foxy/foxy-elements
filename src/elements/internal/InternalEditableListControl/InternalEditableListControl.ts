@@ -89,7 +89,7 @@ export class InternalEditableListControl extends InternalEditableControl {
     const isInteractive = !this.disabled && !this.readonly;
 
     // A summary list's rows: padded alike, a line tall, 1px apart. Their buttons fit the line.
-    const rowPadding = 'padding: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)';
+    const rowPadding = 'calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)';
     const lineSize = isSummaryItem ? '' : 'width: 1.25em; height: 1.25em';
 
     const deleteButtonClass = classMap({
@@ -197,8 +197,8 @@ export class InternalEditableListControl extends InternalEditableControl {
                 <li
                   class=${itemClass}
                   style="${isSummaryItem
-                    ? 'padding-left: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)'
-                    : rowPadding};${isSortable && this.__dragIndex === index
+                    ? `padding-left: ${rowPadding}`
+                    : `padding: ${rowPadding}`};${isSortable && this.__dragIndex === index
                     ? ' opacity: 0.4'
                     : ''}"
                   @dragover=${(evt: DragEvent) => {
@@ -320,9 +320,7 @@ export class InternalEditableListControl extends InternalEditableControl {
         </ol>
 
         <div
-          style=${isSummaryItem
-            ? 'padding-left: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)'
-            : rowPadding}
+          style=${isSummaryItem ? `padding-left: ${rowPadding}` : `padding: ${rowPadding}`}
           class=${classMap({
             'transition-colors flex items-center gap-xs': true,
             'h-m': isSummaryItem,

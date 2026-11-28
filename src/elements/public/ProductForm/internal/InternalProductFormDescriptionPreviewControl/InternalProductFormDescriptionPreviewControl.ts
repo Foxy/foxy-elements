@@ -143,8 +143,8 @@ export class InternalProductFormDescriptionPreviewControl extends InternalContro
       ${this.open
         ? html`
             <div class="body grid gap-s">
-              <div class="flex items-center justify-end" style="gap: 0.5rem">
-                <label class="inline-flex items-center text-s text-secondary" style="gap: 0.5rem">
+              <div class="flex items-center justify-end gap-s">
+                <label class="inline-flex items-center text-s text-secondary gap-s">
                   ${this.t('layout_label')}
                   <select
                     class="rounded-s border border-contrast-30 bg-base text-s text-body"

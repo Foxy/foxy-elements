@@ -1,7 +1,7 @@
 import type { CSSResultArray, PropertyDeclarations, TemplateResult } from 'lit-element';
 import type { NucleonElement } from '../../../NucleonElement/NucleonElement';
 
-import { labelStyles, rowStyles } from '../styles';
+import { rowStyles } from '../styles';
 import { Dialog } from '../../../../private/Dialog/Dialog';
 import { html } from 'lit-element';
 
@@ -25,7 +25,7 @@ export class InternalProductFormDialog extends Dialog {
   }
 
   static get styles(): CSSResultArray {
-    return [super.styles, rowStyles, labelStyles];
+    return [super.styles, rowStyles];
   }
 
   /** Renders the panel's body. */

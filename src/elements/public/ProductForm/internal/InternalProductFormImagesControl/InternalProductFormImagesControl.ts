@@ -7,7 +7,7 @@ import { InternalControl } from '../../../../internal/InternalControl/InternalCo
 import { ImageTooLargeError, isImageUrl } from '../../catalog';
 import { ACCEPTED_IMAGE_TYPES, previewFallback, previewSrc } from '../images';
 import { GRIP_ICON, inlineIcon, move, startDrag, swipeRow } from '../rows';
-import { rowStyles } from '../styles';
+import { rowPadding, rowStyles } from '../styles';
 import { classMap } from '../../../../../utils/class-map';
 import { css, html } from 'lit-element';
 
@@ -61,7 +61,7 @@ export class InternalProductFormImagesControl extends InternalControl {
           display: grid;
           grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
           /* As wide as the padding of the box around them. */
-          gap: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px);
+          gap: ${rowPadding};
         }
 
         .pd-tile {
@@ -259,12 +259,14 @@ export class InternalProductFormImagesControl extends InternalControl {
           display: block;
         }
 
-        .pd-rows > :not(.pd-swipe) {
-          padding: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px);
+        /* Rows 1px apart, as a summary list's are. */
+        .pd-rows {
+          display: grid;
+          gap: 1px;
         }
 
-        .pd-swipe > .pd-image {
-          padding: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px);
+        .pd-rows > :not(.pd-swipe) {
+          padding: ${rowPadding};
         }
 
         /* A file being uploaded: its preview faded, and a spinner while it is under way. */
@@ -459,13 +461,13 @@ export class InternalProductFormImagesControl extends InternalControl {
     // A row of another list: the rows alone, each padding itself as that list's rows are.
     if (this.layout === 'summary-item') {
       return html`
-        <div class="pd-rows grid" style="gap: 1px">
+        <div class="pd-rows">
           ${images.map((image, index) => this.__renderImage(image, index, images, locked))}
           ${this.__pending.map(pending => this.__renderPending(pending))}
           ${locked || full
             ? ''
             : html`
-                <div class="flex flex-wrap items-center" style="gap: 0.5rem">
+                <div class="flex flex-wrap items-center gap-s">
                   <foxy-internal-button
                     theme="tertiary-inline"
                     class="text-m"
@@ -573,9 +575,7 @@ export class InternalProductFormImagesControl extends InternalControl {
                   </button>
                 `}
           </div>
-          ${error
-            ? html`<p class="text-xs text-error" style="max-width: 32rem" role="alert">${error}</p>`
-            : ''}
+          ${error ? html`<p class="text-xs text-error max-w-lg" role="alert">${error}</p>` : ''}
         </div>
       </foxy-internal-summary-control>
       ${dialogs}
@@ -735,8 +735,8 @@ export class InternalProductFormImagesControl extends InternalControl {
     return html`
       <div class="grid gap-m font-lumo">
         <img
-          class="block w-full rounded bg-contrast-5"
-          style="height: 10rem; object-fit: contain"
+          class="block w-full rounded bg-contrast-5 object-contain"
+          style="height: 10rem"
           data-testid="images-edit-preview"
           src=${isImageUrl(url) ? url : image.src}
           alt=""
@@ -786,7 +786,7 @@ export class InternalProductFormImagesControl extends InternalControl {
         draggable="false"
         @error=${previewFallback(image.src)}
       />
-      <span class="grid" style="min-width: 0; gap: 0.125rem">
+      <span class="pd-stack">
         <span class="pd-alt ${image.alt ? '' : 'pd-no-alt'}" data-testid="image-alt">
           ${image.alt || this.t('no_alt')}
         </span>
@@ -810,7 +810,7 @@ export class InternalProductFormImagesControl extends InternalControl {
       onRemove: () => this.__changeImages(images.filter((_, i) => i !== index)),
       content: html`
         <div
-          class="pd-image pd-viewing"
+          class="pd-image pd-viewing pd-swipe-row"
           data-testid="image"
           @click=${(evt: Event) => {
             // A click anywhere in the row opens its dialog.
@@ -976,7 +976,7 @@ export class InternalProductFormImagesControl extends InternalControl {
       <div class="pd-image pd-pending" data-testid=${testid} role="status">
         <div class="pd-open">
           <img src=${pending.preview} alt="" @error=${previewFallback(pending.preview)} />
-          <span class="grid" style="min-width: 0; gap: 0.125rem">
+          <span class="pd-stack">
             <span class="pd-alt" data-testid="image-pending-name">${pending.name}</span>
             <span class="pd-src text-xs text-secondary" data-testid="image-pending-state">
               ${this.t(state)}

@@ -6,7 +6,7 @@ import { InternalControl } from '../../../../internal/InternalControl/InternalCo
 import { ResponsiveMixin } from '../../../../../mixins/responsive';
 import { addRow, removeButton, swipeRow } from '../rows';
 import { editDefinition, enterSaves, errorAt, isShown, leftField, summaryText } from '../fields';
-import { labelStyles, rowStyles } from '../styles';
+import { rowStyles } from '../styles';
 import { html } from 'lit-element';
 
 type Properties = Record<string, string | string[]>;
@@ -34,7 +34,7 @@ export class InternalProductFormPropertiesControl extends ResponsiveMixin(Intern
   }
 
   static get styles(): CSSResultArray {
-    return [...super.styles, rowStyles, labelStyles];
+    return [...super.styles, rowStyles];
   }
 
   /** What the merchant is done with, whose mistakes show: see `isShown`. */
@@ -69,13 +69,12 @@ export class InternalProductFormPropertiesControl extends ResponsiveMixin(Intern
               >
                 <!-- As a two-line card is: stacked and wrapping when narrow, one line when wide. -->
                 <span
-                  class="block flex-1 min-w-0 text-m leading-xs sm-flex sm-items-center sm-justify-between"
-                  style="gap: 0.75rem; white-space: normal"
+                  class="block flex-1 min-w-0 text-m leading-xs whitespace-normal sm-flex sm-items-center sm-justify-between"
+                  style="gap: 0.75rem"
                 >
                   <!-- The name keeps its width; the values give way. -->
                   <span
-                    class="block font-medium truncate sm-flex-shrink-0"
-                    style="max-width: 100%"
+                    class="block max-w-full font-medium truncate sm-flex-shrink-0"
                     data-testid="property-name"
                     >${name}</span
                   >

@@ -1,7 +1,75 @@
 import { css } from 'lit-element';
 
-/** The product form's description layout, buttons and icon buttons. */
-export const sectionStyles = css`
+/** The padding of a summary list's rows, which the form's own boxes and gaps match. */
+export const rowPadding = css`calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)`;
+
+/** The form's own: its sections, the description layout and the dialog that confirms deletions. */
+export const formStyles = css`
+  .pd-button:focus-visible {
+    outline: 2px solid var(--lumo-primary-color-50pct);
+    outline-offset: -2px;
+  }
+
+  .pd-button {
+    height: 2.25rem;
+    padding: 0 0.875rem;
+    border-radius: var(--lumo-border-radius-s);
+    font-size: var(--lumo-font-size-s);
+    cursor: pointer;
+  }
+
+  .pd-button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .pd-button-secondary {
+    background: var(--lumo-contrast-10pct);
+  }
+
+  .pd-overlay {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 1rem;
+    border: 0;
+    background: rgba(26, 39, 55, 0.45);
+    color: inherit;
+  }
+
+  .pd-overlay[open] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .pd-overlay::backdrop {
+    background: transparent;
+  }
+
+  .pd-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    box-sizing: border-box;
+    width: 30rem;
+    max-width: 100%;
+    max-height: 100%;
+    padding: 1.375rem;
+    overflow-y: auto;
+    border-radius: var(--lumo-border-radius-l);
+    background: var(--lumo-base-color);
+    box-shadow: 0 16px 40px rgba(26, 39, 55, 0.25);
+  }
+
   /* The preview's toggle sits on the description's label row. Open, the
      preview sits beside the description while both have room, and below it
      after. */
@@ -52,22 +120,44 @@ export const sectionStyles = css`
     font-size: var(--lumo-font-size-s);
     list-style: disc;
   }
-`;
 
-/** Field labels in body text, so they stand apart from the helper text under them. */
-export const labelStyles = css`
-  vaadin-text-field:not([focused]):not([readonly]):not([disabled])::part(label),
-  vaadin-text-area:not([focused]):not([readonly]):not([disabled])::part(label) {
-    color: var(--lumo-body-text-color);
+  .pd-invalid {
+    background-color: var(--lumo-error-color-10pct);
+  }
+
+  /* The variant dialog has no box of its own, so the Variants section's spacing
+     gives it no gap after the combinations. A stylesheet, since the dialog resets
+     its own inline display on every update. */
+  [data-testid='variant-dialog'] {
+    display: contents;
+  }
+
+  /* A section the form leaves out for now. A stylesheet, since a control resets its own
+     inline display on every update. */
+  .pd-section-hidden {
+    display: none;
+  }
+
+  /* Groups in a section as far apart as the sections are: the section's own grid puts
+     1px between its rows, so each margin is 1px less. */
+  .pd-section > :not([hidden]) ~ :not([hidden]) {
+    margin-top: calc(var(--lumo-space-m) - 1px);
+  }
+
+  /* An info notice, padded as a summary list's rows are. */
+  .pd-note {
+    gap: ${rowPadding};
+    padding: ${rowPadding};
+  }
+
+  .pd-note > svg {
+    width: 1.25em;
+    height: calc(1em * var(--lumo-line-height-s));
   }
 `;
 
 /** Rows of summary lists drawn in the form's dialogs: buttons that open, sorting, swatches. */
 export const rowStyles = css`
-  .pd-mono {
-    font-family: ui-monospace, Menlo, monospace;
-  }
-
   /* After an inline button's words, not in its suffix: the suffix hangs past the button's edge. */
   .pd-inline-icon {
     display: inline-block;
@@ -146,13 +236,33 @@ export const rowStyles = css`
     margin-left: 0;
   }
 
+  /* A value's swatch in its row: its image, or its color. */
+  .pd-swatch {
+    flex-shrink: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 999px;
+    object-fit: cover;
+  }
+
+  .pd-swatch-color {
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+  }
+
   /* A row of a summary list that pads its own rows, such as a swatch's image. */
   .pd-bare {
     padding: 0;
   }
 
   .pd-swipe > .pd-swipe-row {
-    padding: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px);
+    padding: ${rowPadding};
+  }
+
+  /* A title over a line about it, such as an image's alt text over its URL. */
+  .pd-stack {
+    display: grid;
+    gap: 0.125rem;
+    min-width: 0;
   }
 
   /* A row while its list is reordered, as image rows are: the whole row is the drag
@@ -221,73 +331,5 @@ export const rowStyles = css`
   .pd-row-button:disabled {
     color: var(--lumo-disabled-text-color);
     cursor: default;
-  }
-`;
-
-/** A dialog in the middle of the page, and its buttons. */
-export const dialogStyles = css`
-  .pd-button:focus-visible {
-    outline: 2px solid var(--lumo-primary-color-50pct);
-    outline-offset: -2px;
-  }
-
-  .pd-button {
-    height: 2.25rem;
-    padding: 0 0.875rem;
-    border-radius: var(--lumo-border-radius-s);
-    font-size: var(--lumo-font-size-s);
-    cursor: pointer;
-  }
-
-  .pd-button:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
-  .pd-button-secondary {
-    background: var(--lumo-contrast-10pct);
-  }
-
-  .pd-overlay {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    box-sizing: border-box;
-    width: 100%;
-    max-width: none;
-    height: 100%;
-    max-height: none;
-    margin: 0;
-    padding: 1rem;
-    border: 0;
-    background: rgba(26, 39, 55, 0.45);
-    color: inherit;
-  }
-
-  .pd-overlay[open] {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .pd-overlay::backdrop {
-    background: transparent;
-  }
-
-  .pd-dialog {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    box-sizing: border-box;
-    width: 30rem;
-    max-width: 100%;
-    max-height: 100%;
-    padding: 1.375rem;
-    overflow-y: auto;
-    border-radius: var(--lumo-border-radius-l);
-    background: var(--lumo-base-color);
-    box-shadow: 0 16px 40px rgba(26, 39, 55, 0.25);
   }
 `;
