@@ -134,6 +134,7 @@ export class ProductCollectionForm extends Base<Data> {
           helper-text-as-tooltip
           property="parent_id"
           item="foxy-product-collection-card"
+          .itemProps=${{ '.indent': true }}
           .getValue=${this.__parentGetValue}
           .setValue=${this.__parentSetValue}
         >

@@ -70,20 +70,56 @@ describe('ProductCollectionCard', () => {
     expect(thumbnail(without)).to.not.exist;
   });
 
-  it('indents a collection by its depth and shows its path', async () => {
+  it('indents a collection by its depth only when asked to, with a line instead of its path', async () => {
     const router = createRouter();
     const data = await getTestData<Data>('https://demo.api/hapi/product_collections/1', router);
-    const nested = { ...data, id: 4127, name: 'T-Shirts', path: '/apparel/mens/t-shirts' };
+    const nested = { ...data, name: 'T-Shirts', path: '/apparel/mens/t-shirts' };
     const element = await fixture<ProductCollectionCard>(html`
-      <foxy-product-collection-card
-        .data=${nested}
-        @fetch=${(e: FetchEvent) => router.handleEvent(e)}
-      ></foxy-product-collection-card>
+      <foxy-product-collection-card .data=${nested}></foxy-product-collection-card>
     `);
     await waitUntil(() => element.isBodyReady);
-    const tree = element.renderRoot.querySelector('[data-testid="tree"]') as HTMLElement;
-    expect(tree.dataset.depth).to.equal('2');
-    expect(tree.style.marginLeft).to.equal('2.5rem');
-    expect(tree.textContent).to.contain('/apparel/mens/t-shirts');
+    const tree = () => element.renderRoot.querySelector('[data-testid="tree"]') as HTMLElement;
+    const title = () => element.renderRoot.querySelector('[data-testid="title"]')!;
+
+    expect(element.indent, 'off by default').to.be.false;
+    expect(tree().dataset.depth).to.equal('2');
+    const subtitle = () => element.renderRoot.querySelector('[data-testid="subtitle"]')!;
+    expect(parseFloat(getComputedStyle(tree()).marginLeft)).to.equal(0);
+    expect(getComputedStyle(tree()).borderLeftWidth).to.equal('0px');
+    expect(subtitle().textContent!.trim()).to.equal('/apparel/mens/t-shirts');
+
+    element.setAttribute('indent', '');
+    await element.requestUpdate();
+    // The text sits as far from its line as list rows are padded; the line sits where the
+    // parent's text starts.
+    // Set here, as the tests run without the theme that defines it.
+    element.style.setProperty('--lumo-border-radius', '0.25em');
+    element.style.padding = 'calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)';
+    const step = parseFloat(getComputedStyle(element).paddingLeft);
+    expect(step, 'a real padding to compare against').to.be.greaterThan(5);
+    const titleAt = async (path: string) => {
+      element.data = { ...nested, path };
+      await element.requestUpdate();
+      return title().getBoundingClientRect().left;
+    };
+    const [top, child, grandchild] = [
+      await titleAt('/a'),
+      await titleAt('/a/b'),
+      await titleAt('/a/b/c'),
+    ];
+    // The text also sits a step after its 1px line, so each level steps in by a step and 1px.
+    expect(Math.round(child - top)).to.equal(Math.round(step + 1));
+    expect(Math.round(grandchild - top)).to.equal(Math.round(2 * (step + 1)));
+    const line = tree().getBoundingClientRect().left;
+    expect(Math.round(line - child), 'line under the parent').to.equal(0);
+    expect(Math.round(grandchild - (line + 1)), 'gap after the line').to.equal(Math.round(step));
+    expect(getComputedStyle(tree()).borderLeftWidth).to.equal('1px');
+    expect(getComputedStyle(tree()).borderLeftStyle).to.equal('dashed');
+    expect(title().textContent!.trim()).to.equal('T-Shirts');
+    expect(subtitle().textContent!.trim()).to.equal(`/${nested.slug}`);
+
+    element.data = { ...nested, path: '/apparel' };
+    await element.requestUpdate();
+    expect(getComputedStyle(tree()).borderLeftWidth, 'no line at the top level').to.equal('0px');
   });
 });

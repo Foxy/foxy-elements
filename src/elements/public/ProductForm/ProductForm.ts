@@ -886,6 +886,7 @@ export class ProductForm extends Base<Data> {
           .setValue=${this.__collectionSetValue}
           .getDisplayValueOptions=${this.__collectionGetDisplayValueOptions}
           .searchFields=${['name', 'path']}
+          .itemProps=${{ '.indent': true }}
           item="foxy-product-collection-card"
         >
         </foxy-internal-resource-picker-control>
