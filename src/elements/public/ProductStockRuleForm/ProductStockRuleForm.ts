@@ -28,6 +28,7 @@ export class ProductStockRuleForm extends Base<Data> {
     return {
       ...super.properties,
       products: {},
+      currencyCode: { attribute: 'currency-code' },
     };
   }
 
@@ -41,6 +42,9 @@ export class ProductStockRuleForm extends Base<Data> {
 
   /** Link to the store's `fx:products` collection, used by the target picker. */
   products: string | null = null;
+
+  /** ISO 4217 code of the store's currency, shown after the prices in the target picker. */
+  currencyCode: string | null = null;
 
   // The picker works in hrefs; the rule stores target_product_id. A product's
   // href is /products/{id} beside /stores/{id}.
@@ -100,6 +104,7 @@ export class ProductStockRuleForm extends Base<Data> {
           first=${ifDefined(this.products ?? undefined)}
           infer="target"
           item="foxy-product-card"
+          .itemProps=${{ '.currencyCode': this.currencyCode }}
           .getValue=${this.__targetGetValue}
           .setValue=${this.__targetSetValue}
           .getDisplayValueOptions=${this.__targetDisplayValueOptions}

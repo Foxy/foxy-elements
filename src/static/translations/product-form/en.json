@@ -93,17 +93,15 @@
                 "loading_error": "Unknown error"
               },
               "price": "{{amount, price}}",
-              "type_standalone": "Standalone",
-              "type_parent": "Parent",
               "type_variant": "Variant",
               "type_template": "Template",
               "uses_template": "Uses a template",
               "starting_stock": "Starting stock: {{count}}",
               "hidden": "Hidden",
-              "stock_in_stock": "In stock",
-              "stock_low_stock": "Low stock",
+              "stock_in_stock": "{{count}} in stock",
+              "stock_low_stock": "{{count}} left",
               "stock_out_of_stock": "Out of stock",
-              "stock_untracked": "Untracked",
+              "stock_untracked": "Not tracked",
               "variant_count": "{{count}} variant",
               "variant_count_plural": "{{count}} variants"
             }
@@ -552,17 +550,15 @@
                       "loading_error": "Unknown error"
                     },
                     "price": "{{amount, price}}",
-                    "type_standalone": "Standalone",
-                    "type_parent": "Parent",
                     "type_variant": "Variant",
                     "type_template": "Template",
                     "uses_template": "Uses a template",
                     "starting_stock": "Starting stock: {{count}}",
                     "hidden": "Hidden",
-                    "stock_in_stock": "In stock",
-                    "stock_low_stock": "Low stock",
+                    "stock_in_stock": "{{count}} in stock",
+                    "stock_low_stock": "{{count}} left",
                     "stock_out_of_stock": "Out of stock",
-                    "stock_untracked": "Untracked",
+                    "stock_untracked": "Not tracked",
                     "variant_count": "{{count}} variant",
                     "variant_count_plural": "{{count}} variants"
                   }
@@ -749,17 +745,15 @@
           "loading_error": "Unknown error"
         },
         "price": "{{amount, price}}",
-        "type_standalone": "Standalone",
-        "type_parent": "Parent",
         "type_variant": "Variant",
         "type_template": "Template",
         "uses_template": "Uses a template",
         "starting_stock": "Starting stock: {{count}}",
         "hidden": "Hidden",
-        "stock_in_stock": "In stock",
-        "stock_low_stock": "Low stock",
+        "stock_in_stock": "{{count}} in stock",
+        "stock_low_stock": "{{count}} left",
         "stock_out_of_stock": "Out of stock",
-        "stock_untracked": "Untracked",
+        "stock_untracked": "Not tracked",
         "copy_button_text": "Copy SKU",
         "delete_button_text": "Delete"
       }

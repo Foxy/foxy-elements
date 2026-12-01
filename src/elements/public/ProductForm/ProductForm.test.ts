@@ -187,7 +187,13 @@ describe('ProductForm', () => {
         .false;
       expect(list).to.have.attribute('item', 'foxy-product-stock-rule-card');
       expect(list).to.have.attribute('form', 'foxy-product-stock-rule-form');
-      expect(list.formProps).to.deep.equal({ products: 'https://demo.api/hapi/stores/0/products' });
+      expect(list.formProps).to.deep.equal({
+        'products': 'https://demo.api/hapi/stores/0/products',
+        '.currencyCode': null,
+      });
+      element.currencyCode = 'USD';
+      await element.requestUpdate();
+      expect(list.formProps).to.have.property('.currencyCode', 'USD');
     });
 
     it('binds the list price control to definition.list_price', async () => {

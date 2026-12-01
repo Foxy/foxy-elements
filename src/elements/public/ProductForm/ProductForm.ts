@@ -568,6 +568,7 @@ export class ProductForm extends Base<Data> {
         infer="template-products"
         first=${ifDefined(this.__templateProductsHref)}
         item="foxy-product-card"
+        .itemProps=${{ '.currencyCode': this.currencyCode }}
         wide
       >
       </foxy-internal-async-list-control>
@@ -588,7 +589,10 @@ export class ProductForm extends Base<Data> {
                 first=${ifDefined(this.data?._links['fx:product_stock_rules']?.href)}
                 item="foxy-product-stock-rule-card"
                 form="foxy-product-stock-rule-form"
-                .formProps=${{ products: this.__productsHref }}
+                .formProps=${{
+                  'products': this.__productsHref,
+                  '.currencyCode': this.currencyCode,
+                }}
                 alert
               >
               </foxy-internal-async-list-control>
@@ -649,6 +653,7 @@ export class ProductForm extends Base<Data> {
                 infer="template"
                 helper-text-as-tooltip
                 item="foxy-product-card"
+                .itemProps=${{ '.currencyCode': this.currencyCode }}
                 .getValue=${this.__templateGetValue}
                 .setValue=${this.__templateSetValue}
                 .extendFilter=${this.__templateExtendFilter}

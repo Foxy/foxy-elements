@@ -111,10 +111,18 @@ describe('ProductCard', () => {
       expect((await getByTestId(element, 'sku'))?.textContent?.trim()).to.equal('WIDGET-001');
     });
 
-    it('renders the product type badge with data-type attribute', async () => {
-      const element = await renderWith({ id: 0, product_type: 'parent' });
-      const badge = await getByTestId(element, 'type-badge');
-      expect(badge).to.have.attribute('data-type', 'parent');
+    it('tags only templates and variants, next to the name', async () => {
+      for (const type of ['template', 'variant'] as const) {
+        const element = await renderWith({ id: 0, product_type: type });
+        const badge = await getByTestId(element, 'type-badge');
+        expect(badge, type).to.have.attribute('data-type', type);
+        expect(badge).to.have.attribute('key', `type_${type}`);
+        expect(badge!.previousElementSibling).to.equal(await getByTestId(element, 'name'));
+      }
+      for (const type of ['standalone', 'parent'] as const) {
+        const element = await renderWith({ id: 0, product_type: type });
+        expect(await getByTestId(element, 'type-badge'), type).to.not.exist;
+      }
     });
 
     it('renders a price element when definition.price is set', async () => {
@@ -122,21 +130,23 @@ describe('ProductCard', () => {
       expect(await getByTestId(element, 'price')).to.exist;
     });
 
-    it("formats the price with its currency's own decimals, as currency-display says", async () => {
+    it("puts the currency's code after the price, with that currency's own decimals", async () => {
       const element = await renderWith({
         id: 0,
         compiled_definition: undefined,
         definition: { price: '1200' },
       } as any);
+      const price = async () => (await getByTestId(element, 'price'))?.textContent?.trim();
+      expect(await price(), 'no currency known').to.equal('1,200.00');
+
       element.currencyCode = 'JPY';
       await element.requestUpdate();
-      expect((await getByTestId(element, 'price'))?.textContent?.trim()).to.equal('¥1,200');
+      expect(await price()).to.equal('1,200 JPY');
 
       element.currencyCode = 'KWD';
-      element.currencyDisplay = 'code';
       element.data = { ...element.data!, definition: { price: '1.235' } } as Data;
       await element.requestUpdate();
-      expect((await getByTestId(element, 'price'))?.textContent?.trim()).to.equal('KWD\u00a01.235');
+      expect(await price()).to.equal('1.235 KWD');
     });
 
     it('omits the price element when definition.price is undefined', async () => {
@@ -196,6 +206,30 @@ describe('ProductCard', () => {
 
     it('is "untracked" when stock_level is null', async () => {
       expect(await getState(null)).to.equal('untracked');
+    });
+
+    it('says how many are left', async () => {
+      const router = createRouter();
+      const base = await getTestData<Data>('https://demo.api/hapi/products/0', router);
+      const element = await fixture<ProductCard>(html`
+        <foxy-product-card .data=${{ ...base, stock_level: 3 } as Data}></foxy-product-card>
+      `);
+      await waitUntil(() => element.isBodyReady);
+      const label = (await getByTestId(element, 'stock-indicator'))!.querySelector('foxy-i18n');
+      expect(label).to.have.attribute('key', 'stock_low_stock');
+      expect(label).to.have.deep.property('options', { count: 3 });
+    });
+
+    it("leaves a parent's stock to its variants", async () => {
+      const router = createRouter();
+      const base = await getTestData<Data>('https://demo.api/hapi/products/0', router);
+      const element = await fixture<ProductCard>(html`
+        <foxy-product-card
+          .data=${{ ...base, product_type: 'parent', stock_level: 3 } as Data}
+        ></foxy-product-card>
+      `);
+      await waitUntil(() => element.isBodyReady);
+      expect(await getByTestId(element, 'stock-indicator')).to.not.exist;
     });
   });
 

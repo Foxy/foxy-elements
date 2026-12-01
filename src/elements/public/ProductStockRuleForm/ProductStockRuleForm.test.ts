@@ -77,6 +77,16 @@ describe('ProductStockRuleForm', () => {
     expect(params.get('product_type:not')).to.equal('template');
   });
 
+  it('shows prices in the target picker in its currency', async () => {
+    const element = await fixture<ProductStockRuleForm>(html`
+      <foxy-product-stock-rule-form currency-code="USD"></foxy-product-stock-rule-form>
+    `);
+    const picker =
+      element.renderRoot.querySelector<InternalResourcePickerControl>('[infer="target"]')!;
+    expect(element.currencyCode).to.equal('USD');
+    expect(picker.itemProps).to.deep.equal({ '.currencyCode': 'USD' });
+  });
+
   it('lets the target picker be searched by SKU', async () => {
     const element = await fixture<ProductStockRuleForm>(html`
       <foxy-product-stock-rule-form products="https://demo.api/hapi/products">
