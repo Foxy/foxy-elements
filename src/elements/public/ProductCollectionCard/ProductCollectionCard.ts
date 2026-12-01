@@ -34,9 +34,9 @@ export class ProductCollectionCard extends Base<Data> {
     const depth = collectionDepth(path);
 
     return html`
-      <div class="relative text-body text-m font-lumo leading-xs">
+      <div class="flex items-center gap-s text-body text-m font-lumo leading-xs">
         <div
-          class="relative"
+          class="flex-1 min-w-0"
           data-testid="tree"
           data-depth=${depth}
           style="margin-left: ${depth * 1.25}rem"
@@ -48,6 +48,17 @@ export class ProductCollectionCard extends Base<Data> {
           </div>
           <div class="text-secondary truncate text-s" data-testid="subtitle">${path}</div>
         </div>
+        ${data.image
+          ? html`
+              <img
+                class="h-s w-s object-cover rounded-s bg-contrast-20 flex-shrink-0 shadow-xs"
+                src=${data.image}
+                alt=""
+                data-testid="thumbnail"
+                @error=${(evt: Event) => ((evt.currentTarget as HTMLElement).hidden = true)}
+              />
+            `
+          : ''}
       </div>
     `;
   }

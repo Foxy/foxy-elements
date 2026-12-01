@@ -90,6 +90,16 @@ describe('ProductCollectionForm', () => {
       const errors = run({ name: 'Mens Shirts', slug: 'mens-shirts' }).filter(e => e !== true);
       expect(errors).to.deep.equal([]);
     });
+
+    it('takes only an https link of up to 500 characters as the image', () => {
+      const valid = { name: 'X', slug: 'x' };
+      const errors = (image: string | null) => run({ ...valid, image }).filter(e => e !== true);
+      expect(errors(null)).to.deep.equal([]);
+      expect(errors('https://images.example.test/a.jpg')).to.deep.equal([]);
+      expect(errors('http://images.example.test/a.jpg')).to.include('image:v8n_invalid');
+      expect(errors('https:// spaced.test/a.jpg')).to.include('image:v8n_invalid');
+      expect(errors(`https://a.test/${'x'.repeat(500)}`)).to.include('image:v8n_too_long');
+    });
   });
 
   describe('rendered structure', () => {
@@ -190,6 +200,38 @@ describe('ProductCollectionForm', () => {
           'https://demo.api/hapi/item_categories/1'
         );
       });
+    });
+
+    it('edits the image by its link, previews a valid one above the fields, and clears it to null', async () => {
+      const element = await fixture<ProductCollectionForm>(html`
+        <foxy-product-collection-form></foxy-product-collection-form>
+      `);
+      const control = element.renderRoot.querySelector('[infer="image"]') as HTMLElement & {
+        setValue: (value: string) => void;
+      };
+      const preview = () => element.renderRoot.querySelector('[data-testid="image-preview"]');
+      expect(control).to.have.attribute('layout', 'summary-item');
+      expect(preview()).to.not.exist;
+
+      control.setValue('https://images.example.test/a.jpg');
+      await element.requestUpdate();
+      expect(element.form.image).to.equal('https://images.example.test/a.jpg');
+      expect(preview()).to.have.attribute('src', 'https://images.example.test/a.jpg');
+      const general = element.renderRoot.querySelector('[infer="general"]')!;
+      expect(preview()!.compareDocumentPosition(general)).to.equal(
+        Node.DOCUMENT_POSITION_FOLLOWING
+      );
+
+      preview()!.dispatchEvent(new Event('error'));
+      await element.requestUpdate();
+      expect(preview(), 'failed to load').to.not.exist;
+
+      control.setValue('http://images.example.test/a.jpg');
+      await element.requestUpdate();
+      expect(preview(), 'not an https link').to.not.exist;
+
+      control.setValue('');
+      expect(element.form.image).to.be.null;
     });
 
     describe('slug', () => {

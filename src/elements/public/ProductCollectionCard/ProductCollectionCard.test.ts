@@ -49,6 +49,27 @@ describe('ProductCollectionCard', () => {
     expect(element.renderRoot.textContent).to.contain(data.slug);
   });
 
+  it('shows the collection image on the right, and nothing without one', async () => {
+    const router = createRouter();
+    const data = await getTestData<Data>('https://demo.api/hapi/product_collections/1', router);
+    const render = (image: string | null) =>
+      fixture<ProductCollectionCard>(html`
+        <foxy-product-collection-card .data=${{ ...data, image }}></foxy-product-collection-card>
+      `);
+    const thumbnail = (element: ProductCollectionCard) =>
+      element.renderRoot.querySelector('[data-testid="thumbnail"]');
+
+    const withImage = await render('https://images.example.test/a.jpg');
+    await waitUntil(() => withImage.isBodyReady);
+    expect(thumbnail(withImage)).to.have.attribute('src', 'https://images.example.test/a.jpg');
+    const tree = withImage.renderRoot.querySelector('[data-testid="tree"]')!;
+    expect(tree.nextElementSibling).to.equal(thumbnail(withImage));
+
+    const without = await render(null);
+    await waitUntil(() => without.isBodyReady);
+    expect(thumbnail(without)).to.not.exist;
+  });
+
   it('indents a collection by its depth and shows its path', async () => {
     const router = createRouter();
     const data = await getTestData<Data>('https://demo.api/hapi/product_collections/1', router);

@@ -33,6 +33,13 @@
       "v8n_required": "Required.",
       "v8n_too_long": "Must be 255 characters or fewer.",
       "v8n_invalid": "Use lowercase letters, numbers, and hyphens only."
+    },
+    "image": {
+      "label": "Image URL",
+      "placeholder": "https://",
+      "helper_text": "A link to the collection's image. It must start with https://.",
+      "v8n_invalid": "Must be an https link.",
+      "v8n_too_long": "Must be 500 characters or fewer."
     }
   },
   "organization": {

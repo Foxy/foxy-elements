@@ -16,6 +16,7 @@ const summary: Summary = {
     inputs: [
       'general:name',
       'general:slug',
+      'general:image',
       'organization:parent',
       'organization:item-category',
       'display:sort-order',

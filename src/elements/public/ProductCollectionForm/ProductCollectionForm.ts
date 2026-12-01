@@ -15,6 +15,9 @@ const Base = TranslatableMixin(InternalForm, NS);
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+/** What the API takes as a collection's image: an https URL. */
+export const IMAGE_PATTERN = /^https:\/\/[^\s/?#]+\S*$/i;
+
 /** A slug made from a name: "Men’s iPhone Cases" becomes "mens-iphone-cases". */
 const toSlug = (name: string) =>
   slugify(name, { decamelize: false, customReplacements: [['’', '']] });
@@ -35,6 +38,7 @@ export class ProductCollectionForm extends Base<Data> {
       ...super.properties,
       productCollections: { attribute: 'product-collections' },
       itemCategories: { attribute: 'item-categories' },
+      __failedImage: { attribute: false },
     };
   }
 
@@ -45,6 +49,8 @@ export class ProductCollectionForm extends Base<Data> {
       ({ slug }) => !!slug || 'slug:v8n_required',
       ({ slug }) => !slug || slug.length <= 255 || 'slug:v8n_too_long',
       ({ slug }) => !slug || SLUG_PATTERN.test(slug) || 'slug:v8n_invalid',
+      ({ image }) => !image || image.length <= 500 || 'image:v8n_too_long',
+      ({ image }) => !image || IMAGE_PATTERN.test(image) || 'image:v8n_invalid',
     ];
   }
 
@@ -73,14 +79,34 @@ export class ProductCollectionForm extends Base<Data> {
     this.edit(!slug || follows ? { name, slug: toSlug(name) } : { name });
   };
 
+  // An image link that failed to load, so its preview stays out of the way.
+  private __failedImage: string | null = null;
+
   private readonly __parentSetValue = (href: string) => {
     const id = href ? getResourceId(href) : null;
     this.edit({ parent_id: typeof id === 'number' ? id : null });
   };
 
   renderBody(): TemplateResult {
+    const image = this.form.image;
+    const showPreview = !!image && IMAGE_PATTERN.test(image) && image !== this.__failedImage;
+
     return html`
       ${this.renderHeader()}
+      ${showPreview
+        ? html`
+            <div class="rounded overflow-hidden bg-contrast-5">
+              <img
+                class="block w-full object-contain"
+                style="max-height: 12rem"
+                src=${image!}
+                alt=""
+                data-testid="image-preview"
+                @error=${() => (this.__failedImage = image ?? null)}
+              />
+            </div>
+          `
+        : ''}
 
       <foxy-internal-summary-control infer="general">
         <foxy-internal-text-control
@@ -90,6 +116,13 @@ export class ProductCollectionForm extends Base<Data> {
         >
         </foxy-internal-text-control>
         <foxy-internal-text-control layout="summary-item" infer="slug" helper-text-as-tooltip>
+        </foxy-internal-text-control>
+        <foxy-internal-text-control
+          layout="summary-item"
+          infer="image"
+          helper-text-as-tooltip
+          .setValue=${(image: string) => this.edit({ image: image || null })}
+        >
         </foxy-internal-text-control>
       </foxy-internal-summary-control>
 
