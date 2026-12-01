@@ -123,6 +123,29 @@ describe('InternalResourcePickerControl', () => {
     expect(new Control()).to.have.deep.property('item', null);
   });
 
+  it('has a reactive property "itemProps"', () => {
+    expect(Control).to.have.deep.nested.property('properties.itemProps', { attribute: false });
+    expect(new Control()).to.have.deep.property('itemProps', {});
+  });
+
+  it('passes itemProps to the picked item and to the items in the dialog', async () => {
+    const control = await fixture<Control>(html`
+      <foxy-internal-resource-picker-control
+        infer=""
+        first="https://demo.api/hapi/customers"
+        item="foxy-customer-card"
+        .itemProps=${{ 'data-foo': 'bar' }}
+      >
+      </foxy-internal-resource-picker-control>
+    `);
+
+    const item = control.renderRoot.querySelector('button foxy-customer-card')!;
+    expect(item).to.have.attribute('data-foo', 'bar');
+    const dialog = control.renderRoot.querySelector('foxy-form-dialog')!;
+    const props = (dialog as unknown as { props: Record<string, Record<string, unknown>> }).props;
+    expect(props['.selectionProps']['.itemProps']).to.deep.equal({ 'data-foo': 'bar' });
+  });
+
   it('has a reactive property "form"', () => {
     expect(Control).to.have.deep.nested.property('properties.form', {});
     expect(new Control()).to.have.deep.property('form', null);
@@ -259,6 +282,7 @@ describe('InternalResourcePickerControl', () => {
         '.filters': control.filters,
         '.first': control.first,
         '.item': control.item,
+        '.itemProps': control.itemProps,
       },
     });
 
@@ -668,8 +692,9 @@ describe('InternalResourcePickerControl', () => {
     await control.requestUpdate();
 
     const tooltip = control.renderRoot.querySelector('vcf-tooltip');
+    // The innermost one: the row around it holds the same text.
     const below = Array.from(control.renderRoot.querySelectorAll('div')).find(
-      div => div.textContent?.trim() === 'Test helper text'
+      div => div.textContent?.trim() === 'Test helper text' && !div.querySelector('div')
     );
 
     expect(control).to.have.property('helperTextAsTooltip', true);

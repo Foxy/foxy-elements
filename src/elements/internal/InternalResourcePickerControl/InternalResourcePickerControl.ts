@@ -30,6 +30,7 @@ export class InternalResourcePickerControl extends InternalEditableControl {
       virtualHost: {},
       getItemUrl: { attribute: false },
       formProps: { type: Object },
+      itemProps: { attribute: false },
       searchFields: { type: Array, attribute: 'search-fields' },
       filters: { type: Array },
       extendFilter: { type: Function, attribute: false },
@@ -50,6 +51,9 @@ export class InternalResourcePickerControl extends InternalEditableControl {
   getItemUrl: ((href: string, data: unknown | null) => string) | null = null;
 
   formProps: Record<string, unknown> = {};
+
+  /** Spread onto every item, in the dialog's list and as the picked value, such as `{ '.indent': true }`. */
+  itemProps: Record<string, unknown> = {};
 
   /** The fields a search box in the dialog looks in as the user types. No box without them. */
   searchFields: string[] = [];
@@ -99,6 +103,7 @@ export class InternalResourcePickerControl extends InternalEditableControl {
         '.filters': this.filters,
         '.first': this.first,
         '.item': this.item,
+        '.itemProps': this.itemProps,
       },
     };
 
@@ -318,7 +323,7 @@ export class InternalResourcePickerControl extends InternalEditableControl {
                 href: (this._value as string | undefined) || '',
                 related: [],
                 parent: '',
-                props: {},
+                props: this.itemProps,
                 spread: spread,
                 simplifyNsLoading: this.simplifyNsLoading,
                 disabled: this.disabled,
