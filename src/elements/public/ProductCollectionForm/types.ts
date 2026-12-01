@@ -29,21 +29,22 @@ export interface ProductCollection extends Graph {
     'self': ProductCollection;
     'fx:store': Rels.Store;
     'fx:products': Products;
+    // The SDK's graph types can't mark a link optional, so these two say it in words.
+    // Read them with `?.`.
+    /** Present only when the collection has a parent. */
     'fx:parent_collection': ProductCollection;
     /** Present only when the collection has an item category. */
     'fx:item_category': Rels.ItemCategory;
-    /** Present only when the token may upload images. */
-    'fx:create_upload_url'?: any;
   };
+  // No `id`: the API gives a collection's id only in its `self` link.
   props: {
-    id: number;
     parent_id: number | null;
     name: string;
     /** Lowercase kebab-case URL slug, unique per parent within a store. */
     slug: string;
     /** Auto-computed materialized path, e.g. `/clothing/mens/shirts`. */
     path: string;
-    /** Public CDN URL (uploaded via `fx:create_upload_url`). */
+    /** An https URL of the collection's image, up to 500 characters. */
     image: string | null;
     sort_order: number;
     /** Item category for products in this collection that have none of their own or inherited. */

@@ -4,8 +4,6 @@ import '../../internal/InternalNumberControl/index';
 import '../../internal/InternalTextControl/index';
 import '../../internal/InternalForm/index';
 
-import './internal/InternalProductCollectionTreeControl/index';
-
 import '../ProductCollectionCard/index';
 import '../ItemCategoryCard/index';
 import '../I18n/index';

@@ -29,10 +29,6 @@ describe('ProductCollectionForm', () => {
     expect(customElements.get('foxy-internal-form')).to.exist;
   });
 
-  it('imports and registers foxy-internal-product-collection-tree-control', () => {
-    expect(customElements.get('foxy-internal-product-collection-tree-control')).to.exist;
-  });
-
   it('imports and registers foxy-product-collection-card', () => {
     expect(customElements.get('foxy-product-collection-card')).to.exist;
   });
