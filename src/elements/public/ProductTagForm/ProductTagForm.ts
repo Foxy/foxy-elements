@@ -27,7 +27,9 @@ export class ProductTagForm extends Base<Data> {
   renderBody(): TemplateResult {
     return html`
       ${this.renderHeader()}
-      <foxy-internal-text-control infer="tag"></foxy-internal-text-control>
+      <foxy-internal-summary-control infer="general">
+        <foxy-internal-text-control layout="summary-item" infer="tag"></foxy-internal-text-control>
+      </foxy-internal-summary-control>
       ${super.renderBody()}
     `;
   }

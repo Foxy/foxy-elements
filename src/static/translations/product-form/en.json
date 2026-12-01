@@ -648,7 +648,7 @@
       "undo_confirm": "Discard",
       "product-tag-form": {
         "header": {
-          "title_existing": "Tag",
+          "title_existing": "Tag #{{id}}",
           "title_new": "New tag",
           "subtitle": "",
           "copy-id": {
@@ -664,12 +664,16 @@
             "done": "Copied to clipboard"
           }
         },
-        "tag": {
-          "label": "Tag",
-          "placeholder": "e.g. bestseller",
+        "general": {
+          "label": "",
           "helper_text": "",
-          "v8n_required": "Required.",
-          "v8n_too_long": "Must be 255 characters or fewer."
+          "tag": {
+            "label": "Tag",
+            "placeholder": "e.g. bestseller",
+            "helper_text": "",
+            "v8n_required": "Required.",
+            "v8n_too_long": "Must be 255 characters or fewer."
+          }
         },
         "timestamps": {
           "date_created": "Created on",

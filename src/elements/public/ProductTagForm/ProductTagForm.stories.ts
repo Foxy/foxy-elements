@@ -11,9 +11,9 @@ const summary: Summary = {
   localName: 'foxy-product-tag-form',
   translatable: true,
   configurable: {
-    sections: ['timestamps', 'header'],
+    sections: ['timestamps', 'header', 'general'],
     buttons: ['delete', 'create', 'submit', 'undo', 'header:copy-id', 'header:copy-json'],
-    inputs: ['tag'],
+    inputs: ['general:tag'],
   },
 };
 

@@ -62,6 +62,16 @@ describe('ProductTagForm', () => {
     `);
     await waitUntil(() => element.in({ idle: 'snapshot' }));
     const control = element.renderRoot.querySelector('foxy-internal-text-control[infer="tag"]');
-    expect(control).to.exist;
+    expect(control).to.have.attribute('layout', 'summary-item');
+    expect(control?.closest('foxy-internal-summary-control')).to.have.attribute('infer', 'general');
+  });
+
+  it('titles a saved tag by its ID', async () => {
+    const router = createRouter();
+    const data = await getTestData<Data>('https://demo.api/hapi/product_tags/0', router);
+    const element = await fixture<ProductTagForm>(html`
+      <foxy-product-tag-form .data=${data}></foxy-product-tag-form>
+    `);
+    expect(element.headerTitleOptions).to.include({ context: 'existing', id: 0 });
   });
 });
