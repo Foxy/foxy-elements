@@ -9,6 +9,13 @@ import { ifDefined } from 'lit-html/directives/if-defined';
 import { html } from 'lit-html';
 
 const NS = 'product-stock-rule-card';
+
+/** A product's name with its SKU, the SKU alone without a name, or the name alone when it's the SKU. */
+export function productLabel(product: ProductData | null | undefined): string {
+  const name = product?.compiled_definition?.name || product?.definition?.name || '';
+  const sku = product?.sku ?? '';
+  return name && sku && name !== sku ? `${name} (${sku})` : name || sku;
+}
 const Base = TranslatableMixin(TwoLineCard, NS);
 
 /**
@@ -33,7 +40,7 @@ export class ProductStockRuleCard extends Base<Data> {
       </foxy-nucleon>
 
       ${super.renderBody({
-        title: () => html`${this.__targetName}`,
+        title: () => html`${productLabel(this.__target)}`,
         subtitle: data => html`
           <foxy-i18n
             infer=""
@@ -48,14 +55,6 @@ export class ProductStockRuleCard extends Base<Data> {
 
   get isBodyReady(): boolean {
     return super.isBodyReady && !!this.__target;
-  }
-
-  /** The target's name with its SKU, the SKU alone without a name, or the name alone when it's the SKU. */
-  private get __targetName(): string {
-    const target = this.__target;
-    const name = target?.compiled_definition?.name || target?.definition?.name || '';
-    const sku = target?.sku ?? '';
-    return name && sku && name !== sku ? `${name} (${sku})` : name || sku;
   }
 
   private get __target() {

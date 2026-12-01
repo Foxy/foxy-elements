@@ -4,9 +4,11 @@ import type { InternalNumberControl } from '../../internal/InternalNumberControl
 
 import './index';
 
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { ProductStockRuleForm } from './ProductStockRuleForm';
 import { Data } from './types';
+import type { Data as ProductData } from '../ProductForm/types';
+import { productLabel } from '../ProductStockRuleCard/ProductStockRuleCard';
 import { InternalForm } from '../../internal/InternalForm/InternalForm';
 import { createRouter } from '../../../server/index';
 import { getTestData } from '../../../testgen/getTestData';
@@ -72,7 +74,7 @@ describe('ProductStockRuleForm', () => {
 
     expect(picker).to.have.attribute('first', 'https://demo.api/hapi/products');
     expect(picker).to.have.attribute('item', 'foxy-product-card');
-    expect(params.get('product_type:in')).to.equal('standalone,parent,variant');
+    expect(params.get('product_type:not')).to.equal('template');
   });
 
   it('lets the target picker be searched by SKU', async () => {
@@ -110,6 +112,39 @@ describe('ProductStockRuleForm', () => {
     expect(control.getValue()).to.equal(1);
     control.setValue(4);
     expect(element.form.multiplier).to.equal(4);
+  });
+
+  it('describes a saved rule in its title', async () => {
+    const router = createRouter();
+    const data = await getTestData<Data>('https://demo.api/hapi/product_stock_rules/0', router);
+    const element = await fixture<ProductStockRuleForm>(html`
+      <foxy-product-stock-rule-form
+        .data=${data}
+        @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
+      >
+      </foxy-product-stock-rule-form>
+    `);
+
+    await waitUntil(() => element.headerTitleOptions.context === 'rule', '', { timeout: 5000 });
+    const target = await getTestData<ProductData>(data._links['fx:target_product'].href, router);
+    expect(element.headerTitleOptions).to.include({ count: 1, name: productLabel(target) });
+
+    element.data = { ...data, multiplier: 0 };
+    await element.requestUpdate();
+    expect(element.headerTitleOptions).to.include({ context: 'rule_none' });
+    expect(element.headerTitleOptions).to.not.have.property('count');
+  });
+
+  it('shows the picked product by its name and SKU', async () => {
+    const element = await fixture<ProductStockRuleForm>(html`
+      <foxy-product-stock-rule-form></foxy-product-stock-rule-form>
+    `);
+    const picker =
+      element.renderRoot.querySelector<InternalResourcePickerControl>('[infer="target"]')!;
+    const product = { sku: 'TEE-S', definition: { name: 'Tee' } };
+    expect(picker.getDisplayValueOptions?.(product as never)).to.deep.equal({
+      label: 'Tee (TEE-S)',
+    });
   });
 
   it('makes a saved rule read-only except for deleting it', async () => {

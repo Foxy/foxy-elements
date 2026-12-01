@@ -1,6 +1,9 @@
 {
   "header": {
     "title_existing": "Stock rule",
+    "title_rule": "Takes {{count}} unit from {{name}}",
+    "title_rule_plural": "Takes {{count}} units from {{name}}",
+    "title_rule_none": "Takes no units from {{name}}",
     "title_new": "New stock rule",
     "subtitle": "",
     "copy-id": {
@@ -22,8 +25,8 @@
     "target": {
       "label": "Takes stock from",
       "placeholder": "Choose a product",
-      "helper_text": "The product whose stock goes down when this one is bought. A template can't be chosen.",
-      "value": "{{name}} ({{sku}})",
+      "helper_text": "",
+      "value": "{{label}}",
       "value_busy": "Loading…",
       "value_fail": "Unknown product",
       "select": "Select",
@@ -45,28 +48,28 @@
             "pagination": "{{from}}-{{to}} out of {{total}}",
             "previous": "Previous",
             "page_number": "Page number:",
-            "select": "Select"
-          },
-          "card": {
-            "spinner": {
-              "loading_busy": "Loading",
-              "loading_empty": "No data",
-              "loading_error": "Unknown error"
-            },
-            "price": "{{amount, price}}",
-            "type_standalone": "Standalone",
-            "type_parent": "Parent",
-            "type_variant": "Variant",
-            "type_template": "Template",
-            "uses_template": "Uses a template",
-            "starting_stock": "Starting stock: {{count}}",
-            "hidden": "Hidden",
-            "stock_in_stock": "In stock",
-            "stock_low_stock": "Low stock",
-            "stock_out_of_stock": "Out of stock",
-            "stock_untracked": "Untracked",
-            "variant_count": "{{count}} variant",
-            "variant_count_plural": "{{count}} variants"
+            "select": "Select",
+            "card": {
+              "spinner": {
+                "loading_busy": "Loading",
+                "loading_empty": "No data",
+                "loading_error": "Unknown error"
+              },
+              "price": "{{amount, price}}",
+              "type_standalone": "Standalone",
+              "type_parent": "Parent",
+              "type_variant": "Variant",
+              "type_template": "Template",
+              "uses_template": "Uses a template",
+              "starting_stock": "Starting stock: {{count}}",
+              "hidden": "Hidden",
+              "stock_in_stock": "In stock",
+              "stock_low_stock": "Low stock",
+              "stock_out_of_stock": "Out of stock",
+              "stock_untracked": "Untracked",
+              "variant_count": "{{count}} variant",
+              "variant_count_plural": "{{count}} variants"
+            }
           }
         }
       }
@@ -74,7 +77,7 @@
     "multiplier": {
       "label": "Units per purchase",
       "placeholder": "1",
-      "helper_text": "Units taken from the target product for each one bought. 0 counts against nothing.",
+      "helper_text": "",
       "v8n_invalid": "Must be a whole number, 0 or more."
     }
   },
@@ -89,7 +92,7 @@
   "delete": {
     "delete": "Delete",
     "cancel": "Cancel",
-    "delete_prompt": "Delete this stock rule? Rules can't be changed, so delete one and create it again to change it."
+    "delete_prompt": "Delete this stock rule?"
   },
   "submit": {
     "caption": "Save changes"

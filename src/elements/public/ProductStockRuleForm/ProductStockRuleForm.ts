@@ -1,4 +1,5 @@
 import type { PropertyDeclarations } from 'lit-element';
+import type { NucleonElement } from '../NucleonElement/NucleonElement';
 import type { HALJSONResource, NucleonV8N } from '../NucleonElement/types';
 import type { TemplateResult } from 'lit-html';
 import type { Data as ProductData } from '../ProductForm/types';
@@ -8,6 +9,7 @@ import { TranslatableMixin } from '../../../mixins/translatable';
 import { BooleanSelector, getResourceId } from '@foxy.io/sdk/core';
 import { InternalForm } from '../../internal/InternalForm/InternalForm';
 import { ifDefined } from 'lit-html/directives/if-defined';
+import { productLabel } from '../ProductStockRuleCard/ProductStockRuleCard';
 import { html } from 'lit-html';
 
 const NS = 'product-stock-rule-form';
@@ -56,15 +58,24 @@ export class ProductStockRuleForm extends Base<Data> {
   };
 
   private readonly __targetDisplayValueOptions = (resource: HALJSONResource) => {
-    const product = resource as unknown as ProductData;
-    const name = product.compiled_definition?.name ?? product.definition?.name;
-    return { name: name || product.sku, sku: product.sku };
+    return { label: productLabel(resource as unknown as ProductData) };
   };
 
   // A template's stock is only the stock new products start with, so it can't be a target.
   private readonly __extendTargetFilter = (params: URLSearchParams) => {
-    params.set('product_type:in', 'standalone,parent,variant');
+    params.set('product_type:not', 'template');
   };
+
+  /** Says what a saved rule does, such as "Takes 2 units from Blue tee (TEE-BLUE)". */
+  get headerTitleOptions(): Record<string, unknown> {
+    const options = super.headerTitleOptions;
+    const name = productLabel(this.__target);
+    if (!this.data || !name) return options;
+    const count = this.data.multiplier;
+    return count === 0
+      ? { ...options, name, context: 'rule_none' }
+      : { ...options, name, count, context: 'rule' };
+  }
 
   get readonlySelector(): BooleanSelector {
     return this.data ? new BooleanSelector('not=delete') : super.readonlySelector;
@@ -72,6 +83,15 @@ export class ProductStockRuleForm extends Base<Data> {
 
   renderBody(): TemplateResult {
     return html`
+      <foxy-nucleon
+        infer=""
+        hidden
+        href=${ifDefined(this.data?._links['fx:target_product']?.href)}
+        id="targetLoader"
+        @update=${() => this.requestUpdate()}
+      >
+      </foxy-nucleon>
+
       ${this.renderHeader()}
 
       <foxy-internal-summary-control infer="general">
@@ -100,5 +120,10 @@ export class ProductStockRuleForm extends Base<Data> {
 
       ${super.renderBody()}
     `;
+  }
+
+  private get __target() {
+    type Loader = NucleonElement<ProductData>;
+    return this.renderRoot.querySelector<Loader>('#targetLoader')?.data;
   }
 }

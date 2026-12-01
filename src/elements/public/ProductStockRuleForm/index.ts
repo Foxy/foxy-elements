@@ -3,6 +3,7 @@ import '../../internal/InternalSummaryControl/index';
 import '../../internal/InternalNumberControl/index';
 import '../../internal/InternalForm/index';
 
+import '../NucleonElement/index';
 import '../ProductCard/index';
 
 import { ProductStockRuleForm } from './ProductStockRuleForm';

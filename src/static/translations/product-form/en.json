@@ -522,7 +522,7 @@
             "label": "Product",
             "placeholder": "Choose a product",
             "helper_text": "",
-            "value": "{{sku}}",
+            "value": "{{label}}",
             "value_busy": "Loading…",
             "value_fail": "Unknown product",
             "select": "Select",
@@ -588,7 +588,7 @@
         "delete": {
           "delete": "Delete",
           "cancel": "Cancel",
-          "delete_prompt": "Stop using this product's stock? The units can't be changed, so remove the product and add it again to change them."
+          "delete_prompt": "Stop using this product's stock?"
         },
         "submit": {
           "caption": "Save changes"
