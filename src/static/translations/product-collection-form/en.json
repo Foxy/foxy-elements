@@ -1,8 +1,8 @@
 {
   "header": {
-    "title_existing": "Collection",
+    "title_existing": "{{ name }}",
     "title_new": "New collection",
-    "subtitle": "",
+    "subtitle": "{{ path }}",
     "copy-id": {
       "failed_to_copy": "Failed to copy",
       "click_to_copy": "Copy ID",
@@ -29,15 +29,19 @@
     "slug": {
       "label": "Slug",
       "placeholder": "e.g. apparel",
-      "helper_text": "Lowercase, alphanumeric with hyphens (kebab-case).",
+      "helper_text": "The last part of the collection's path. Lowercase letters, numbers and hyphens. Changing it also changes the paths of the collections inside this one.",
       "v8n_required": "Required.",
       "v8n_too_long": "Must be 255 characters or fewer.",
       "v8n_invalid": "Use lowercase letters, numbers, and hyphens only."
-    },
+    }
+  },
+  "organization": {
+    "label": "",
+    "helper_text": "",
     "parent": {
       "label": "Parent collection",
       "placeholder": "Choose a parent (optional)",
-      "helper_text": "Leave blank for a root collection.",
+      "helper_text": "Puts this collection inside another one. Leave empty for a top-level collection.",
       "value": "{{ resource.name }}",
       "value_busy": "Loading…",
       "value_fail": "Unknown collection",
@@ -106,7 +110,11 @@
           }
         }
       }
-    },
+    }
+  },
+  "display": {
+    "label": "",
+    "helper_text": "",
     "sort-order": {
       "label": "Sort order",
       "placeholder": "0",

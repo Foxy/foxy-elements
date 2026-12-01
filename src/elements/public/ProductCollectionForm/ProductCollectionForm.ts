@@ -7,6 +7,7 @@ import { TranslatableMixin } from '../../../mixins/translatable';
 import { InternalForm } from '../../internal/InternalForm/InternalForm';
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { getResourceId } from '@foxy.io/sdk/core';
+import slugify from '@sindresorhus/slugify';
 import { html } from 'lit-html';
 
 const NS = 'product-collection-form';
@@ -14,11 +15,16 @@ const Base = TranslatableMixin(InternalForm, NS);
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+/** A slug made from a name: "Men’s iPhone Cases" becomes "mens-iphone-cases". */
+const toSlug = (name: string) =>
+  slugify(name, { decamelize: false, customReplacements: [['’', '']] });
+
 /**
  * Form element for a product collection (`fx:product_collection`).
  *
  * Collections form a tree via `parent_id`. The `path` field is server-computed
- * and read-only. Slug is auto-generated from the name when left blank.
+ * and read-only. While the slug is empty, or still the one made from the name,
+ * typing a name fills it in.
  *
  * @element foxy-product-collection-form
  * @since 1.62.0
@@ -58,6 +64,15 @@ export class ProductCollectionForm extends Base<Data> {
     return new URL(`${this.data ? '..' : '../..'}/product_collections/${id}`, base).toString();
   };
 
+  // Fills the slug from the name while it's empty or still the one made from the name.
+  // A saved slug stays as it is: changing it changes this collection's path and its
+  // children's.
+  private readonly __nameSetValue = (name: string) => {
+    const slug = this.form.slug ?? '';
+    const follows = slug === toSlug(this.form.name ?? '') && slug !== this.data?.slug;
+    this.edit(!slug || follows ? { name, slug: toSlug(name) } : { name });
+  };
+
   private readonly __parentSetValue = (href: string) => {
     const id = href ? getResourceId(href) : null;
     this.edit({ parent_id: typeof id === 'number' ? id : null });
@@ -68,12 +83,22 @@ export class ProductCollectionForm extends Base<Data> {
       ${this.renderHeader()}
 
       <foxy-internal-summary-control infer="general">
-        <foxy-internal-text-control layout="summary-item" infer="name"></foxy-internal-text-control>
-        <foxy-internal-text-control layout="summary-item" infer="slug"></foxy-internal-text-control>
+        <foxy-internal-text-control
+          layout="summary-item"
+          infer="name"
+          .setValue=${this.__nameSetValue}
+        >
+        </foxy-internal-text-control>
+        <foxy-internal-text-control layout="summary-item" infer="slug" helper-text-as-tooltip>
+        </foxy-internal-text-control>
+      </foxy-internal-summary-control>
+
+      <foxy-internal-summary-control infer="organization">
         <foxy-internal-resource-picker-control
           layout="summary-item"
           first=${ifDefined(this.productCollections ?? undefined)}
           infer="parent"
+          helper-text-as-tooltip
           property="parent_id"
           item="foxy-product-collection-card"
           .getValue=${this.__parentGetValue}
@@ -84,15 +109,20 @@ export class ProductCollectionForm extends Base<Data> {
           layout="summary-item"
           first=${ifDefined(this.itemCategories ?? undefined)}
           infer="item-category"
+          helper-text-as-tooltip
           property="item_category_uri"
           item="foxy-item-category-card"
           .searchFields=${['name', 'code']}
           .setValue=${(href: string) => this.edit({ item_category_uri: href || null })}
         >
         </foxy-internal-resource-picker-control>
+      </foxy-internal-summary-control>
+
+      <foxy-internal-summary-control infer="display">
         <foxy-internal-number-control
           layout="summary-item"
           infer="sort-order"
+          helper-text-as-tooltip
           step="1"
           property="sort_order"
         >

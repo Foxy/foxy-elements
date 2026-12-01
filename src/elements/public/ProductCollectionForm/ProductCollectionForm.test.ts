@@ -196,6 +196,55 @@ describe('ProductCollectionForm', () => {
       });
     });
 
+    describe('slug', () => {
+      type Control = HTMLElement & { setValue: (value: string) => void };
+      const name = (element: ProductCollectionForm) =>
+        element.renderRoot.querySelector('foxy-internal-text-control[infer="name"]') as Control;
+
+      it('fills the slug from the name while it is empty or still made from the name', async () => {
+        const element = await fixture<ProductCollectionForm>(html`
+          <foxy-product-collection-form></foxy-product-collection-form>
+        `);
+        name(element).setValue('Men’s Shirts');
+        expect(element.form).to.include({ name: 'Men’s Shirts', slug: 'mens-shirts' });
+        name(element).setValue('Men’s iPhone Cases');
+        expect(element.form.slug).to.equal('mens-iphone-cases');
+
+        element.edit({ slug: 'tees' });
+        name(element).setValue('Tees');
+        expect(element.form.slug, 'typed by hand: left alone').to.equal('tees');
+
+        element.edit({ slug: '' });
+        name(element).setValue('Polo Shirts');
+        expect(element.form.slug, 'cleared: filled again').to.equal('polo-shirts');
+      });
+
+      it("keeps a saved collection's slug when the name changes", async () => {
+        const router = createRouter();
+        const element = await fixture<ProductCollectionForm>(html`
+          <foxy-product-collection-form
+            href="https://demo.api/hapi/product_collections/2"
+            @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
+          ></foxy-product-collection-form>
+        `);
+        await waitUntil(() => element.in({ idle: 'snapshot' }), '', { timeout: 5000 });
+        const saved = element.data!.slug;
+        expect(saved).to.equal('shirts');
+        name(element).setValue('Tops');
+        expect(element.form).to.include({ name: 'Tops', slug: saved });
+      });
+    });
+
+    it('shows field help behind a (?) icon', async () => {
+      const element = await fixture<ProductCollectionForm>(html`
+        <foxy-product-collection-form></foxy-product-collection-form>
+      `);
+      for (const infer of ['slug', 'parent', 'item-category', 'sort-order']) {
+        const control = element.renderRoot.querySelector(`[infer="${infer}"]`);
+        expect(control, infer).to.have.attribute('helper-text-as-tooltip');
+      }
+    });
+
     it('renders the name, slug, and sort-order fields', async () => {
       const element = await fixture<ProductCollectionForm>(html`
         <foxy-product-collection-form></foxy-product-collection-form>

@@ -11,14 +11,14 @@ const summary: Summary = {
   localName: 'foxy-product-collection-form',
   translatable: true,
   configurable: {
-    sections: ['timestamps', 'header', 'general'],
+    sections: ['timestamps', 'header', 'general', 'organization', 'display'],
     buttons: ['delete', 'create', 'submit', 'undo', 'header:copy-id', 'header:copy-json'],
     inputs: [
       'general:name',
       'general:slug',
-      'general:parent',
-      'general:item-category',
-      'general:sort-order',
+      'organization:parent',
+      'organization:item-category',
+      'display:sort-order',
     ],
   },
 };
