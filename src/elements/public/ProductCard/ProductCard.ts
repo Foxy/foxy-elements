@@ -21,6 +21,12 @@ const STOCK_TEXT_COLORS: Record<StockState, string> = {
   untracked: 'inherit',
 };
 
+// As tall as the three lines next to it: the name, then two smaller lines, each 0.125rem below the last.
+const THUMBNAIL_SIZE = `calc(
+  var(--lumo-line-height-s) * var(--lumo-font-size-m) +
+  2 * (var(--lumo-line-height-s) * var(--lumo-font-size-s) + 0.125rem)
+)`;
+
 /**
  * Card element displaying a Foxy Product as a catalog list row.
  *
@@ -53,24 +59,21 @@ export class ProductCard extends Base<Data> {
 
   renderBody(): TemplateResult {
     const data = this.data;
-    // As tall as the thumbnail, so the spinner's states have room.
-    if (!data) return html`<div class="h-s" aria-hidden="true"></div>`;
+    // As tall as the thumbnail, so the card keeps its height while it loads.
+    if (!data) return html`<div style="height: ${THUMBNAIL_SIZE}" aria-hidden="true"></div>`;
 
     // What the product actually is, inheritance applied; a variant's own definition may hold only a name.
     const def = data.compiled_definition ?? data.definition ?? {};
     const name = def.name || data.sku;
     const thumbnailSrc = def.images?.[0]?.src;
-    // Down by the name's half-leading and the gap above its capitals, so the tops line up.
-    const thumbnailOffset =
-      'calc((var(--lumo-line-height-s) - 0.75) * var(--lumo-font-size-m) / 2)';
 
     return html`
       <div class="flex items-start" style="gap: 0.75rem">
         ${thumbnailSrc && thumbnailSrc !== this.__failedImage
           ? html`
               <img
-                class="relative h-s w-s object-cover rounded-s flex-shrink-0 shadow-xs"
-                style="margin-top: ${thumbnailOffset}"
+                class="relative object-cover rounded-s flex-shrink-0 shadow-xs"
+                style="width: ${THUMBNAIL_SIZE}; height: ${THUMBNAIL_SIZE}"
                 src=${thumbnailSrc}
                 alt=""
                 data-testid="thumbnail"
@@ -79,8 +82,8 @@ export class ProductCard extends Base<Data> {
             `
           : html`
               <div
-                class="h-s w-s rounded-s bg-contrast-10 flex-shrink-0"
-                style="margin-top: ${thumbnailOffset}"
+                class="rounded-s bg-contrast-10 flex-shrink-0"
+                style="width: ${THUMBNAIL_SIZE}; height: ${THUMBNAIL_SIZE}"
                 data-testid="thumbnail-placeholder"
                 aria-hidden="true"
               ></div>
