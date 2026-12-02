@@ -5,13 +5,7 @@ import type { Data } from './types';
 import { TranslatableMixin } from '../../../mixins/translatable';
 import { ConfigurableMixin } from '../../../mixins/configurable';
 import { InternalCard } from '../../internal/InternalCard/InternalCard';
-import { ifDefined } from 'lit-html/directives/if-defined';
-import {
-  STOCK_COLORS,
-  currencyFormat,
-  formatPrice,
-  productStockState,
-} from '../ProductList/listing';
+import { currencyFormat, formatPrice, productStockState } from '../ProductList/listing';
 import { html } from 'lit-html';
 
 const NS = 'product-card';
@@ -19,12 +13,21 @@ const Base = ConfigurableMixin(TranslatableMixin(InternalCard, NS));
 
 type StockState = 'in_stock' | 'low_stock' | 'out_of_stock' | 'untracked';
 
+// Text colours, darker than the list's dots so they stay readable. Low stock needs action too.
+const STOCK_TEXT_COLORS: Record<StockState, string> = {
+  in_stock: 'var(--lumo-success-text-color)',
+  low_stock: 'var(--lumo-error-text-color)',
+  out_of_stock: 'var(--lumo-error-text-color)',
+  untracked: 'inherit',
+};
+
 /**
  * Card element displaying a Foxy Product as a catalog list row.
  *
- * Shows a thumbnail, the name with a tag for templates and variants, the price
- * with its currency, and below the SKU, option values, how many are in stock
- * and, for parents, how many variants there are.
+ * Shows a thumbnail, or a placeholder when there is none, and up to three
+ * lines: the name with a variant's option values and a tag for templates; the
+ * SKU; and the price with its currency, then how many are in stock or, for
+ * parents, how many variants.
  *
  * @element foxy-product-card
  * @since 1.62.0
@@ -35,6 +38,7 @@ export class ProductCard extends Base<Data> {
       ...super.properties,
       currencyCode: { type: String, attribute: 'currency-code' },
       lowStockThreshold: { type: Number, attribute: 'low-stock-threshold' },
+      __failedImage: { attribute: false },
     };
   }
 
@@ -44,10 +48,8 @@ export class ProductCard extends Base<Data> {
   /** The store's low-stock number, used when the product has none of its own. */
   lowStockThreshold = 5;
 
-  // 1x1 transparent placeholder so broken/missing image URLs don't trigger
-  // alt-text rendering or layout shifts. Inlined to avoid an extra request.
-  private static readonly __placeholder =
-    'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="40" height="40"%3E%3Crect width="40" height="40" fill="%23E8E8E8"/%3E%3C/svg%3E';
+  /** The image URL that failed to load. The card shows a plain placeholder then, like for no image. */
+  private __failedImage: string | null = null;
 
   renderBody(): TemplateResult {
     const data = this.data;
@@ -58,61 +60,76 @@ export class ProductCard extends Base<Data> {
     const def = data.compiled_definition ?? data.definition ?? {};
     const name = def.name || data.sku;
     const thumbnailSrc = def.images?.[0]?.src;
+    // Down by the name's half-leading and the gap above its capitals, so the tops line up.
+    const thumbnailOffset =
+      'calc((var(--lumo-line-height-s) - 0.75) * var(--lumo-font-size-m) / 2)';
 
     return html`
       <div class="flex items-start" style="gap: 0.75rem">
-        <img
-          class="relative h-s w-s object-cover rounded-s bg-contrast-20 flex-shrink-0 shadow-xs"
-          src=${ifDefined(thumbnailSrc)}
-          alt=""
-          data-testid="thumbnail"
-          @error=${(evt: Event) => {
-            const img = evt.currentTarget as HTMLImageElement;
-            img.src = ProductCard.__placeholder;
-          }}
-        />
+        ${thumbnailSrc && thumbnailSrc !== this.__failedImage
+          ? html`
+              <img
+                class="relative h-s w-s object-cover rounded-s flex-shrink-0 shadow-xs"
+                style="margin-top: ${thumbnailOffset}"
+                src=${thumbnailSrc}
+                alt=""
+                data-testid="thumbnail"
+                @error=${() => (this.__failedImage = thumbnailSrc)}
+              />
+            `
+          : html`
+              <div
+                class="h-s w-s rounded-s bg-contrast-10 flex-shrink-0"
+                style="margin-top: ${thumbnailOffset}"
+                data-testid="thumbnail-placeholder"
+                aria-hidden="true"
+              ></div>
+            `}
 
         <div class="flex-1 min-w-0">
           <div class="flex items-center" style="gap: 0.5rem">
-            <div class="flex-1 min-w-0 flex items-center" style="gap: 0.5rem">
-              <span class="truncate text-m font-medium" data-testid="name">${name}</span>
-              ${data.product_type === 'template' || data.product_type === 'variant'
-                ? html`
-                    <foxy-i18n
-                      class="flex-shrink-0 rounded-s px-xs bg-contrast-5 text-s text-secondary"
-                      data-testid="type-badge"
-                      data-type=${data.product_type}
-                      infer=""
-                      key="type_${data.product_type}"
-                    >
-                    </foxy-i18n>
-                  `
-                : ''}
-            </div>
-            ${this.__renderPrice(Number(def.price ?? NaN))}
+            <span class="truncate text-m font-medium leading-s" data-testid="name">
+              ${name}${this.__renderOptionValues(data)}
+            </span>
+            ${data.product_type === 'template'
+              ? html`
+                  <foxy-i18n
+                    class="flex-shrink-0 rounded-s px-xs bg-contrast-5 text-s text-secondary"
+                    data-testid="type-badge"
+                    data-type=${data.product_type}
+                    infer=""
+                    key="type_${data.product_type}"
+                  >
+                  </foxy-i18n>
+                `
+              : ''}
           </div>
 
-          <div
-            class="flex items-center text-s text-secondary leading-s"
-            style="gap: 0.5rem; margin-top: 0.125rem"
-          >
-            ${this.__details(data, !!def.name).map(
-              (detail, index) => html`
-                ${index ? html`<span class="text-tertiary">&bull;</span>` : ''} ${detail}
-              `
-            )}
-          </div>
+          ${[this.__identity(data, !!def.name), this.__status(data, Number(def.price ?? NaN))].map(
+            line =>
+              line.length
+                ? html`
+                    <div
+                      class="flex items-center text-s text-secondary leading-s"
+                      style="gap: 0.5rem; margin-top: 0.125rem"
+                    >
+                      ${line.map(
+                        (detail, index) => html`
+                          ${index ? html`<span class="text-tertiary">&bull;</span>` : ''} ${detail}
+                        `
+                      )}
+                    </div>
+                  `
+                : ''
+          )}
         </div>
       </div>
     `;
   }
 
-  private __renderPrice(price: number): TemplateResult | string {
-    if (!Number.isFinite(price)) return '';
+  private __renderPrice(price: number): TemplateResult {
     return html`
-      <span class="text-m text-tertiary whitespace-nowrap" data-testid="price">
-        ${this.__formatPrice(price)}
-      </span>
+      <span class="whitespace-nowrap" data-testid="price"> ${this.__formatPrice(price)} </span>
     `;
   }
 
@@ -125,25 +142,22 @@ export class ProductCard extends Base<Data> {
     return `${amount.join('').trim()} ${code}`;
   }
 
-  /** What goes under the name, in order: the SKU, option values, flags, stock and variants. */
-  private __details(data: Data, named: boolean): TemplateResult[] {
+  /** A variant's option values, after the name: "M / Black". */
+  private __renderOptionValues(data: Data): TemplateResult | string {
+    const values = Object.values(data.option_values ?? {});
+    if (!values.length) return '';
+    return html` &ndash; <span data-testid="option-values">${values.join(' / ')}</span>`;
+  }
+
+  /** The second line: the SKU, unless the name already is the SKU. */
+  private __identity(data: Data, named: boolean): TemplateResult[] {
+    return named ? [html`<span class="truncate" data-testid="sku">${data.sku}</span>`] : [];
+  }
+
+  /** The third line: the price, then stock or variants, and flags. */
+  private __status(data: Data, price: number): TemplateResult[] {
     const details: TemplateResult[] = [];
-    if (named) details.push(html`<span class="truncate" data-testid="sku">${data.sku}</span>`);
-    if (data.option_values && Object.keys(data.option_values).length) {
-      details.push(html`
-        <span class="truncate" data-testid="option-values">
-          ${Object.values(data.option_values).join(' / ')}
-        </span>
-      `);
-    }
-    if (data.hidden) {
-      details.push(html`<foxy-i18n data-testid="hidden" infer="" key="hidden"></foxy-i18n>`);
-    }
-    if (data.inherit_from_id && data.product_type !== 'variant') {
-      details.push(
-        html`<foxy-i18n data-testid="uses-template" infer="" key="uses_template"></foxy-i18n>`
-      );
-    }
+    if (Number.isFinite(price)) details.push(this.__renderPrice(price));
     // A parent's stock is its variants'; a template's is only what its products start with.
     if (data.product_type === 'template') {
       if (typeof data.stock_level === 'number')
@@ -162,6 +176,9 @@ export class ProductCard extends Base<Data> {
         </foxy-i18n>
       `);
     }
+    if (data.hidden) {
+      details.push(html`<foxy-i18n data-testid="hidden" infer="" key="hidden"></foxy-i18n>`);
+    }
     return details;
   }
 
@@ -177,19 +194,15 @@ export class ProductCard extends Base<Data> {
     `;
   }
 
-  /** A dot in the state's colour, then how many are left: "12 in stock", "3 left". */
+  /** How many are left, in the state's colour: "12 in stock", "3 left". */
   private __renderStockIndicator(state: StockState, level: number | null): TemplateResult {
     return html`
       <span
-        class="inline-flex items-center"
-        style="gap: 0.25rem"
+        class="whitespace-nowrap"
+        style="color: ${STOCK_TEXT_COLORS[state]}"
         data-testid="stock-indicator"
         data-state=${state}
       >
-        <span
-          class="inline-block rounded-full"
-          style="width: 0.5rem; height: 0.5rem; background: ${STOCK_COLORS[state]}"
-        ></span>
         <foxy-i18n infer="" key="stock_${state}" .options=${{ count: level ?? 0 }}></foxy-i18n>
       </span>
     `;

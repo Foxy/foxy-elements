@@ -56,9 +56,7 @@
                 "loading_error": "Unknown error"
               },
               "price": "{{amount, price}}",
-              "type_variant": "Variant",
               "type_template": "Template",
-              "uses_template": "Uses a template",
               "starting_stock": "Starting stock: {{count}}",
               "hidden": "Hidden",
               "stock_in_stock": "{{count}} in stock",

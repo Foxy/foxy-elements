@@ -57,21 +57,11 @@ describe('ProductCard', () => {
       return element;
     }
 
-    it('marks a product that inherits from a template', async () => {
-      const element = await renderWith({ id: 0, product_type: 'standalone', inherit_from_id: 4 });
-      expect(await getByTestId(element, 'uses-template')).to.exist;
-    });
-
-    it('leaves the template mark off a variant, which inherits from its parent', async () => {
-      const element = await renderWith({ id: 2, product_type: 'variant', inherit_from_id: 1 });
-      expect(await getByTestId(element, 'uses-template')).to.not.exist;
-    });
-
-    it("shows a variant's option values, in its parent's order", async () => {
+    it("shows a variant's option values in its name", async () => {
       const element = await renderWith({ id: 2, option_values: { color: 'Blue', size: 'S' } });
-      expect((await getByTestId(element, 'option-values'))?.textContent?.trim()).to.equal(
-        'Blue / S'
-      );
+      const values = await getByTestId(element, 'option-values');
+      expect(values?.textContent?.trim()).to.equal('Blue / S');
+      expect(values!.parentElement).to.equal(await getByTestId(element, 'name'));
     });
 
     it('marks a hidden product, and only a hidden one', async () => {
@@ -111,15 +101,13 @@ describe('ProductCard', () => {
       expect((await getByTestId(element, 'sku'))?.textContent?.trim()).to.equal('WIDGET-001');
     });
 
-    it('tags only templates and variants, next to the name', async () => {
-      for (const type of ['template', 'variant'] as const) {
-        const element = await renderWith({ id: 0, product_type: type });
-        const badge = await getByTestId(element, 'type-badge');
-        expect(badge, type).to.have.attribute('data-type', type);
-        expect(badge).to.have.attribute('key', `type_${type}`);
-        expect(badge!.previousElementSibling).to.equal(await getByTestId(element, 'name'));
-      }
-      for (const type of ['standalone', 'parent'] as const) {
+    it('tags only templates, next to the name', async () => {
+      const element = await renderWith({ id: 0, product_type: 'template' });
+      const badge = await getByTestId(element, 'type-badge');
+      expect(badge).to.have.attribute('data-type', 'template');
+      expect(badge).to.have.attribute('key', 'type_template');
+      expect(badge!.previousElementSibling).to.equal(await getByTestId(element, 'name'));
+      for (const type of ['standalone', 'parent', 'variant'] as const) {
         const element = await renderWith({ id: 0, product_type: type });
         expect(await getByTestId(element, 'type-badge'), type).to.not.exist;
       }
@@ -147,6 +135,40 @@ describe('ProductCard', () => {
       element.data = { ...element.data!, definition: { price: '1.235' } } as Data;
       await element.requestUpdate();
       expect(await price()).to.equal('1.235 KWD');
+    });
+
+    it('puts the price first on the line with the stock', async () => {
+      const element = await renderWith({
+        id: 0,
+        product_type: 'standalone',
+        definition: { price: 19.99 } as any,
+      });
+      const price = await getByTestId(element, 'price');
+      const stock = await getByTestId(element, 'stock-indicator');
+      expect(stock!.parentElement).to.equal(price!.parentElement);
+      expect(price!.parentElement!.firstElementChild).to.equal(price);
+    });
+
+    it('shows a placeholder when the image is missing or fails to load', async () => {
+      const without = await renderWith({
+        id: 0,
+        compiled_definition: undefined,
+        definition: { images: [] },
+      } as any);
+      expect(await getByTestId(without, 'thumbnail')).to.not.exist;
+      expect(await getByTestId(without, 'thumbnail-placeholder')).to.exist;
+
+      const broken = await renderWith({
+        id: 0,
+        compiled_definition: undefined,
+        definition: { images: [{ src: 'https://demo.api/missing.png' }] },
+      } as any);
+      const img = await getByTestId(broken, 'thumbnail');
+      expect(img).to.exist;
+      img!.dispatchEvent(new Event('error'));
+      await broken.requestUpdate();
+      expect(await getByTestId(broken, 'thumbnail')).to.not.exist;
+      expect(await getByTestId(broken, 'thumbnail-placeholder')).to.exist;
     });
 
     it('omits the price element when definition.price is undefined', async () => {
