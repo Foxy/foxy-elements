@@ -7,7 +7,7 @@ import { InternalControl } from '../../../../internal/InternalControl/InternalCo
 import { ImageTooLargeError, isImageUrl } from '../../catalog';
 import { ACCEPTED_IMAGE_TYPES, previewFallback, previewSrc } from '../images';
 import { GRIP_ICON, inlineIcon, move, startDrag, swipeRow } from '../rows';
-import { rowPadding, rowStyles } from '../styles';
+import { rowStyles } from '../styles';
 import { classMap } from '../../../../../utils/class-map';
 import { css, html } from 'lit-element';
 
@@ -61,7 +61,7 @@ export class InternalProductFormImagesControl extends InternalControl {
           display: grid;
           grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
           /* As wide as the padding of the box around them. */
-          gap: ${rowPadding};
+          gap: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px);
         }
 
         .pd-tile {
@@ -266,7 +266,7 @@ export class InternalProductFormImagesControl extends InternalControl {
         }
 
         .pd-rows > :not(.pd-swipe) {
-          padding: ${rowPadding};
+          padding: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px);
         }
 
         /* A file being uploaded: its preview faded, and a spinner while it is under way. */

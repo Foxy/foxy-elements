@@ -1,7 +1,8 @@
 import { css } from 'lit-element';
 
-/** The padding of a summary list's rows, which the form's own boxes and gaps match. */
-export const rowPadding = css`calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)`;
+// The form's own boxes and gaps match the padding of a summary list's rows,
+// calc(0.625em + (var(--lumo-border-radius) / 4) - 1px), written out in full: the npm
+// build processes each css`` template as plain text, so it can't hold a ${}.
 
 /** The form's own: its sections and the description layout. */
 export const formStyles = css`
@@ -59,8 +60,8 @@ export const formStyles = css`
 
   /* An info notice, padded as a summary list's rows are. */
   .pd-note {
-    gap: ${rowPadding};
-    padding: ${rowPadding};
+    gap: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px);
+    padding: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px);
   }
 
   .pd-note > svg {
@@ -189,7 +190,7 @@ export const rowStyles = css`
   }
 
   .pd-swipe > .pd-swipe-row {
-    padding: ${rowPadding};
+    padding: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px);
   }
 
   /* A title over a line about it, such as an image's alt text over its URL. */
