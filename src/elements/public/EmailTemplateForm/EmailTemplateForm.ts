@@ -31,9 +31,7 @@ export class EmailTemplateForm extends Base<Data> {
   private readonly __templateLanguageOptions = [
     { rawLabel: 'Nunjucks', value: 'nunjucks' },
     { rawLabel: 'Handlebars', value: 'handlebars' },
-    { rawLabel: 'Pug', value: 'pug' },
     { rawLabel: 'Twig', value: 'twig' },
-    { rawLabel: 'EJS', value: 'ejs' },
   ];
 
   private readonly __toggleGetValue = () => !!this.form.subject;
