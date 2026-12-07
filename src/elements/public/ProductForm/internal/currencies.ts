@@ -7,7 +7,7 @@ export type Amounts = Record<string, string>;
 
 /** The currency code in a locale code helper label, such as `Currency: GBP:&pound;`. */
 export function currencyFromLabel(label: string | undefined): string | null {
-  return label?.match(/Currency:\s*([A-Za-z0-9]+)/)?.[1] ?? null;
+  return label?.match(/Currency:\s*([A-Z]{3})/)?.[1] ?? null;
 }
 
 /** The currency codes a definition has a price or a list price for, sorted. */
@@ -61,4 +61,93 @@ export function missingPriceMods(
     if (count > 0) missing.set(code, count);
   }
   return missing;
+}
+
+/**
+ * The currencies a store's template sets sell in, other than the store currency, loaded one page
+ * of template sets at a time. A template set without a locale uses the store currency.
+ */
+export class TemplateSetCurrencies {
+  /** Distinct currency codes in the order found. Never the store currency. */
+  readonly codes: string[] = [];
+
+  /** The first locale label seen for each code, for search. */
+  readonly labels = new Map<string, string>();
+
+  done = false;
+
+  loading = false;
+
+  error = false;
+
+  private __helper: { values?: Record<string, string> } | null = null;
+
+  private __offset = 0;
+
+  constructor(
+    private readonly __params: {
+      templateSets: string;
+      localeCodes: string;
+      storeCurrency: string | null;
+      fetch: (url: string) => Promise<unknown>;
+      pageSize?: number;
+      onChange?: () => void;
+    }
+  ) {}
+
+  /** Loads the next page, and the locale code helper before the first one. */
+  async next(): Promise<void> {
+    if (this.done || this.loading) return;
+    this.loading = true;
+    this.error = false;
+
+    try {
+      const { templateSets, localeCodes, storeCurrency, fetch } = this.__params;
+      const limit = this.__params.pageSize ?? 20;
+      this.__helper ??= (await fetch(localeCodes)) as { values?: Record<string, string> };
+
+      const url = new URL(templateSets);
+      url.searchParams.set('limit', String(limit));
+      url.searchParams.set('offset', String(this.__offset));
+      const page = (await fetch(url.toString())) as {
+        total_items?: number | string;
+        _embedded?: Record<string, { locale_code?: string }[]>;
+      };
+      const items = page?._embedded?.['fx:template_sets'] ?? [];
+
+      for (const set of items) {
+        const label = set.locale_code ? this.__helper?.values?.[set.locale_code] : undefined;
+        const code = currencyFromLabel(label) ?? storeCurrency;
+        if (code && code !== storeCurrency && !this.labels.has(code)) {
+          this.codes.push(code);
+          this.labels.set(code, label ?? '');
+        }
+      }
+
+      this.__offset += items.length;
+      if (!items.length || this.__offset >= Number(page?.total_items ?? 0)) this.done = true;
+    } catch {
+      this.error = true;
+    } finally {
+      this.loading = false;
+      this.__params.onChange?.();
+    }
+  }
+
+  /** Loads pages until there is a code to show, the end, or an error. True if there is a code. */
+  async findOther(): Promise<boolean> {
+    while (!this.codes.length && !this.done && !this.error) await this.next();
+    return this.codes.length > 0;
+  }
+
+  /** Loads pages until the end or an error. */
+  async loadAll(): Promise<void> {
+    while (!this.done && !this.error) await this.next();
+  }
+
+  /** Clears the error and loads the next page. */
+  retry(): Promise<void> {
+    this.error = false;
+    return this.next();
+  }
 }

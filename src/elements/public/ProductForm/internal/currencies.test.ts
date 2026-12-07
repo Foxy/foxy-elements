@@ -5,6 +5,7 @@ import {
   missingPriceMods,
   savedCodes,
   summarize,
+  TemplateSetCurrencies,
   withAmount,
 } from './currencies';
 import { ownsPricing } from './inheritance';
@@ -14,6 +15,7 @@ describe('currencies', () => {
     expect(currencyFromLabel('English locale for Britain (Currency: GBP:&pound;)')).to.equal('GBP');
     expect(currencyFromLabel('Nothing')).to.equal(null);
     expect(currencyFromLabel(undefined)).to.equal(null);
+    expect(currencyFromLabel('x (Currency: usd)')).to.equal(null);
   });
 
   it('lists saved codes from prices and list prices, sorted without duplicates', () => {
@@ -52,5 +54,75 @@ describe('currencies', () => {
   it('tells whether a definition sets any pricing', () => {
     expect(ownsPricing({ prices: { EUR: '1' } } as any)).to.equal(true);
     expect(ownsPricing({ name: 'x' } as any)).to.equal(false);
+  });
+
+  describe('TemplateSetCurrencies', () => {
+    const helper = {
+      values: {
+        en_US: 'English (Currency: USD:$)',
+        en_IE: 'English, Ireland (Currency: EUR:€)',
+        de_DE: 'German (Currency: EUR:€)',
+        en_GB: 'English, Britain (Currency: GBP:£)',
+      },
+    };
+    const locales = ['en_US', 'en_IE', 'de_DE', 'en_GB', undefined];
+
+    function setup(all = locales, failHelperOnce = false) {
+      const pages: string[] = [];
+      let failed = !failHelperOnce;
+      const fetch = async (url: string) => {
+        if (url === 'https://x.test/helper') {
+          if (!failed) {
+            failed = true;
+            throw new Error('offline');
+          }
+          return helper;
+        }
+        const u = new URL(url);
+        const offset = Number(u.searchParams.get('offset'));
+        const limit = Number(u.searchParams.get('limit'));
+        pages.push(url);
+        const items = all.slice(offset, offset + limit).map(locale_code => ({ locale_code }));
+        return { total_items: all.length, _embedded: { 'fx:template_sets': items } };
+      };
+      const currencies = new TemplateSetCurrencies({
+        templateSets: 'https://x.test/sets',
+        localeCodes: 'https://x.test/helper',
+        storeCurrency: 'USD',
+        fetch,
+        pageSize: 2,
+      });
+      return { currencies, pages };
+    }
+
+    it('skips the store currency and duplicates', async () => {
+      const { currencies, pages } = setup();
+      await currencies.loadAll();
+      expect(currencies.codes).to.deep.equal(['EUR', 'GBP']);
+      expect(currencies.done).to.equal(true);
+      expect(pages).to.have.length(3);
+    });
+
+    it('stops at the first other currency', async () => {
+      const { currencies, pages } = setup();
+      expect(await currencies.findOther()).to.equal(true);
+      expect(pages).to.have.length(1);
+    });
+
+    it('reports an error and retries', async () => {
+      const { currencies } = setup(locales, true);
+      await currencies.next();
+      expect(currencies.error).to.equal(true);
+      expect(currencies.codes).to.deep.equal([]);
+      await currencies.retry();
+      expect(currencies.error).to.equal(false);
+      expect(currencies.codes).to.include('EUR');
+    });
+
+    it('treats a set without a locale as the store currency', async () => {
+      const { currencies } = setup([undefined]);
+      await currencies.loadAll();
+      expect(currencies.codes).to.deep.equal([]);
+    });
   });
 });
