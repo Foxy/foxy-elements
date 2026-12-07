@@ -53,7 +53,7 @@ import { identifierRow, inventorySummary, renderInventory } from './internal/inv
 import { focusedElement, renderDeleteConfirmation } from './internal/delete-confirmation';
 import { keepFromAutofill } from './internal/autofill';
 import { editDefinition, editPricing } from './internal/fields';
-import { TemplateSetCurrencies } from './internal/currencies';
+import { TemplateSetCurrencies, effectivePricing, savedCodes } from './internal/currencies';
 import { TranslatableMixin } from '../../../mixins/translatable';
 import { InternalForm } from '../../internal/InternalForm/InternalForm';
 import { ifDefined } from 'lit-html/directives/if-defined';
@@ -566,6 +566,7 @@ export class ProductForm extends Base<Data> {
             infer="modifiers"
             .inherited=${this.__inheritedModifiers}
             .optionNames=${options.map(option => option.name)}
+            .currencyCodes=${this.__priceCodes}
           >
           </foxy-internal-product-form-modifiers-control>
         `,
@@ -958,6 +959,7 @@ export class ProductForm extends Base<Data> {
       <foxy-internal-product-form-options-control
         infer="options"
         .modifierNames=${modifierNames}
+        .currencyCodes=${this.__priceCodes}
         .savedOptions=${this.__variants?.options ?? this.savedOptions}
         .variants=${this.variants}
       >
@@ -1622,6 +1624,11 @@ export class ProductForm extends Base<Data> {
       const chosen = this.form.option_values?.[option.name]?.toLowerCase();
       return option.values.filter(v => v.value.toLowerCase() === chosen);
     });
+  }
+
+  /** The currencies the product has prices in, which its price changes can be set for. */
+  private get __priceCodes(): string[] {
+    return savedCodes(effectivePricing(this.form.definition, this.__inherited));
   }
 
   private get __inheritedModifiers(): ProductModifier[] {

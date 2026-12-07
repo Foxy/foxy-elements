@@ -3606,6 +3606,61 @@ describe('ProductForm', () => {
       return { element, options, values };
     }
 
+    async function withPricedValue(
+      definition: Record<string, unknown>,
+      value: Record<string, unknown>
+    ) {
+      const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
+      const product = await getTestData<Data>('https://demo.api/hapi/products/0', createRouter());
+      element.data = {
+        ...product,
+        definition: {
+          ...product.definition,
+          ...definition,
+          options: [{ name: 'finish', values: [value] }],
+        },
+      } as unknown as Data;
+      await element.requestUpdate();
+      const options = (await control(element, 'foxy-internal-product-form-options-control'))!;
+      void options.openEditor(0, opener());
+      await settle(element, options);
+      await openValue(element, options, 0);
+      return { element, options };
+    }
+
+    it('adds a row per product currency under Price change', async () => {
+      const { element, options } = await withPricedValue(
+        { prices: { EUR: '10.00' } },
+        { value: 'Hot Merlot' }
+      );
+      await textRow(options, 'value-price-mod-EUR').type(element, '1.80');
+      await saveValue(element, options);
+      expect(working(options)![0].values[0]).to.deep.equal({
+        value: 'Hot Merlot',
+        price_mods: { EUR: '1.80' },
+      });
+    });
+
+    it('keeps a saved price change for a currency without a product price', async () => {
+      const { element, options } = await withPricedValue(
+        { prices: { EUR: '10.00' } },
+        { value: 'Hot Merlot', price_mods: { GBP: '1.50' } }
+      );
+      expect(textRow(options, 'value-price-mod-GBP').value()).to.equal('1.50');
+      await textRow(options, 'value-price-mod-GBP').type(element, '');
+      await saveValue(element, options);
+      expect(working(options)![0].values[0]).to.deep.equal({ value: 'Hot Merlot' });
+    });
+
+    it('has no extra rows without currencies', async () => {
+      const { options } = await withPricedValue({ prices: undefined }, { value: 'Hot Merlot' });
+      expect(
+        byTestId(valueRoot(options), 'value-amounts')[0].querySelectorAll(
+          '[data-testid^="value-price-mod-"]'
+        )
+      ).to.be.empty;
+    });
+
     it('lays a value out as a summary list of its fields, then its swatch, then Remove', async () => {
       const { element, options } = await withSwatches();
       await openValue(element, options, 1);
@@ -4197,6 +4252,48 @@ describe('ProductForm', () => {
             weight_mod: 0.45,
           },
         ],
+      });
+    });
+
+    it('adds rows for modifiers', async () => {
+      const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
+      const product = await getTestData<Data>('https://demo.api/hapi/products/0', createRouter());
+      element.data = { ...product, definition: { name: product.definition.name } } as Data;
+      await element.requestUpdate();
+      element.edit({
+        definition: {
+          name: 'Yamaha Revstar',
+          prices: { EUR: '10.00' },
+          modifiers: [
+            { name: 'note', type: 'text' },
+            { name: 'tailpiece', type: 'select', values: [{ value: 'Bigsby tremolo' }] },
+          ],
+        },
+      });
+      const modifiers = (await control(element, 'foxy-internal-product-form-modifiers-control'))!;
+      await settle(element, modifiers);
+      const open = byTestId(modifiers.renderRoot, 'modifier-open');
+
+      open[0].click();
+      await settle(element, modifiers);
+      await textRow(modifiers, 'modifier-price-mod-EUR').type(element, '0.50');
+      await saveModifier(element, modifiers);
+      expect((element.form.definition?.modifiers?.[0] as any).price_mods).to.deep.equal({
+        EUR: '0.50',
+      });
+
+      byTestId(modifiers.renderRoot, 'modifier-open')[1].click();
+      await settle(element, modifiers);
+      byTestId(
+        byTestId(modifierRoot(modifiers), 'modifier-value')[0],
+        'modifier-value-open'
+      )[0].click();
+      await settle(element, modifiers);
+      await textRow(modifiers, 'modifier-value-price-mod-EUR').type(element, '2.00');
+      await saveModifier(element, modifiers, 'modifier-value-dialog');
+      await saveModifier(element, modifiers);
+      expect((element.form.definition?.modifiers?.[1] as any).values[0].price_mods).to.deep.equal({
+        EUR: '2.00',
       });
     });
 

@@ -37,6 +37,7 @@ import {
   isShown,
   parseWeight,
   summaryText,
+  currencyRows,
   withField,
   withLeftField,
 } from '../fields';
@@ -52,6 +53,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
     return {
       ...super.properties,
       modifierNames: { attribute: false },
+      currencyCodes: { attribute: false },
       savedOptions: { attribute: false },
       variants: { attribute: false },
       __editing: { attribute: false },
@@ -173,6 +175,9 @@ export class InternalProductFormOptionsControl extends InternalControl {
 
   /** Names of the product's compiled modifiers, which an option can't share. */
   modifierNames: string[] = [];
+
+  /** Currency codes the product sells in, which get a price change row on a value. */
+  currencyCodes: string[] = [];
 
   /** The options as saved, to tell which values an edit removes. */
   savedOptions: ProductOption[] = [];
@@ -918,6 +923,17 @@ export class InternalProductFormOptionsControl extends InternalControl {
             locked,
             testid: 'value-price-mod',
             onChange: amount => onChange(withField(value, 'price_mod', amount)),
+          })}
+          ${currencyRows({
+            ns: this.ns,
+            codes: [...new Set([...this.currencyCodes, ...Object.keys(value.price_mods ?? {})])],
+            mods: value.price_mods,
+            path: `${path}.price_mods`,
+            error,
+            locked,
+            testid: 'value-price-mod',
+            label: code => this.t('price_mod_in', { currency: code }),
+            onChange: mods => onChange(withField(value, 'price_mods', mods)),
           })}
           ${summaryText({
             ns: this.ns,

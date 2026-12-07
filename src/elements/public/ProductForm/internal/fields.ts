@@ -1,9 +1,11 @@
 import type { Data, ProductDefinition } from '../types';
 import type { LitElement } from 'lit-element';
+import type { Amounts } from './currencies';
 import type { TemplateResult } from 'lit-html';
 
 import { html } from 'lit-html';
 import { ownsPricing } from './inheritance';
+import { withAmount } from './currencies';
 
 /**
  * Whether what the merchant is done with covers `path`: a field they have left, an entry
@@ -150,6 +152,8 @@ export function summaryText(params: {
   path: string;
   locked: boolean;
   testid: string;
+  /** Shown after the text, such as a currency code. */
+  suffix?: string;
   onChange: (value: string) => void;
 }): TemplateResult {
   return html`
@@ -162,6 +166,7 @@ export function summaryText(params: {
         .label=${params.label}
         .helperText=${''}
         .placeholder=${params.placeholder}
+        .suffix=${params.suffix ?? null}
         .getValue=${() => params.value ?? ''}
         .setValue=${params.onChange}
         ?disabled=${params.locked}
@@ -174,6 +179,35 @@ export function summaryText(params: {
         : ''}
     </div>
   `;
+}
+
+/** One price change row per currency code, such as `Price change in EUR`; blank removes the code. */
+export function currencyRows(params: {
+  ns: string;
+  /** The product's currencies and those the amounts already have. */
+  codes: string[];
+  mods: Amounts | undefined;
+  path: string;
+  error: (path: string) => string | undefined;
+  locked: boolean;
+  testid: string;
+  label: (code: string) => string;
+  onChange: (mods: Amounts | undefined) => void;
+}): TemplateResult[] {
+  return params.codes.map(code =>
+    summaryText({
+      ns: params.ns,
+      label: params.label(code),
+      placeholder: '0.00',
+      value: params.mods?.[code],
+      error: params.error(`${params.path}.${code}`),
+      path: `${params.path}.${code}`,
+      locked: params.locked,
+      testid: `${params.testid}-${code}`,
+      suffix: code,
+      onChange: value => params.onChange(withAmount(params.mods, code, value)),
+    })
+  );
 }
 
 /**

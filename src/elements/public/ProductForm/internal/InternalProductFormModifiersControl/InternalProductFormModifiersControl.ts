@@ -27,6 +27,7 @@ import {
   isShown,
   parseWeight,
   summaryText,
+  currencyRows,
   withField,
   withLeftField,
 } from '../fields';
@@ -62,6 +63,7 @@ export class InternalProductFormModifiersControl extends InternalControl {
       ...super.properties,
       inherited: { attribute: false },
       optionNames: { attribute: false },
+      currencyCodes: { attribute: false },
       __shown: { attribute: false },
       __draft: { attribute: false },
       __valueDraft: { attribute: false },
@@ -83,6 +85,9 @@ export class InternalProductFormModifiersControl extends InternalControl {
 
   /** Names of the product's options, which a modifier can't share. */
   optionNames: string[] = [];
+
+  /** Currency codes the product sells in, which get a price change row. */
+  currencyCodes: string[] = [];
 
   /** What the merchant is done with, whose mistakes show: see `isShown`. */
   private __shown: string[] = [];
@@ -468,6 +473,19 @@ export class InternalProductFormModifiersControl extends InternalControl {
                   testid: 'price-mod',
                   onChange: amount => set(withField(modifier, 'price_mod', amount)),
                 })}
+                ${currencyRows({
+                  ns: this.ns,
+                  codes: [
+                    ...new Set([...this.currencyCodes, ...Object.keys(modifier.price_mods ?? {})]),
+                  ],
+                  mods: modifier.price_mods,
+                  path: `${path}.price_mods`,
+                  error,
+                  locked,
+                  testid: 'modifier-price-mod',
+                  label: code => this.t('price_mod_in', { currency: code }),
+                  onChange: mods => set(withField(modifier, 'price_mods', mods)),
+                })}
                 ${summaryText({
                   ns: this.ns,
                   label: this.t('weight_mod_label'),
@@ -705,6 +723,17 @@ export class InternalProductFormModifiersControl extends InternalControl {
             locked,
             testid: 'price-mod',
             onChange: amount => set(withField(value, 'price_mod', amount)),
+          })}
+          ${currencyRows({
+            ns: this.ns,
+            codes: [...new Set([...this.currencyCodes, ...Object.keys(value.price_mods ?? {})])],
+            mods: value.price_mods,
+            path: `${path}.price_mods`,
+            error,
+            locked,
+            testid: 'modifier-value-price-mod',
+            label: code => this.t('price_mod_in', { currency: code }),
+            onChange: mods => set(withField(value, 'price_mods', mods)),
           })}
           ${summaryText({
             ns: this.ns,
