@@ -117,18 +117,23 @@ function checkLabel(label: string | undefined, path: string, errors: CatalogErro
   if (label && label.length > LIMITS.labelLength) errors.push({ path, code: 'v8n_label_too_long' });
 }
 
-function isDecimal(value: unknown): boolean {
+export function isDecimal(value: unknown): boolean {
   if (typeof value === 'number') return Number.isFinite(value);
   return typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value.trim());
 }
 
 function checkAmounts(
-  item: { price_mod?: number | string; weight_mod?: number },
+  item: { price_mod?: number | string; price_mods?: Record<string, unknown>; weight_mod?: number },
   path: string,
   errors: CatalogError[]
 ) {
   if (item.price_mod !== undefined && !isDecimal(item.price_mod)) {
     errors.push({ path: `${path}.price_mod`, code: 'v8n_amount_invalid' });
+  }
+  for (const [code, amount] of Object.entries(item.price_mods ?? {})) {
+    if (!isDecimal(amount)) {
+      errors.push({ path: `${path}.price_mods.${code}`, code: 'v8n_amount_invalid' });
+    }
   }
   if (item.weight_mod !== undefined && !Number.isFinite(item.weight_mod)) {
     errors.push({ path: `${path}.weight_mod`, code: 'v8n_amount_invalid' });

@@ -3641,6 +3641,17 @@ describe('ProductForm', () => {
       });
     });
 
+    it('shows a wrong price change in a currency', async () => {
+      const { element, options } = await withPricedValue(
+        { prices: { EUR: '10.00' } },
+        { value: 'Hot Merlot' }
+      );
+      const price = textRow(options, 'value-price-mod-EUR');
+      await price.type(element, 'abc');
+      expect(price.invalid()).to.be.true;
+      expect(price.error()).to.include('v8n_amount_invalid');
+    });
+
     it('keeps a saved price change for a currency without a product price', async () => {
       const { element, options } = await withPricedValue(
         { prices: { EUR: '10.00' } },
@@ -5748,6 +5759,8 @@ describe('ProductForm', () => {
         options?: unknown[];
         /** Makes the locale code helper fail with a 500. */
         failHelper?: boolean;
+        /** Serves the product as a template. */
+        template?: boolean;
       } = {}
     ) {
       const router = createRouter();
@@ -5766,6 +5779,19 @@ describe('ProductForm', () => {
           hiddencontrols=${ifDefined(options.attrs)}
           @fetch=${(evt: FetchEvent) => {
             const { pathname } = new URL(evt.request.url);
+            if (
+              options.template &&
+              evt.request.method === 'GET' &&
+              pathname.endsWith('/products/0')
+            ) {
+              evt.preventDefault();
+              evt.respondWith(
+                getTestData<Data>('https://demo.api/hapi/products/0', router).then(
+                  data => new Response(JSON.stringify({ ...data, product_type: 'template' }))
+                )
+              );
+              return;
+            }
             if (options.sets && evt.request.method === 'GET') {
               const url = new URL(evt.request.url);
               const offset = Number(url.searchParams.get('offset') ?? 0);
@@ -6073,33 +6099,65 @@ describe('ProductForm', () => {
       expect(element.form.definition?.prices).to.deep.equal({ eur: '1', X1: '2' });
     });
 
-    it('loads every page on open, without the sentinel, so the not-sold mark can show', async () => {
-      const real = window.IntersectionObserver;
-      window.IntersectionObserver = class {
-        observe() {
-          return;
-        }
+    it('loads every page on open, so the not-sold mark can show', async () => {
+      const pageLog: string[] = [];
+      const { click, all } = await mount({
+        // 21 template sets: two pages of 20 and 1, the same currency throughout
+        sets: Array(21).fill('en_GB'),
+        pageLog,
+        definition: { prices: { X1: '2' } },
+      });
+      await click('other-currencies');
+      await waitUntil(() => all('currency-not-sold-X1').length === 1, 'every page loads', {
+        timeout: 5000,
+      });
+      expect(pageLog.slice(-2)).to.deep.equal(['0', '20']);
+    });
 
-        disconnect() {
-          return;
-        }
-      } as unknown as typeof IntersectionObserver;
-      try {
-        const pageLog: string[] = [];
-        const { click, all } = await mount({
-          // 21 template sets: two pages of 20 and 1, the same currency throughout
-          sets: Array(21).fill('en_GB'),
-          pageLog,
-          definition: { prices: { X1: '2' } },
-        });
-        await click('other-currencies');
-        await waitUntil(() => all('currency-not-sold-X1').length === 1, 'every page loads', {
-          timeout: 5000,
-        });
-        expect(pageLog.slice(-2)).to.deep.equal(['0', '20']);
-      } finally {
-        window.IntersectionObserver = real;
-      }
+    it('offers the picker on a template', async () => {
+      const { row, pick, listed } = await mount({ template: true, sets: ['en_US', 'en_GB'] });
+      await waitUntil(() => !!row(), 'the row shows');
+      await pick();
+      expect(listed()).to.deep.equal(['GBP']);
+    });
+
+    it('keeps saved amounts the API sends as numbers', async () => {
+      const { element, click, type, dialog, settle } = await mount({
+        definition: { prices: { EUR: 17.4, GBP: 0 } },
+      });
+      await click('other-currencies');
+      await click('save-button');
+      expect(dialog().open).to.be.false;
+      expect(element.form.definition?.prices).to.deep.equal({ EUR: 17.4, GBP: 0 });
+
+      await click('other-currencies');
+      await type('currency-price-EUR', '18.00');
+      await click('save-button');
+      await settle();
+      expect(element.form.definition?.prices).to.deep.equal({ EUR: '18.00', GBP: '0' });
+    });
+
+    it('refuses an amount in exponent form', async () => {
+      const { click, type, dialog } = await mount({ definition: { prices: { EUR: '17.40' } } });
+      await click('other-currencies');
+      await type('currency-price-EUR', '1e3');
+      await click('save-button');
+      expect(dialog().open).to.be.true;
+    });
+
+    it('closes only the picker on Escape', async () => {
+      const { click, all, dialog, settle } = await mount({ sets: ['en_US', 'en_GB'] });
+      await click('other-currencies');
+      await click('currency-add');
+      const search = all('currency-search')[0];
+      search.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true })
+      );
+      await settle();
+      await settle();
+      expect(all('currency-picker')).to.be.empty;
+      expect(dialog().open).to.be.true;
+      expect(all('currency-add')).to.have.length(1);
     });
 
     it('focuses the search field when the picker opens', async () => {

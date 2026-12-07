@@ -2,7 +2,7 @@ import type { ProductDefinition } from '../types';
 
 import { ownsPricing } from './inheritance';
 
-/** Amounts by currency code, as the API stores them: strings, never rounded. */
+/** Amounts by currency code, as the API stores them: strings, never rounded. It may send numbers. */
 export type Amounts = Record<string, string>;
 
 /** The currency code in a locale code helper label, such as `Currency: GBP:&pound;`. */
@@ -31,17 +31,18 @@ export function effectivePricing(
 export function withAmount(
   amounts: Amounts | undefined,
   code: string,
-  value: string
+  value: string | number
 ): Amounts | undefined {
   const next = { ...amounts };
-  if (value.trim() === '') delete next[code];
-  else next[code] = value;
+  const text = String(value);
+  if (text.trim() === '') delete next[code];
+  else next[code] = text;
   return Object.keys(next).length ? next : undefined;
 }
 
 /** A short line of prices, such as `EUR 17.40, GBP 14.85 +1`. */
 export function summarize(prices: Amounts | undefined, max = 2): string {
-  const entries = Object.entries(prices ?? {});
+  const entries = Object.entries(prices ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const shown = entries.slice(0, max).map(([code, amount]) => `${code} ${amount}`);
   const more = entries.length - max;
   return shown.join(', ') + (more > 0 ? ` +${more}` : '');

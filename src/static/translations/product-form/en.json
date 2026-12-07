@@ -67,7 +67,6 @@
       "dialog_header": "Prices in other currencies",
       "dialog_hint": "For shoppers in a template set with that currency. Empty: the cart converts the {{currency}} price.",
       "main_currency": "main",
-      "currency": "Currency",
       "price": "Price",
       "list_price": "List price",
       "remove": "Remove",

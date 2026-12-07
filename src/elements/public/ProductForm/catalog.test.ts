@@ -104,6 +104,11 @@ describe('ProductForm catalog rules', () => {
       'options.0.values.2.image v8n_image_invalid',
       'options.0.values.3.price_mod v8n_amount_invalid',
     ]);
+
+    const mods = validateOptions([
+      { name: 'size', values: [{ value: 'M', price_mods: { EUR: 'abc' } }] },
+    ]);
+    expect(codes(mods)).to.deep.equal(['options.0.values.0.price_mods.EUR v8n_amount_invalid']);
   });
 
   it('requires at least one value per option', () => {

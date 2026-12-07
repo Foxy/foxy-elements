@@ -4,6 +4,7 @@ import type { ProductDefinition, ProductOptionValue } from '../../types';
 import type { ProductForm } from '../../ProductForm';
 import type { Amounts, TemplateSetCurrencies } from '../currencies';
 
+import { isDecimal } from '../../catalog';
 import { InternalControl } from '../../../../internal/InternalControl/InternalControl';
 import { css, html } from 'lit-element';
 import {
@@ -21,12 +22,17 @@ import { rowStyles } from '../styles';
 /** What the dialog edits for a currency: the amounts as typed. `added` rows were picked in the dialog. */
 type Row = { code: string; price: string; list: string; added?: boolean };
 
-/** Whether `value` is empty or an amount of 0 or more. */
-const isAmount = (value: string) => value.trim() === '' || Number(value) >= 0;
+/** Whether `value` is empty or a plain decimal amount of 0 or more. */
+const isAmount = (value: string) => value.trim() === '' || (isDecimal(value) && Number(value) >= 0);
 
-/** Whether two amounts objects hold the same entries. */
-const same = (a: Amounts | undefined, b: Amounts | undefined) =>
-  JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
+/** Whether two amounts objects hold the same entries, a number being the same as its text. */
+const same = (a: Amounts | undefined, b: Amounts | undefined) => {
+  const entries = (amounts?: Amounts) =>
+    Object.entries(amounts ?? {})
+      .map(([code, amount]) => [code, String(amount)])
+      .sort();
+  return JSON.stringify(entries(a)) === JSON.stringify(entries(b));
+};
 
 /**
  * The prices of a product in other currencies: a row in General that tells what is saved and
@@ -97,17 +103,10 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
   /** What the search field of that panel holds. */
   private __query = '';
 
-  /** Calls for the next page of currencies when the loading row scrolls into view. */
-  private __observer: IntersectionObserver | null = null;
-
-  /** The loading row `__observer` watches. */
-  private __sentinel: Element | null = null;
-
   renderControl(): TemplateResult {
     const locked = this.disabled || this.readonly;
     const pricing = effectivePricing(this.__own, this.inherited);
     const summary = summarize(pricing?.prices) || savedCodes(pricing).join(', ');
-    const errors = this.__apiErrors;
     if (!this.__shown) return html``;
 
     return html`
@@ -131,12 +130,6 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
             ${summary || this.t('placeholder')}
           </span>
         </button>
-        ${errors.map(
-          error =>
-            html`<p class="text-xs text-error" data-testid="other-currencies-error">
-              ${this.t(error.code)}
-            </p>`
-        )}
       </div>
 
       <foxy-internal-product-form-dialog
@@ -171,18 +164,6 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
     }
 
     this.toggleAttribute('data-empty', !this.__shown);
-
-    // A search that matches nothing yet looks further, unless that failed already.
-    if (this.__picking && source && !source.done && !source.loading && !source.error) {
-      if (this.__options(this.__rows ?? []).length === 0) this.__more();
-    }
-    void this.__watchSentinel();
-  }
-
-  disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.__observer?.disconnect();
-    this.__observer = this.__sentinel = null;
   }
 
   /** Loads every page while the dialog is open, showing each as it arrives, so that a saved currency no template set sells in can be told. */
@@ -192,27 +173,6 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
       await source.next();
       this.requestUpdate();
     }
-  }
-
-  /** Loads the next page of currencies and shows it. */
-  private __more() {
-    void this.source?.next().then(() => this.requestUpdate());
-  }
-
-  /** Watches the loading row in the dialog, which is drawn a moment after this element. */
-  private async __watchSentinel() {
-    const dialog = this.__dialog;
-    await dialog?.updateComplete;
-    const sentinel = dialog?.renderRoot.querySelector('[data-testid="currency-loading"]') ?? null;
-    if (sentinel === this.__sentinel) return;
-
-    this.__observer?.disconnect();
-    this.__sentinel = sentinel;
-    if (!sentinel) return;
-    this.__observer ??= new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) this.__more();
-    });
-    this.__observer.observe(sentinel);
   }
 
   /** The codes the picker offers: those of the source with no row, matching the search. */
@@ -231,6 +191,16 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
   private __isNotSold(code: string): boolean {
     const source = this.source;
     return !!source?.done && !source.codes.includes(code) && code !== this.currencyCode;
+  }
+
+  /** Closes the panel without closing the dialog, and moves back to the button that opened it. */
+  private async __stopPicking() {
+    this.__picking = false;
+    this.__query = '';
+    await this.updateComplete;
+    const dialog = this.__dialog;
+    await dialog?.updateComplete;
+    dialog?.renderRoot.querySelector<HTMLElement>('[data-testid="currency-add"]')?.focus();
   }
 
   /** Opens the panel for adding a currency and moves to its search field. */
@@ -259,6 +229,13 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
     field?.renderRoot?.querySelector('input')?.focus();
   }
 
+  /** Tries the failed page again, then goes on with the rest. */
+  private async __retry(source: TemplateSetCurrencies) {
+    await source.retry();
+    this.requestUpdate();
+    void this.__loadAll();
+  }
+
   private __renderPicker(rows: Row[]): TemplateResult {
     const source = this.source;
     const options = this.__options(rows);
@@ -269,7 +246,16 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
     };
 
     return html`
-      <div class="grid gap-s" data-testid="currency-picker">
+      <div
+        class="grid gap-s"
+        data-testid="currency-picker"
+        @keydown=${(evt: KeyboardEvent) => {
+          if (evt.key !== 'Escape') return;
+          evt.preventDefault();
+          evt.stopPropagation();
+          void this.__stopPicking();
+        }}
+      >
         <input
           type="search"
           class="w-full"
@@ -324,7 +310,7 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
                 type="button"
                 class="pd-row-button"
                 data-testid="currency-retry"
-                @click=${() => void source.retry().then(() => this.requestUpdate())}
+                @click=${() => void this.__retry(source)}
               >
                 ${this.t('retry')}
               </button>
@@ -343,7 +329,6 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
   private __renderDialog(locked: boolean): TemplateResult {
     const rows = this.__rows;
     if (!rows) return html``;
-    const errors = this.__apiErrors;
     const owns = ownsPricing(this.__own);
     const currency = this.currencyCode ?? this.t('main_currency');
     const missing = missingPriceMods(
@@ -352,12 +337,8 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
     );
     const set = (code: string, field: 'price' | 'list', value: string) =>
       (this.__rows = rows.map(row => (row.code === code ? { ...row, [field]: value } : row)));
-    const mistake = (code: string, field: 'price' | 'list', value: string) => {
-      const path = `definition.${field === 'price' ? 'prices' : 'list_prices'}.${code}`;
-      if (this.__tried && !isAmount(value)) return this.t('v8n_negative');
-      const api = errors.find(e => e.path === path || e.path.startsWith(`${path}.`));
-      return api ? this.t(api.code) : undefined;
-    };
+    const mistake = (value: string) =>
+      this.__tried && !isAmount(value) ? this.t('v8n_negative') : undefined;
 
     return html`
       <div class="grid gap-m" data-testid="currencies-editor">
@@ -378,7 +359,8 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
                   label: this.t('price'),
                   placeholder: owns ? '' : this.inherited?.prices?.[code] ?? '',
                   value: price,
-                  error: mistake(code, 'price', price),
+                  error: mistake(price),
+                  suffix: code,
                   path: `prices.${code}`,
                   locked,
                   testid: `currency-price-${code}`,
@@ -389,7 +371,8 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
                   label: this.t('list_price'),
                   placeholder: owns ? '' : this.inherited?.list_prices?.[code] ?? '',
                   value: list,
-                  error: mistake(code, 'list', list),
+                  error: mistake(list),
+                  suffix: code,
                   path: `list_prices.${code}`,
                   locked,
                   testid: `currency-list-price-${code}`,
@@ -448,8 +431,8 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
     void this.__loadAll();
     this.__rows = savedCodes(effectivePricing(own, this.inherited)).map(code => ({
       code,
-      price: (owns && own?.prices?.[code]) || '',
-      list: (owns && own?.list_prices?.[code]) || '',
+      price: owns ? String(own?.prices?.[code] ?? '') : '',
+      list: owns ? String(own?.list_prices?.[code] ?? '') : '',
     }));
     await this.updateComplete;
     const dialog = this.__dialog;
@@ -488,19 +471,6 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
     if (!same(own?.list_prices, listPrices)) {
       editPricing(form, 'list_prices', listPrices, this.inherited);
     }
-  }
-
-  /**
-   * What the API said is wrong with the prices: an error's path starts with `definition.prices`
-   * or `definition.list_prices`, then the currency code when it is about one.
-   */
-  private get __apiErrors(): { path: string; code: string }[] {
-    return (this.nucleon?.errors ?? [])
-      .map(error => {
-        const [path, code = ''] = error.split(':');
-        return { path, code };
-      })
-      .filter(e => /^definition\.(list_)?prices(\.|$)/.test(e.path));
   }
 
   /** Whether the row has something to say: saved prices, or a currency to add. */

@@ -131,6 +131,14 @@ export function withField<T>(item: T, key: string, value: unknown): T {
   return result as T;
 }
 
+/** `mods` with each amount trimmed and the blank ones dropped; undefined when none is left. */
+export function trimAmounts(mods: Amounts | undefined): Amounts | undefined {
+  return Object.entries(mods ?? {}).reduce<Amounts | undefined>(
+    (all, [code, amount]) => withAmount(all, code, String(amount).trim()),
+    undefined
+  );
+}
+
 /** A decimal amount as typed; a weight as a number. Empty removes the field. */
 export function parseWeight(value: string): number | string | undefined {
   if (value === '') return undefined;

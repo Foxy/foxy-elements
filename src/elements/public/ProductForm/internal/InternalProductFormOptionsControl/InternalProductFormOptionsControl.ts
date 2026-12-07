@@ -37,6 +37,7 @@ import {
   isShown,
   parseWeight,
   summaryText,
+  trimAmounts,
   currencyRows,
   withField,
   withLeftField,
@@ -695,6 +696,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
                 'image',
                 'price_mod',
                 'weight_mod',
+                ...Object.keys(value.price_mods ?? {}).map(code => `price_mods.${code}`),
               ]
                 .map(field => error(`${at}.${field}`))
                 .find(Boolean);
@@ -1298,7 +1300,11 @@ function asSaved(typed: ProductOptionValue): ProductOptionValue {
     ...(typed.sku_code === undefined ? {} : { sku_code: typed.sku_code.trim() }),
   };
   return withField(
-    withField(trimmed, 'price_mod', String(typed.price_mod ?? '').trim()),
+    withField(
+      withField(trimmed, 'price_mod', String(typed.price_mod ?? '').trim()),
+      'price_mods',
+      trimAmounts(typed.price_mods)
+    ),
     'weight_mod',
     parseWeight(String(typed.weight_mod ?? '').trim())
   );

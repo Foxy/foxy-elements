@@ -1659,15 +1659,10 @@ export class ProductForm extends Base<Data> {
   }
 
   /** The store's template set currencies, when the form can look for them and shows them. */
-  private __currenciesOf(
-    product: Data,
-    store: Resource<Rels.Store> | null
-  ): TemplateSetCurrencies | null {
-    const link = store?._links['fx:template_sets']?.href;
-    if (!store || !link || !this.localeCodes) return null;
-    if (product.product_type === 'template' || this.__currenciesHidden) return null;
+  private __currenciesOf(storeHref: string | undefined): TemplateSetCurrencies | null {
+    if (!storeHref || !this.localeCodes || this.__currenciesHidden) return null;
 
-    const templateSets = new URL(link, store._links.self.href).toString();
+    const templateSets = `${storeHref}/template_sets`;
     // The same source while its inputs are the same, so a save doesn't reload it.
     const key = JSON.stringify([templateSets, this.localeCodes, this.currencyCode]);
     if (this.__currencies && key === this.__currenciesKey) return this.__currencies;
@@ -1717,7 +1712,7 @@ export class ProductForm extends Base<Data> {
 
     this.parentProduct = parent;
     this.__store = store;
-    this.__currencies = this.__currenciesOf(product, store);
+    this.__currencies = this.__currenciesOf(storeHref);
     this.__collectionTrails = new Map(collectionTree(collections).map(c => [c.path, c.trail]));
     this.__categoryNames = new Map(
       (categories as Resource<Rels.ItemCategory>[]).map(c => [c.code, c.name])

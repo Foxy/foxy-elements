@@ -40,6 +40,7 @@ describe('currencies', () => {
     expect(summarize({ EUR: '17.40', GBP: '14.85', JPY: '2500' })).to.equal(
       'EUR 17.40, GBP 14.85 +1'
     );
+    expect(summarize({ GBP: '14.85', EUR: '17.40' })).to.equal('EUR 17.40, GBP 14.85');
     expect(summarize({ EUR: '17.40' })).to.equal('EUR 17.40');
     expect(summarize(undefined)).to.equal('');
   });

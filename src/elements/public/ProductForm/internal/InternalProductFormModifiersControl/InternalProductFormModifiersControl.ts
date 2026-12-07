@@ -27,6 +27,7 @@ import {
   isShown,
   parseWeight,
   summaryText,
+  trimAmounts,
   currencyRows,
   withField,
   withLeftField,
@@ -283,7 +284,9 @@ export class InternalProductFormModifiersControl extends InternalControl {
     const index = row.kind === 'inherited' ? this.inherited.indexOf(modifier) : row.ownIndex;
     const name = modifier.label || modifier.name || this.t('new_modifier');
     const mistake =
-      row.kind === 'inherited' ? undefined : this.__mistakeAt(`modifiers.${index}`, error);
+      row.kind === 'inherited'
+        ? undefined
+        : this.__mistakeAt(`modifiers.${index}`, error, modifier.price_mods);
     const testid = {
       own: 'modifier',
       override: 'modifier-override',
@@ -571,7 +574,7 @@ export class InternalProductFormModifiersControl extends InternalControl {
           ${values.map((value, index) => {
             const name = value.label || value.value || this.t('new_value');
             if (reordering) return this.__renderSortableValue(value, name, index, values);
-            const mistake = this.__mistakeAt(`${path}.values.${index}`, error);
+            const mistake = this.__mistakeAt(`${path}.values.${index}`, error, value.price_mods);
             const row = html`
               <div
                 class="pd-swipe-row"
@@ -931,11 +934,17 @@ export class InternalProductFormModifiersControl extends InternalControl {
   }
 
   /** The first mistake shown in a modifier or value, for its row. */
-  private __mistakeAt(path: string, error: (path: string) => string | undefined) {
+  private __mistakeAt(
+    path: string,
+    error: (path: string) => string | undefined,
+    mods?: Record<string, string>
+  ) {
     const fields = ['name', 'label', 'type', 'max_length', 'price_mod', 'weight_mod', 'values'];
     const valueFields = ['value', 'label', 'price_mod', 'weight_mod', 'category_code'];
     const list = path.includes('.values.') ? valueFields : fields;
-    return list.map(field => error(`${path}.${field}`)).find(Boolean);
+    return [...list, ...Object.keys(mods ?? {}).map(code => `price_mods.${code}`)]
+      .map(field => error(`${path}.${field}`))
+      .find(Boolean);
   }
 
   private readonly __handleFocusOut = (evt: Event) => {
@@ -1106,6 +1115,7 @@ function asSaved(typed: ProductModifier, isNew: boolean): ProductModifier {
       parseWeight(String(typed.max_length ?? '').trim())
     );
     modifier = withField(modifier, 'price_mod', String(typed.price_mod ?? '').trim());
+    modifier = withField(modifier, 'price_mods', trimAmounts(typed.price_mods));
     modifier = withField(
       modifier,
       'weight_mod',
@@ -1121,6 +1131,7 @@ function valueAsSaved(typed: ProductModifierValue): ProductModifierValue {
   value = withField(value, 'label', typed.label?.trim());
   value = withField(value, 'category_code', typed.category_code?.trim());
   value = withField(value, 'price_mod', String(typed.price_mod ?? '').trim());
+  value = withField(value, 'price_mods', trimAmounts(typed.price_mods));
   return withField(value, 'weight_mod', parseWeight(String(typed.weight_mod ?? '').trim()));
 }
 
