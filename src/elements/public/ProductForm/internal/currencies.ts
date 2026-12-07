@@ -84,6 +84,9 @@ export class TemplateSetCurrencies {
 
   private __offset = 0;
 
+  /** The page being loaded, so that a call meanwhile waits for it instead of returning at once. */
+  private __pending: Promise<void> | null = null;
+
   constructor(
     private readonly __params: {
       templateSets: string;
@@ -96,8 +99,12 @@ export class TemplateSetCurrencies {
   ) {}
 
   /** Loads the next page, and the locale code helper before the first one. */
-  async next(): Promise<void> {
-    if (this.done || this.loading) return;
+  next(): Promise<void> {
+    if (this.done) return Promise.resolve();
+    return (this.__pending ??= this.__load());
+  }
+
+  private async __load(): Promise<void> {
     this.loading = true;
     this.error = false;
 
@@ -130,6 +137,7 @@ export class TemplateSetCurrencies {
       this.error = true;
     } finally {
       this.loading = false;
+      this.__pending = null;
       this.__params.onChange?.();
     }
   }

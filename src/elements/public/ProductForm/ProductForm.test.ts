@@ -5641,6 +5641,12 @@ describe('ProductForm', () => {
         definition?: Record<string, unknown>;
         attrs?: string;
         localeCodes?: boolean;
+        /** Locale codes of the store's template sets; they are served instead of the demo ones. */
+        sets?: string[];
+        /** Holds back every page of template sets after the first until it resolves. */
+        hold?: Promise<void>;
+        /** How many pages of template sets are asked for, newest last. */
+        pageLog?: string[];
       } = {}
     ) {
       const router = createRouter();
@@ -5650,11 +5656,48 @@ describe('ProductForm', () => {
         <foxy-product-form
           href="https://demo.api/hapi/products/${options.id ?? 0}"
           parent="https://demo.api/hapi/stores/0/products"
+          currency-code=${ifDefined(options.sets ? 'USD' : undefined)}
           locale-codes=${ifDefined(
-            options.localeCodes ? 'https://demo.api/hapi/property_helpers/7' : undefined
+            options.localeCodes || options.sets
+              ? 'https://demo.api/hapi/property_helpers/7'
+              : undefined
           )}
           hiddencontrols=${ifDefined(options.attrs)}
           @fetch=${(evt: FetchEvent) => {
+            const { pathname } = new URL(evt.request.url);
+            if (options.sets && evt.request.method === 'GET') {
+              const url = new URL(evt.request.url);
+              const offset = Number(url.searchParams.get('offset') ?? 0);
+              if (pathname.endsWith('/template_sets')) options.pageLog?.push(String(offset));
+              const limit = Number(url.searchParams.get('limit') ?? options.sets.length);
+              const body = pathname.endsWith('/property_helpers/7')
+                ? {
+                    values: {
+                      en_US: 'English (Currency: USD:$)',
+                      en_GB: 'English (Currency: GBP:&pound;)',
+                      de_DE: 'German (Currency: EUR:&euro;)',
+                      xx_XX: 'Other (Currency: ZZZ:z)',
+                    },
+                  }
+                : pathname.endsWith('/template_sets')
+                ? {
+                    total_items: options.sets.length,
+                    _embedded: {
+                      'fx:template_sets': options.sets
+                        .slice(offset, offset + limit)
+                        .map(locale_code => ({ locale_code })),
+                    },
+                  }
+                : null;
+              if (body) {
+                evt.preventDefault();
+                const reply = () => new Response(JSON.stringify(body));
+                evt.respondWith(
+                  offset > 0 && options.hold ? options.hold.then(reply) : Promise.resolve(reply())
+                );
+                return;
+              }
+            }
             requests.push(`${evt.request.method} ${new URL(evt.request.url).pathname}`);
             if (evt.request.method === 'PATCH') {
               void evt.request
@@ -5712,7 +5755,21 @@ describe('ProductForm', () => {
         await settle();
       };
       const row = () => control()?.renderRoot.querySelector('[data-testid="other-currencies"]');
-      return { element, router, requests, bodies, control, dialog, all, click, type, settle, row };
+      /** Opens the dialog and the picker, and waits until every template set is read. */
+      const pick = async () => {
+        await click('other-currencies');
+        await click('currency-add');
+        await waitUntil(() => all('currency-loading').length === 0, 'the currencies load');
+        await settle();
+      };
+      const listed = () =>
+        Array.from(
+          dialog().renderRoot.querySelectorAll<HTMLElement>('[data-testid^="currency-option-"]')
+        ).map(option => option.dataset.testid!.replace('currency-option-', ''));
+      return {
+        ...{ element, router, requests, bodies, control, dialog, all, click, type, settle, row },
+        ...{ pick, listed },
+      };
     }
 
     it('shows the summary of saved prices', async () => {
@@ -5840,6 +5897,127 @@ describe('ProductForm', () => {
       input.dispatchEvent(new Event('input'));
       await settle();
       expect(element.form.definition).to.deep.include({ price: 20, list_price: 25 });
+    });
+
+    it('lists template set currencies without the store one or saved ones', async () => {
+      const { pick, listed } = await mount({
+        sets: ['en_US', 'en_GB', 'de_DE'],
+        definition: { prices: { EUR: '17.40' } },
+      });
+      await pick();
+      expect(listed()).to.deep.equal(['GBP']);
+    });
+
+    it('adds an empty row and focuses its price', async () => {
+      const { pick, click, all, settle } = await mount({ sets: ['en_US', 'en_GB'] });
+      await pick();
+      await click('currency-option-GBP');
+      await settle();
+      expect(all('currency-row-GBP')).to.have.length(1);
+
+      const field = all('currency-price-GBP')[0] as Part;
+      await field.updateComplete;
+      const input = field.renderRoot.querySelector('input')!;
+      await waitUntil(() => {
+        let active: Element | null = document.activeElement;
+        while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+        return active === input;
+      }, 'the price is focused');
+    });
+
+    it('filters by search', async () => {
+      const { pick, listed, dialog, settle } = await mount({ sets: ['en_US', 'en_GB', 'de_DE'] });
+      await pick();
+      expect(listed()).to.have.members(['GBP', 'EUR']);
+
+      const search = dialog().renderRoot.querySelector<HTMLInputElement>(
+        '[data-testid="currency-search"]'
+      )!;
+      search.value = 'gb';
+      search.dispatchEvent(new Event('input'));
+      await settle();
+      expect(listed()).to.deep.equal(['GBP']);
+    });
+
+    it('offers Remove on a currency added to a variant that inherits its prices', async () => {
+      const { pick, click, all, settle } = await mount({ id: 2, sets: ['en_US', 'en_GB'] });
+      await pick();
+      await click('currency-option-GBP');
+      await settle();
+      expect(all('currency-remove-GBP')).to.have.length(1);
+      expect(all('currency-remove-EUR')).to.be.empty;
+    });
+
+    it('marks and keeps an odd saved key', async () => {
+      const { element, click, all, settle, dialog } = await mount({
+        sets: ['en_US', 'en_GB'],
+        definition: { prices: { eur: '1', X1: '2' } },
+      });
+      await click('other-currencies');
+      await waitUntil(() => all('currency-not-sold-X1').length === 1, 'the mark shows');
+      expect(all('currency-not-sold-eur')).to.have.length(1);
+
+      await click('save-button');
+      await settle();
+      expect(dialog().open).to.be.false;
+      expect(element.form.definition?.prices).to.deep.equal({ eur: '1', X1: '2' });
+    });
+
+    it('loads every page on open, without the sentinel, so the not-sold mark can show', async () => {
+      const real = window.IntersectionObserver;
+      window.IntersectionObserver = class {
+        observe() {
+          return;
+        }
+
+        disconnect() {
+          return;
+        }
+      } as unknown as typeof IntersectionObserver;
+      try {
+        const pageLog: string[] = [];
+        const { click, all } = await mount({
+          // 21 template sets: two pages of 20 and 1, the same currency throughout
+          sets: Array(21).fill('en_GB'),
+          pageLog,
+          definition: { prices: { X1: '2' } },
+        });
+        await click('other-currencies');
+        await waitUntil(() => all('currency-not-sold-X1').length === 1, 'every page loads', {
+          timeout: 5000,
+        });
+        expect(pageLog.slice(-2)).to.deep.equal(['0', '20']);
+      } finally {
+        window.IntersectionObserver = real;
+      }
+    });
+
+    it('focuses the search field when the picker opens', async () => {
+      const { click, dialog, settle } = await mount({ sets: ['en_US', 'en_GB'] });
+      await click('other-currencies');
+      await click('currency-add');
+      await settle();
+      const search = dialog().renderRoot.querySelector('[data-testid="currency-search"]');
+      await waitUntil(() => {
+        let active: Element | null = document.activeElement;
+        while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+        return active === search;
+      }, 'the search field is focused');
+    });
+
+    it('lists the first page of currencies before the last one arrives', async () => {
+      let release!: () => void;
+      const hold = new Promise<void>(resolve => (release = resolve));
+      const { click, listed, all } = await mount({
+        sets: ['en_GB', ...Array(20).fill('en_US')],
+        hold,
+      });
+      await click('other-currencies');
+      await click('currency-add');
+      await waitUntil(() => listed().includes('GBP'), 'the first page is listed');
+      expect(all('currency-loading')).to.have.length(1);
+      release();
+      await waitUntil(() => all('currency-loading').length === 0, 'the last page loads');
     });
   });
 });

@@ -9,11 +9,11 @@ import { css, html } from 'lit-element';
 import { effectivePricing, savedCodes, summarize, withAmount } from '../currencies';
 import { editPricing, enterSaves, summaryText } from '../fields';
 import { ownsPricing } from '../inheritance';
-import { removeButton } from '../rows';
+import { addRow, removeButton } from '../rows';
 import { rowStyles } from '../styles';
 
-/** What the dialog edits for a currency: the amounts as typed. */
-type Row = { code: string; price: string; list: string };
+/** What the dialog edits for a currency: the amounts as typed. `added` rows were picked in the dialog. */
+type Row = { code: string; price: string; list: string; added?: boolean };
 
 /** Whether `value` is empty or an amount of 0 or more. */
 const isAmount = (value: string) => value.trim() === '' || Number(value) >= 0;
@@ -37,6 +37,8 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
       inherited: { attribute: false },
       currencyCode: { attribute: false },
       __found: { attribute: false },
+      __picking: { attribute: false },
+      __query: { attribute: false },
       __rows: { attribute: false },
       __tried: { attribute: false },
     };
@@ -75,6 +77,21 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
 
   /** Whether Done was tried, after which a wrong amount shows. */
   private __tried = false;
+
+  /** Whether the dialog is open, which is when the currencies keep loading. */
+  private __isOpen = false;
+
+  /** Whether the panel for adding a currency is open. */
+  private __picking = false;
+
+  /** What the search field of that panel holds. */
+  private __query = '';
+
+  /** Calls for the next page of currencies when the loading row scrolls into view. */
+  private __observer: IntersectionObserver | null = null;
+
+  /** The loading row `__observer` watches. */
+  private __sentinel: Element | null = null;
 
   renderControl(): TemplateResult {
     const locked = this.disabled || this.readonly;
@@ -144,6 +161,161 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
     }
 
     this.toggleAttribute('data-empty', !this.__shown);
+
+    // A search that matches nothing yet looks further, unless that failed already.
+    if (this.__picking && source && !source.done && !source.loading && !source.error) {
+      if (this.__options(this.__rows ?? []).length === 0) this.__more();
+    }
+    void this.__watchSentinel();
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.__observer?.disconnect();
+    this.__observer = this.__sentinel = null;
+  }
+
+  /** Loads every page while the dialog is open, showing each as it arrives, so that a saved currency no template set sells in can be told. */
+  private async __loadAll() {
+    const source = this.source;
+    while (source && source === this.source && this.__isOpen && !source.done && !source.error) {
+      await source.next();
+      this.requestUpdate();
+    }
+  }
+
+  /** Loads the next page of currencies and shows it. */
+  private __more() {
+    void this.source?.next().then(() => this.requestUpdate());
+  }
+
+  /** Watches the loading row in the dialog, which is drawn a moment after this element. */
+  private async __watchSentinel() {
+    const dialog = this.__dialog;
+    await dialog?.updateComplete;
+    const sentinel = dialog?.renderRoot.querySelector('[data-testid="currency-loading"]') ?? null;
+    if (sentinel === this.__sentinel) return;
+
+    this.__observer?.disconnect();
+    this.__sentinel = sentinel;
+    if (!sentinel) return;
+    this.__observer ??= new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) this.__more();
+    });
+    this.__observer.observe(sentinel);
+  }
+
+  /** The codes the picker offers: those of the source with no row, matching the search. */
+  private __options(rows: Row[]): string[] {
+    const source = this.source;
+    const query = this.__query.trim().toLowerCase();
+    return (source?.codes ?? []).filter(
+      code =>
+        !rows.some(row => row.code === code) &&
+        (code.toLowerCase().includes(query) ||
+          (source?.labels.get(code) ?? '').toLowerCase().includes(query))
+    );
+  }
+
+  /** Whether a saved key is one no template set sells in; known only once all are loaded. */
+  private __isNotSold(code: string): boolean {
+    const source = this.source;
+    return !!source?.done && !source.codes.includes(code) && code !== this.currencyCode;
+  }
+
+  /** Opens the panel for adding a currency and moves to its search field. */
+  private async __startPicking() {
+    this.__picking = true;
+    await this.updateComplete;
+    const dialog = this.__dialog;
+    await dialog?.updateComplete;
+    dialog?.renderRoot.querySelector<HTMLElement>('[data-testid="currency-search"]')?.focus();
+  }
+
+  /** Adds an empty row for `code`, closes the panel and moves to the row's Price. */
+  private async __pick(code: string) {
+    const rows = this.__rows;
+    if (!rows) return;
+    this.__rows = [...rows, { code, price: '', list: '', added: true }];
+    this.__picking = false;
+    this.__query = '';
+    await this.updateComplete;
+    const dialog = this.__dialog;
+    await dialog?.updateComplete;
+    const field = dialog?.renderRoot.querySelector(`[data-testid="currency-price-${code}"]`) as
+      | (HTMLElement & { updateComplete?: Promise<unknown>; renderRoot?: ParentNode })
+      | null;
+    await field?.updateComplete;
+    field?.renderRoot?.querySelector('input')?.focus();
+  }
+
+  private __renderPicker(rows: Row[]): TemplateResult {
+    const source = this.source;
+    const options = this.__options(rows);
+    const focusOption = (evt: KeyboardEvent, el: Element | null) => {
+      if (!el) return;
+      evt.preventDefault();
+      (el as HTMLElement).focus();
+    };
+
+    return html`
+      <div class="grid gap-s" data-testid="currency-picker">
+        <input
+          type="search"
+          class="w-full"
+          data-testid="currency-search"
+          placeholder=${this.t('search')}
+          aria-label=${this.t('search')}
+          .value=${this.__query}
+          @input=${(evt: Event) => (this.__query = (evt.target as HTMLInputElement).value)}
+          @keydown=${(evt: KeyboardEvent) => {
+            const list = (evt.currentTarget as HTMLElement).parentElement;
+            if (evt.key === 'ArrowDown')
+              focusOption(evt, list?.querySelector('[role=option]') ?? null);
+            if (evt.key === 'Enter' && options[0]) {
+              evt.preventDefault();
+              evt.stopPropagation();
+              void this.__pick(options[0]);
+            }
+          }}
+        />
+        <div role="listbox" aria-label=${this.t('add')} class="grid">
+          ${options.map(
+            code => html`
+              <button
+                type="button"
+                role="option"
+                aria-selected="false"
+                class="pd-row-button"
+                data-testid="currency-option-${code}"
+                @click=${() => this.__pick(code)}
+                @keydown=${(evt: KeyboardEvent) => {
+                  const el = evt.currentTarget as HTMLElement;
+                  if (evt.key === 'ArrowDown') focusOption(evt, el.nextElementSibling);
+                  if (evt.key === 'ArrowUp') {
+                    const prev = el.previousElementSibling;
+                    focusOption(
+                      evt,
+                      prev ?? el.parentElement?.parentElement?.querySelector('input') ?? null
+                    );
+                  }
+                }}
+              >
+                <span class="font-medium">${code}</span>
+                <span class="text-s text-secondary">${source?.labels.get(code) ?? ''}</span>
+              </button>
+            `
+          )}
+        </div>
+        ${source && !source.done
+          ? html`<p class="text-s text-secondary" data-testid="currency-loading">
+              ${this.t('loading')}
+            </p>`
+          : options.length === 0
+          ? html`<p class="text-s text-secondary" data-testid="currency-none">${this.t('none')}</p>`
+          : ''}
+      </div>
+    `;
   }
 
   private __renderDialog(locked: boolean): TemplateResult {
@@ -167,7 +339,7 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
           ${this.t('dialog_hint', { currency })}
         </p>
         ${rows.map(
-          ({ code, price, list }) => html`
+          ({ code, price, list, added }) => html`
             <div class="grid gap-s" data-testid="currency-row-${code}">
               <foxy-internal-summary-control
                 infer=""
@@ -198,8 +370,13 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
                   onChange: value => set(code, 'list', value),
                 })}
               </foxy-internal-summary-control>
-              <!-- Inherited rows have nothing of their own to remove. -->
-              ${owns || !this.inherited
+              ${this.__isNotSold(code)
+                ? html`<p class="text-xs text-secondary" data-testid="currency-not-sold-${code}">
+                    ${this.t('not_sold')}
+                  </p>`
+                : ''}
+              <!-- Inherited rows have nothing of their own to remove, but a row just added does. -->
+              ${owns || !this.inherited || added
                 ? removeButton({
                     testid: `currency-remove-${code}`,
                     text: this.t('remove'),
@@ -210,6 +387,15 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
             </div>
           `
         )}
+        ${this.source && !locked
+          ? this.__picking
+            ? this.__renderPicker(rows)
+            : addRow({
+                testid: 'currency-add',
+                text: this.t('add'),
+                onClick: () => void this.__startPicking(),
+              })
+          : ''}
       </div>
     `;
   }
@@ -220,6 +406,10 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
     // A product that sets no pricing shows what it inherits as placeholders, on empty fields.
     const owns = ownsPricing(own);
     this.__tried = false;
+    this.__picking = false;
+    this.__query = '';
+    this.__isOpen = true;
+    void this.__loadAll();
     this.__rows = savedCodes(effectivePricing(own, this.inherited)).map(code => ({
       code,
       price: (owns && own?.prices?.[code]) || '',
@@ -240,8 +430,11 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
   /** Done puts the dialog's rows in the form, dropping the empty ones; anything else drops them. */
   private __handleHide(cancelled: boolean) {
     const rows = this.__rows;
+    this.__isOpen = false;
     this.__rows = null;
     this.__tried = false;
+    this.__picking = false;
+    this.__query = '';
     if (cancelled || !rows) return;
 
     const own = this.__own;

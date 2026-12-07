@@ -103,6 +103,16 @@ describe('currencies', () => {
       expect(pages).to.have.length(3);
     });
 
+    it('lets overlapping calls share one page request', async () => {
+      const { currencies, pages } = setup();
+      const first = currencies.next();
+      const second = currencies.next();
+      await Promise.all([first, second]);
+      expect(pages).to.have.length(1);
+      expect(currencies.loading).to.equal(false);
+      expect(currencies.codes).to.deep.equal(['EUR']);
+    });
+
     it('stops at the first other currency', async () => {
       const { currencies, pages } = setup();
       expect(await currencies.findOther()).to.equal(true);
