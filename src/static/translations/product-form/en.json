@@ -60,6 +60,23 @@
       "helper_text": "The higher price it used to sell for, shown struck through beside the price.",
       "v8n_negative": "Must be zero or greater."
     },
+    "other-currencies": {
+      "label": "Other currencies",
+      "placeholder": "None",
+      "helper_text": "Exact prices for shoppers in a template set with another currency.",
+      "dialog_header": "Prices in other currencies",
+      "dialog_hint": "For shoppers in a template set with that currency. Empty: the cart converts the {{currency}} price.",
+      "main_currency": "main",
+      "currency": "Currency",
+      "price": "Price",
+      "list_price": "List price",
+      "remove": "Remove",
+      "cancel": "Cancel",
+      "done": "Done",
+      "close": "Close",
+      "clear": "Clear",
+      "v8n_negative": "Must be zero or greater."
+    },
     "template": {
       "label": "Template",
       "placeholder": "None",

@@ -51,7 +51,8 @@ import { uploadImage } from './internal/upload';
 import { identifierRow, inventorySummary, renderInventory } from './internal/inventory';
 import { focusedElement, renderDeleteConfirmation } from './internal/delete-confirmation';
 import { keepFromAutofill } from './internal/autofill';
-import { editDefinition } from './internal/fields';
+import { editDefinition, editPricing } from './internal/fields';
+import { TemplateSetCurrencies } from './internal/currencies';
 import { TranslatableMixin } from '../../../mixins/translatable';
 import { InternalForm } from '../../internal/InternalForm/InternalForm';
 import { ifDefined } from 'lit-html/directives/if-defined';
@@ -123,6 +124,7 @@ export class ProductForm extends Base<Data> {
       defaultDomain: { attribute: 'default-domain' },
       storefrontElementsHref: { attribute: 'storefront-elements-href' },
       currencyCode: { attribute: 'currency-code' },
+      localeCodes: { attribute: 'locale-codes' },
       getProductPageHref: { attribute: false },
       getTransactionPageHref: { attribute: false },
       getThumbnailUrl: { attribute: false },
@@ -134,6 +136,7 @@ export class ProductForm extends Base<Data> {
       __deleteConfirmed: { attribute: false },
       __saveAttempted: { attribute: false },
       __variants: { attribute: false },
+      __currencies: { attribute: false },
       __queuedImages: { attribute: false },
       __ticked: { attribute: false },
       __declined: { attribute: false },
@@ -237,6 +240,13 @@ export class ProductForm extends Base<Data> {
   /** ISO 4217 code of the store's currency, for its prices. Unset, they're shown as plain numbers. */
   currencyCode: string | null = null;
 
+  /**
+   * URL of the `fx:locale_codes` property helper, which tells the currency of each template set
+   * locale. Without it, the prices in other currencies the product has are shown and edited, but
+   * the form doesn't look for the currencies the store sells in.
+   */
+  localeCodes: string | null = null;
+
   /** URL of the page that sets the store's look for the storefront elements. */
   storefrontElementsHref: string | null = null;
 
@@ -290,6 +300,12 @@ export class ProductForm extends Base<Data> {
   private __saveAttempted = false;
 
   private __store: Resource<Rels.Store> | null = null;
+
+  /** The currencies the store's template sets sell in, loaded as needed; null when not looked for. */
+  private __currencies: TemplateSetCurrencies | null = null;
+
+  /** What `__currencies` was made for. */
+  private __currenciesKey = '';
 
   /** The active variants of a product that has any, with the options they were loaded for. */
   private __variants: LoadedVariants | null = null;
@@ -828,9 +844,21 @@ export class ProductForm extends Base<Data> {
           property="definition.list_price"
           placeholder=${ifDefined(listPricePlaceholder(this.form.definition, inherited))}
           suffix=${ifDefined(this.currencyCode ?? undefined)}
-          .setValue=${(value: number) => editDefinition(this, 'list_price', value)}
+          .setValue=${(value: number) => editPricing(this, 'list_price', value, inherited)}
         >
         </foxy-internal-number-control>
+
+        ${this.__currenciesHidden
+          ? ''
+          : html`
+              <foxy-internal-product-form-currencies-control
+                infer="other-currencies"
+                .source=${this.__currencies}
+                .inherited=${inherited}
+                .currencyCode=${this.currencyCode}
+              >
+              </foxy-internal-product-form-currencies-control>
+            `}
 
         <foxy-internal-number-control
           layout="summary-item"
@@ -1602,6 +1630,38 @@ export class ProductForm extends Base<Data> {
     this.edit({ option_values: values });
   }
 
+  /** Whether the other currencies row is left out, and with it the loading of the currencies. */
+  private get __currenciesHidden(): boolean {
+    return (
+      this.hiddenSelector.matches('other-currencies', true) ||
+      this.hiddenSelector.matches('general:other-currencies', true)
+    );
+  }
+
+  /** The store's template set currencies, when the form can look for them and shows them. */
+  private __currenciesOf(
+    product: Data,
+    store: Resource<Rels.Store> | null
+  ): TemplateSetCurrencies | null {
+    const link = store?._links['fx:template_sets']?.href;
+    if (!store || !link || !this.localeCodes) return null;
+    if (product.product_type === 'template' || this.__currenciesHidden) return null;
+
+    const templateSets = new URL(link, store._links.self.href).toString();
+    // The same source while its inputs are the same, so a save doesn't reload it.
+    const key = JSON.stringify([templateSets, this.localeCodes, this.currencyCode]);
+    if (this.__currencies && key === this.__currenciesKey) return this.__currencies;
+    this.__currenciesKey = key;
+
+    return new TemplateSetCurrencies({
+      templateSets,
+      localeCodes: this.localeCodes,
+      storeCurrency: this.currencyCode,
+      fetch: url => super._fetch(url),
+      onChange: () => this.requestUpdate(),
+    });
+  }
+
   /** Field placeholders show what an empty field inherits. */
   private get __inherited(): ProductDefinition | undefined {
     return inheritedDefinition(this.parentProduct);
@@ -1637,6 +1697,7 @@ export class ProductForm extends Base<Data> {
 
     this.parentProduct = parent;
     this.__store = store;
+    this.__currencies = this.__currenciesOf(product, store);
     this.__collectionTrails = new Map(collectionTree(collections).map(c => [c.path, c.trail]));
     this.__categoryNames = new Map(
       (categories as Resource<Rels.ItemCategory>[]).map(c => [c.code, c.name])

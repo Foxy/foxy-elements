@@ -5625,4 +5625,221 @@ describe('ProductForm', () => {
       });
     });
   });
+
+  describe('other currencies', () => {
+    type Part = HTMLElement & {
+      updateComplete: Promise<unknown>;
+      renderRoot: ShadowRoot;
+      getValue: () => string;
+      setValue: (value: string) => void;
+    };
+
+    /** A saved standalone product, or a variant of a parent that sells at 20, on the demo API. */
+    async function mount(
+      options: {
+        id?: number;
+        definition?: Record<string, unknown>;
+        attrs?: string;
+        localeCodes?: boolean;
+      } = {}
+    ) {
+      const router = createRouter();
+      const requests: string[] = [];
+      const bodies: Record<string, unknown>[] = [];
+      const element = await fixture<ProductForm>(html`
+        <foxy-product-form
+          href="https://demo.api/hapi/products/${options.id ?? 0}"
+          parent="https://demo.api/hapi/stores/0/products"
+          locale-codes=${ifDefined(
+            options.localeCodes ? 'https://demo.api/hapi/property_helpers/7' : undefined
+          )}
+          hiddencontrols=${ifDefined(options.attrs)}
+          @fetch=${(evt: FetchEvent) => {
+            requests.push(`${evt.request.method} ${new URL(evt.request.url).pathname}`);
+            if (evt.request.method === 'PATCH') {
+              void evt.request
+                .clone()
+                .json()
+                .then(body => bodies.push(body));
+            }
+            router.handleEvent(evt);
+          }}
+        >
+        </foxy-product-form>
+      `);
+      await waitUntil(() => element.in({ idle: 'snapshot' }), '', { timeout: 5000 });
+      if (options.id === 2) {
+        element.parentProduct = {
+          product_type: 'parent',
+          compiled_definition: { name: 'Tee', price: 20, prices: { EUR: '17.40' } },
+        } as unknown as Data;
+      }
+      if (options.definition) {
+        element.edit({ definition: { ...element.form.definition, ...options.definition } });
+      }
+      await element.requestUpdate();
+
+      const control = () =>
+        element.renderRoot.querySelector(
+          'foxy-internal-product-form-currencies-control'
+        ) as Part | null;
+      const dialog = () =>
+        control()!.renderRoot.querySelector('[data-testid="currencies-dialog"]') as Part & {
+          open: boolean;
+          hide: (cancelled?: boolean) => Promise<void>;
+        };
+      const settle = async () => {
+        await element.requestUpdate();
+        await control()?.updateComplete;
+        await dialog()?.updateComplete;
+        await dialogsClosed(control()!.renderRoot);
+      };
+      const all = (id: string) =>
+        [control()!.renderRoot, dialog().renderRoot].flatMap(root =>
+          Array.from(root.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`))
+        );
+      const click = async (id: string) => {
+        all(id)[0].click();
+        await settle();
+        await settle();
+      };
+      const type = async (id: string, value: string) => {
+        const row = all(id)[0] as Part;
+        await row.updateComplete;
+        const input = row.renderRoot.querySelector('input')!;
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        await settle();
+      };
+      const row = () => control()?.renderRoot.querySelector('[data-testid="other-currencies"]');
+      return { element, router, requests, bodies, control, dialog, all, click, type, settle, row };
+    }
+
+    it('shows the summary of saved prices', async () => {
+      const { row } = await mount({ definition: { prices: { EUR: '17.40' } } });
+      expect(row()).to.exist;
+      expect(row()).to.include.text('EUR 17.40');
+    });
+
+    it('is hidden with one currency and no saved prices', async () => {
+      const { row, control } = await mount();
+      await waitUntil(() => !!control()?.hasAttribute('data-empty'), 'the row leaves no box');
+      expect(row()).to.not.exist;
+      expect(getComputedStyle(control()!).display).to.equal('none');
+    });
+
+    it('is hidden by hiddencontrols and loads nothing', async () => {
+      const { control, requests } = await mount({
+        attrs: 'other-currencies',
+        localeCodes: true,
+        definition: { prices: { EUR: '17.40' } },
+      });
+      expect(control()).to.not.exist;
+      expect(requests.filter(r => r.includes('template_sets'))).to.be.empty;
+    });
+
+    it('saves edits on Done and Save', async () => {
+      const { element, bodies, click, type, dialog } = await mount({
+        definition: { prices: { EUR: '17.40' } },
+      });
+      await click('other-currencies');
+      expect(dialog().open).to.be.true;
+      await type('currency-price-EUR', '18.00');
+      await click('save-button');
+      expect(dialog().open).to.be.false;
+      expect(element.form.definition?.prices?.EUR).to.equal('18.00');
+
+      element.submit();
+      await waitUntil(() => bodies.length > 0, 'the product is saved', { timeout: 5000 });
+      expect((bodies[0].definition as { prices: Record<string, string> }).prices.EUR).to.equal(
+        '18.00'
+      );
+    });
+
+    it('drops edits on Cancel', async () => {
+      const { element, click, type, dialog, settle } = await mount({
+        definition: { prices: { EUR: '17.40' } },
+      });
+      await click('other-currencies');
+      await type('currency-price-EUR', '18.00');
+      await dialog().hide(true);
+      await settle();
+      expect(element.form.definition?.prices?.EUR).to.equal('17.40');
+    });
+
+    it('keeps Done closed while an amount is negative, and shows why', async () => {
+      const { element, click, type, dialog, all } = await mount({
+        definition: { prices: { EUR: '17.40' } },
+      });
+      await click('other-currencies');
+      await type('currency-price-EUR', '-1');
+      await click('save-button');
+      expect(dialog().open).to.be.true;
+      expect(all('currency-price-EUR-error')[0]).to.include.text('v8n_negative');
+      expect(element.form.definition?.prices?.EUR).to.equal('17.40');
+    });
+
+    it('removes a currency from both maps', async () => {
+      const { element, click, dialog, settle } = await mount({
+        definition: { prices: { EUR: '17.40' }, list_prices: { EUR: '19.90' } },
+      });
+      await click('other-currencies');
+      await click('currency-remove-EUR');
+      await click('save-button');
+      await settle();
+      expect(dialog().open).to.be.false;
+      expect(element.form.definition).to.not.have.property('prices');
+      expect(element.form.definition).to.not.have.property('list_prices');
+    });
+
+    it('keeps a price when a variant sets only another currency', async () => {
+      const { element, click, type } = await mount({ id: 2 });
+      expect(element.form.definition).to.not.have.property('price');
+      await click('other-currencies');
+      await type('currency-price-EUR', '18.00');
+      await click('save-button');
+      expect(element.form.definition).to.deep.include({ price: 20, prices: { EUR: '18.00' } });
+      expect(element.form.definition).to.not.have.property('list_prices');
+    });
+
+    it('leaves a variant that inherits its prices alone when Done changes nothing', async () => {
+      const { element, click } = await mount({ id: 2 });
+      await click('other-currencies');
+      await click('save-button');
+      expect(element.form.definition).to.not.have.property('price');
+      expect(element.form.definition).to.not.have.property('prices');
+    });
+
+    it('gives a variant no price of its own when its List price is cleared', async () => {
+      const { element, settle } = await mount({ id: 2 });
+      const listPrice = element.renderRoot.querySelector(
+        'foxy-internal-number-control[infer="list-price"]'
+      ) as Part;
+      await listPrice.updateComplete;
+      listPrice.setValue('');
+      await settle();
+      expect(element.form.definition).to.not.have.property('price');
+      expect(element.form.definition).to.not.have.property('list_price');
+    });
+
+    it('offers no Remove on currencies a variant inherits', async () => {
+      const { click, all } = await mount({ id: 2 });
+      await click('other-currencies');
+      expect(all('currency-row-EUR')).to.have.length(1);
+      expect(all('currency-remove-EUR')).to.be.empty;
+    });
+
+    it('keeps a price when a variant sets only a list price', async () => {
+      const { element, settle } = await mount({ id: 2 });
+      const listPrice = element.renderRoot.querySelector(
+        'foxy-internal-number-control[infer="list-price"]'
+      ) as Part;
+      await listPrice.updateComplete;
+      const input = listPrice.renderRoot.querySelector('input')!;
+      input.value = '25';
+      input.dispatchEvent(new Event('input'));
+      await settle();
+      expect(element.form.definition).to.deep.include({ price: 20, list_price: 25 });
+    });
+  });
 });

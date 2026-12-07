@@ -3,6 +3,7 @@ import type { LitElement } from 'lit-element';
 import type { TemplateResult } from 'lit-html';
 
 import { html } from 'lit-html';
+import { ownsPricing } from './inheritance';
 
 /**
  * Whether what the merchant is done with covers `path`: a field they have left, an entry
@@ -68,6 +69,33 @@ export function editDefinition(
   if (empty) delete definition[key];
   else (definition as Record<string, unknown>)[key] = value;
   form.edit({ definition } as Partial<Data>);
+}
+
+/**
+ * Sets a field of the pricing group (`editDefinition`). The API replaces the inherited group as
+ * one once a product sets any of it, so a product that sets none yet and edits anything but
+ * `price` also takes the inherited `price`, to keep selling at one.
+ */
+export function editPricing(
+  form: { form: Partial<Data>; edit(changes: Partial<Data>): void } | null,
+  key: 'price' | 'list_price' | 'prices' | 'list_prices',
+  value: unknown,
+  inherited: ProductDefinition | undefined
+): void {
+  if (!form) return;
+  const price = inherited?.price;
+  const hasPrice = price !== undefined && price !== null && price !== '';
+  const own = form.form.definition as ProductDefinition | undefined;
+  // Clearing a field that is already empty sets nothing, so it takes nothing either.
+  const sets =
+    value !== undefined &&
+    value !== null &&
+    value !== '' &&
+    !(typeof value === 'number' && !Number.isFinite(value)) &&
+    !(typeof value === 'object' && !Object.keys(value as Record<string, unknown>).length);
+  if (key !== 'price' && sets && hasPrice && !ownsPricing(own))
+    editDefinition(form, 'price', price);
+  editDefinition(form, key, value);
 }
 
 /** Focuses the input of the text row `testid` in `root`, once the row has drawn. */

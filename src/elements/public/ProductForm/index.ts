@@ -13,6 +13,7 @@ import './internal/InternalProductFormImagesControl/index';
 import './internal/InternalProductFormOptionsControl/index';
 import './internal/InternalProductFormModifiersControl/index';
 import './internal/InternalProductFormPropertiesControl/index';
+import './internal/InternalProductFormCurrenciesControl/index';
 import './internal/InternalProductFormCombinationsControl/index';
 import './internal/InternalProductFormCartLinkControl/index';
 import './internal/InternalProductFormStorefrontControl/index';
