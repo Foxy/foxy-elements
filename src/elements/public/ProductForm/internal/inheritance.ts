@@ -31,6 +31,12 @@ export function savedModifiers(data: Data | null, parent: Data | null): ProductM
     )) as ProductModifier[];
 }
 
+/** Whether the product sets any of the pricing group. */
+export function ownsPricing(own: ProductDefinition | undefined): boolean {
+  const fields = (own ?? {}) as Record<string, unknown>;
+  return PRICING_GROUP.some(key => fields[key] !== undefined && fields[key] !== null);
+}
+
 /**
  * What an empty list price shows: the inherited one while the product sets none of the
  * pricing group, which would replace it, else the price, its own or inherited.
@@ -39,9 +45,8 @@ export function listPricePlaceholder(
   own: ProductDefinition | undefined,
   inherited: ProductDefinition | undefined
 ): string | undefined {
-  const fields = (own ?? {}) as Record<string, unknown>;
-  const ownPricing = PRICING_GROUP.some(key => fields[key] !== undefined && fields[key] !== null);
-  const value = (ownPricing ? undefined : inherited?.list_price) ?? own?.price ?? inherited?.price;
+  const value =
+    (ownsPricing(own) ? undefined : inherited?.list_price) ?? own?.price ?? inherited?.price;
   return value === undefined || value === null ? undefined : String(value);
 }
 
