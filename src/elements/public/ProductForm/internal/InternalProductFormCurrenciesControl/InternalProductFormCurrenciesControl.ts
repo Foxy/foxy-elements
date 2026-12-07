@@ -1,12 +1,18 @@
 import type { CSSResultArray, PropertyDeclarations, TemplateResult } from 'lit-element';
 import type { InternalProductFormDialog } from '../InternalProductFormDialog/InternalProductFormDialog';
-import type { ProductDefinition } from '../../types';
+import type { ProductDefinition, ProductOptionValue } from '../../types';
 import type { ProductForm } from '../../ProductForm';
 import type { Amounts, TemplateSetCurrencies } from '../currencies';
 
 import { InternalControl } from '../../../../internal/InternalControl/InternalControl';
 import { css, html } from 'lit-element';
-import { effectivePricing, savedCodes, summarize, withAmount } from '../currencies';
+import {
+  effectivePricing,
+  missingPriceMods,
+  savedCodes,
+  summarize,
+  withAmount,
+} from '../currencies';
 import { editPricing, enterSaves, summaryText } from '../fields';
 import { ownsPricing } from '../inheritance';
 import { addRow, removeButton } from '../rows';
@@ -35,6 +41,7 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
       ...super.properties,
       source: { attribute: false },
       inherited: { attribute: false },
+      optionValues: { attribute: false },
       currencyCode: { attribute: false },
       __found: { attribute: false },
       __picking: { attribute: false },
@@ -62,6 +69,9 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
 
   /** What the product inherits: its parent's or template's definition. */
   inherited: ProductDefinition | undefined = undefined;
+
+  /** The option values whose price changes count for the warning: all of a parent's, or a variant's own. */
+  optionValues: ProductOptionValue[] = [];
 
   /** The store's currency, for the hint. */
   currencyCode: string | null = null;
@@ -307,7 +317,19 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
             `
           )}
         </div>
-        ${source && !source.done
+        ${source?.error
+          ? html`<div class="grid gap-xs">
+              <p class="text-s text-error" data-testid="currency-error">${this.t('load_error')}</p>
+              <button
+                type="button"
+                class="pd-row-button"
+                data-testid="currency-retry"
+                @click=${() => void source.retry().then(() => this.requestUpdate())}
+              >
+                ${this.t('retry')}
+              </button>
+            </div>`
+          : source && !source.done
           ? html`<p class="text-s text-secondary" data-testid="currency-loading">
               ${this.t('loading')}
             </p>`
@@ -324,6 +346,10 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
     const errors = this.__apiErrors;
     const owns = ownsPricing(this.__own);
     const currency = this.currencyCode ?? this.t('main_currency');
+    const missing = missingPriceMods(
+      this.optionValues,
+      rows.map(row => row.code)
+    );
     const set = (code: string, field: 'price' | 'list', value: string) =>
       (this.__rows = rows.map(row => (row.code === code ? { ...row, [field]: value } : row)));
     const mistake = (code: string, field: 'price' | 'list', value: string) => {
@@ -370,6 +396,16 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
                   onChange: value => set(code, 'list', value),
                 })}
               </foxy-internal-summary-control>
+              ${missing.has(code)
+                ? html`<p
+                    class="text-xs text-secondary"
+                    role="status"
+                    data-testid="currency-warning-${code}"
+                    data-count=${missing.get(code)!}
+                  >
+                    ${this.t('warning', { count: missing.get(code), currency: code })}
+                  </p>`
+                : ''}
               ${this.__isNotSold(code)
                 ? html`<p class="text-xs text-secondary" data-testid="currency-not-sold-${code}">
                     ${this.t('not_sold')}

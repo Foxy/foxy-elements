@@ -5647,6 +5647,10 @@ describe('ProductForm', () => {
         hold?: Promise<void>;
         /** How many pages of template sets are asked for, newest last. */
         pageLog?: string[];
+        /** The options of the parent of variant 2. */
+        options?: unknown[];
+        /** Makes the locale code helper fail with a 500. */
+        failHelper?: boolean;
       } = {}
     ) {
       const router = createRouter();
@@ -5670,6 +5674,12 @@ describe('ProductForm', () => {
               const offset = Number(url.searchParams.get('offset') ?? 0);
               if (pathname.endsWith('/template_sets')) options.pageLog?.push(String(offset));
               const limit = Number(url.searchParams.get('limit') ?? options.sets.length);
+              if (pathname.endsWith('/property_helpers/7')) options.pageLog?.push('helper');
+              if (options.failHelper && pathname.endsWith('/property_helpers/7')) {
+                evt.preventDefault();
+                evt.respondWith(Promise.resolve(new Response('{}', { status: 500 })));
+                return;
+              }
               const body = pathname.endsWith('/property_helpers/7')
                 ? {
                     values: {
@@ -5714,7 +5724,10 @@ describe('ProductForm', () => {
       if (options.id === 2) {
         element.parentProduct = {
           product_type: 'parent',
-          compiled_definition: { name: 'Tee', price: 20, prices: { EUR: '17.40' } },
+          compiled_definition: {
+            ...{ name: 'Tee', price: 20, prices: { EUR: '17.40' } },
+            ...(options.options ? { options: options.options } : {}),
+          },
         } as unknown as Data;
       }
       if (options.definition) {
@@ -6018,6 +6031,78 @@ describe('ProductForm', () => {
       expect(all('currency-loading')).to.have.length(1);
       release();
       await waitUntil(() => all('currency-loading').length === 0, 'the last page loads');
+    });
+
+    /** The count a warning line states. */
+    const warning = (all: (id: string) => HTMLElement[], code: string) =>
+      all(`currency-warning-${code}`)[0]?.dataset.count;
+
+    it('warns when option values miss a currency', async () => {
+      const { click, all } = await mount({
+        definition: {
+          prices: { EUR: '17.40' },
+          options: [
+            {
+              name: 'size',
+              values: [
+                { value: 's', price_mod: '0' },
+                { value: 'm', price_mod: '2' },
+                { value: 'l', price_mod: '3', price_mods: { EUR: '3' } },
+                { value: 'xl' },
+              ],
+            },
+          ],
+        },
+      });
+      await click('other-currencies');
+      expect(all('currency-warning-EUR')[0].getAttribute('role')).to.equal('status');
+      expect(warning(all, 'EUR')).to.equal('2');
+    });
+
+    it('warns on a variant for its own values only', async () => {
+      const { element, click, all } = await mount({
+        id: 2,
+        options: [
+          {
+            name: 'size',
+            values: [
+              { value: 's', price_mod: '1' },
+              { value: 'm' },
+              { value: 'l', price_mod: '3' },
+            ],
+          },
+        ],
+      });
+      element.edit({ option_values: { size: 'S' }, definition: { prices: { EUR: '1' } } });
+      await element.requestUpdate();
+      await click('other-currencies');
+      expect(warning(all, 'EUR')).to.equal('1');
+    });
+
+    it('shows saved rows when currencies fail to load', async () => {
+      const pageLog: string[] = [];
+      const { element, click, type, all, settle } = await mount({
+        sets: ['en_US', 'de_DE'],
+        failHelper: true,
+        pageLog,
+        definition: { prices: { EUR: '17.40' } },
+      });
+      await click('other-currencies');
+      expect(all('currency-row-EUR')).to.have.length(1);
+      await click('currency-add');
+      await waitUntil(() => all('currency-error').length === 1, 'the error shows');
+      expect(all('currency-row-EUR')).to.have.length(1);
+
+      const before = pageLog.filter(entry => entry === 'helper').length;
+      all('currency-retry')[0].click();
+      await settle();
+      await waitUntil(
+        () => pageLog.filter(entry => entry === 'helper').length > before,
+        'the helper is fetched again'
+      );
+      await type('currency-price-EUR', '18.00');
+      await click('save-button');
+      expect(element.form.definition?.prices?.EUR).to.equal('18.00');
     });
   });
 });

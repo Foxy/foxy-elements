@@ -13,6 +13,7 @@ import type {
   ProductModifier,
   PendingCombination,
   ProductOption,
+  ProductOptionValue,
   QueuedImage,
 } from './types';
 import type { Combination } from './catalog';
@@ -855,6 +856,7 @@ export class ProductForm extends Base<Data> {
                 infer="other-currencies"
                 .source=${this.__currencies}
                 .inherited=${inherited}
+                .optionValues=${this.__pricedOptionValues}
                 .currencyCode=${this.currencyCode}
               >
               </foxy-internal-product-form-currencies-control>
@@ -1609,6 +1611,17 @@ export class ProductForm extends Base<Data> {
   private get __parentOptions(): ProductOption[] {
     const parent = this.parentProduct;
     return parent?.compiled_definition?.options ?? parent?.definition?.options ?? [];
+  }
+
+  /** The option values whose price changes the currencies control checks: a variant's own, or all of a parent's. */
+  private get __pricedOptionValues(): ProductOptionValue[] {
+    if (!this.__isVariantForm(this.form)) {
+      return this.form.definition?.options?.flatMap(option => option.values) ?? [];
+    }
+    return this.__parentOptions.flatMap(option => {
+      const chosen = this.form.option_values?.[option.name]?.toLowerCase();
+      return option.values.filter(v => v.value.toLowerCase() === chosen);
+    });
   }
 
   private get __inheritedModifiers(): ProductModifier[] {
