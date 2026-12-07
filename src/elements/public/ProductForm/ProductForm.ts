@@ -55,6 +55,7 @@ import { editDefinition } from './internal/fields';
 import { TranslatableMixin } from '../../../mixins/translatable';
 import { InternalForm } from '../../internal/InternalForm/InternalForm';
 import { ifDefined } from 'lit-html/directives/if-defined';
+import { Option, Type } from '../QueryBuilder/types';
 import { html, svg } from 'lit-html';
 import {
   DEFAULT_LOW_STOCK_THRESHOLD,
@@ -71,6 +72,8 @@ type SectionKey =
   | 'general'
   | 'inventory'
   | 'stock-rules'
+  | 'transactions'
+  | 'logs'
   | 'variants'
   | 'modifiers'
   | 'storefront'
@@ -121,6 +124,7 @@ export class ProductForm extends Base<Data> {
       storefrontElementsHref: { attribute: 'storefront-elements-href' },
       currencyCode: { attribute: 'currency-code' },
       getProductPageHref: { attribute: false },
+      getTransactionPageHref: { attribute: false },
       getThumbnailUrl: { attribute: false },
       lowStockThreshold: { type: Number, attribute: 'low-stock-threshold' },
       storefrontScript: { attribute: 'storefront-script' },
@@ -219,6 +223,9 @@ export class ProductForm extends Base<Data> {
 
   /** Returns the URL of a product's page for its `self` link, for the link to a variant's own page. */
   getProductPageHref: ((href: string) => string) | null = null;
+
+  /** Returns the URL of a transaction's page for its `self` link, for the Transactions list. */
+  getTransactionPageHref: ((href: string) => string) | null = null;
 
   /**
    * Returns the URL of a small version of a product image, given the image's URL. Every
@@ -432,6 +439,9 @@ export class ProductForm extends Base<Data> {
     // The kind is chosen once, when the product is created; a variant is never a template.
     if (this.href || this.__isVariant) alwaysMatch.unshift('general:kind');
 
+    // Only a product a customer can buy has transactions: not a template, nor a parent, whose variants are bought.
+    if (type === 'template' || type === 'parent') alwaysMatch.unshift('transactions');
+
     // A template's stock is only where new products start, so nothing draws on it.
     if (type === 'template') alwaysMatch.unshift('stock-rules');
 
@@ -444,7 +454,7 @@ export class ProductForm extends Base<Data> {
 
     // These sub-collections need the saved product's links.
     if (!this.href) {
-      alwaysMatch.unshift('tags', 'stock-rules', 'template-products');
+      alwaysMatch.unshift('tags', 'stock-rules', 'template-products', 'transactions', 'logs');
     }
 
     // A new product starts with what it is and where it sits in the catalog; the rest
@@ -599,6 +609,44 @@ export class ProductForm extends Base<Data> {
             `,
             false
           )}
+      ${this.hiddenSelector.matches('transactions', true)
+        ? ''
+        : this.__renderSection(
+            'transactions',
+            // The orders this product was bought in, newest first.
+            html`
+              <foxy-internal-async-list-control
+                infer="transactions"
+                first=${ifDefined(this.__transactionsHref)}
+                limit="5"
+                item="foxy-transaction-card"
+                hide-delete-button
+                .getPageHref=${this.getTransactionPageHref}
+                .filters=${this.__transactionsFilters}
+                .extendFilter=${this.__orderTransactions}
+              >
+              </foxy-internal-async-list-control>
+            `,
+            false
+          )}
+      ${this.hiddenSelector.matches('logs', true)
+        ? ''
+        : this.__renderSection(
+            'logs',
+            // What happened to the product, newest first.
+            html`
+              <foxy-internal-async-list-control
+                infer="logs"
+                limit="5"
+                first=${ifDefined(this.data?._links['fx:product_logs']?.href)}
+                item="foxy-product-log-card"
+                .filters=${this.__logsFilters}
+                .extendFilter=${this.__orderLogs}
+              >
+              </foxy-internal-async-list-control>
+            `,
+            false
+          )}
       ${this.__isNewProduct ? this.__renderNewProductNote() : ''} ${super.renderBody()}
 
       <foxy-internal-product-form-dialog
@@ -612,6 +660,75 @@ export class ProductForm extends Base<Data> {
       </foxy-internal-product-form-dialog>
     `;
   }
+
+  /** The store's transactions with an item of this product, once it's saved. */
+  private get __transactionsHref(): string | undefined {
+    const store = this.data?._links['fx:store']?.href;
+    const self = this.data?._links.self.href;
+    if (!store || !self) return;
+    const url = new URL(`${store.replace(/\/$/, '')}/transactions`);
+    // The API filters by an item's field only with the items zoomed in.
+    url.searchParams.set('zoom', 'items');
+    url.searchParams.set('items:product_id', String(getResourceId(self)));
+    return url.toString();
+  }
+
+  /** What the product's transactions can be filtered by: their status and date. */
+  private readonly __transactionsFilters: Option[] = [
+    {
+      label: 'option_status',
+      path: 'status',
+      type: Type.String,
+      list: [
+        { label: 'option_status_completed', value: '' },
+        { label: 'option_status_approved', value: 'approved' },
+        { label: 'option_status_authorized', value: 'authorized' },
+        { label: 'option_status_captured', value: 'captured' },
+        { label: 'option_status_declined', value: 'declined' },
+        { label: 'option_status_pending', value: 'pending' },
+        { label: 'option_status_refunded', value: 'refunded' },
+        { label: 'option_status_rejected', value: 'rejected' },
+        { label: 'option_status_voided', value: 'voided' },
+      ],
+    },
+    { label: 'option_transaction_date', path: 'transaction_date', type: Type.Date },
+  ];
+
+  /** Newest transactions first, unless the filter orders them itself. */
+  private readonly __orderTransactions = (params: URLSearchParams): void => {
+    if (!params.has('order')) params.set('order', 'transaction_date desc');
+  };
+
+  /** What the product's log can be filtered by: what happened, where from, and when. */
+  private readonly __logsFilters: Option[] = [
+    {
+      label: 'option_type',
+      path: 'type',
+      type: Type.String,
+      list: [
+        { label: 'option_type_value_created', value: 'created' },
+        { label: 'option_type_value_updated', value: 'updated' },
+        { label: 'option_type_value_deleted', value: 'deleted' },
+        { label: 'option_type_value_stock_adjustment', value: 'stock_adjustment' },
+      ],
+    },
+    {
+      label: 'option_source',
+      path: 'source',
+      type: Type.String,
+      list: [
+        { label: 'option_source_value_mit_admin', value: 'mit_admin' },
+        { label: 'option_source_value_mit_api', value: 'mit_api' },
+        { label: 'option_source_value_mit_system', value: 'mit_system' },
+      ],
+    },
+    { label: 'option_date_created', path: 'date_created', type: Type.Date },
+  ];
+
+  /** Newest entries first, unless the filter orders them itself. */
+  private readonly __orderLogs = (params: URLSearchParams): void => {
+    if (!params.has('order')) params.set('order', 'date_created desc');
+  };
 
   /** The product itself, with no title: what it is, its basics, images and description. */
   private __renderGeneral(): TemplateResult {

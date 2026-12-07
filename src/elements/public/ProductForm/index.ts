@@ -18,11 +18,13 @@ import './internal/InternalProductFormCartLinkControl/index';
 import './internal/InternalProductFormStorefrontControl/index';
 import './internal/InternalProductFormDialog/index';
 
+import '../ProductLogCard/index';
 import '../ProductStockRuleCard/index';
 import '../ProductStockRuleForm/index';
 import '../CopyToClipboard/index';
 import '../FormDialog/index';
 import '../ProductTagCard/index';
+import '../TransactionCard/index';
 import '../ProductCollectionCard/index';
 import '../ItemCategoryCard/index';
 import '../ProductCard/index';

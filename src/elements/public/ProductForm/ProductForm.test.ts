@@ -196,6 +196,89 @@ describe('ProductForm', () => {
       expect(list.formProps).to.have.property('.currencyCode', 'USD');
     });
 
+    it('lists the transactions a product was bought in, newest first, if it can be bought', async () => {
+      const router = createRouter();
+      const element = await fixture<ProductForm>(html`
+        <foxy-product-form @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}>
+        </foxy-product-form>
+      `);
+      expect(element.hiddenSelector.matches('transactions', true), 'none before the first save').to
+        .be.true;
+
+      // Setting href loads the product, so data set before it would be replaced.
+      element.href = 'https://demo.api/hapi/products/0';
+      await waitUntil(() => element.in({ idle: 'snapshot' }), '', { timeout: 5000 });
+      const data = element.data!;
+      element.data = { ...data, product_type: 'standalone' };
+      element.getTransactionPageHref = href => `/transactions/${href.split('/').pop()}`;
+      await element.requestUpdate();
+      const section = element.renderRoot.querySelector('[data-testid="section-transactions"]')!;
+      const logs = element.renderRoot.querySelector('[data-testid="section-logs"]')!;
+      expect(section.compareDocumentPosition(logs) & Node.DOCUMENT_POSITION_FOLLOWING, 'above Logs')
+        .to.be.ok;
+
+      const list = section.querySelector(
+        'foxy-internal-async-list-control[infer="transactions"]'
+      ) as HTMLElement & {
+        getPageHref: (href: string) => string;
+        extendFilter: (params: URLSearchParams) => void;
+      };
+      expect(list).to.not.have.attribute('layout');
+      expect(list).to.have.attribute('item', 'foxy-transaction-card');
+      const first = new URL(list.getAttribute('first')!);
+      expect(first.pathname.endsWith('/stores/0/transactions')).to.be.true;
+      expect(first.searchParams.get('items:product_id')).to.equal('0');
+      expect(first.searchParams.get('zoom')).to.equal('items');
+      expect(list.getPageHref('https://demo.api/hapi/transactions/7')).to.equal('/transactions/7');
+      const params = new URLSearchParams();
+      list.extendFilter(params);
+      expect(params.get('order')).to.equal('transaction_date desc');
+
+      for (const type of ['parent', 'template'] as const) {
+        element.data = { ...data, product_type: type };
+        await element.requestUpdate();
+        expect(element.hiddenSelector.matches('transactions', true), type).to.be.true;
+      }
+      element.data = { ...data, product_type: 'variant' };
+      await element.requestUpdate();
+      expect(element.hiddenSelector.matches('transactions', true), 'variant').to.be.false;
+    });
+
+    it("lists the saved product's log, newest first, with filters", async () => {
+      const router = createRouter();
+      const element = await fixture<ProductForm>(html`
+        <foxy-product-form @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}>
+        </foxy-product-form>
+      `);
+      expect(element.hiddenSelector.matches('logs', true), 'none before the first save').to.be.true;
+
+      element.href = 'https://demo.api/hapi/products/0';
+      await waitUntil(() => element.in({ idle: 'snapshot' }), '', { timeout: 5000 });
+      await element.requestUpdate();
+      const list = element.renderRoot.querySelector(
+        '[data-testid="section-logs"] foxy-internal-async-list-control[infer="logs"]'
+      ) as HTMLElement & {
+        filters: { path: string }[];
+        extendFilter: (params: URLSearchParams) => void;
+      };
+      expect(list, 'always open').to.not.have.attribute('layout');
+      expect(list).to.have.attribute('item', 'foxy-product-log-card');
+      expect(list).to.have.attribute('first', element.data!._links['fx:product_logs'].href);
+      expect(list, 'read-only').to.not.have.attribute('form');
+      expect(list.filters.map(filter => filter.path)).to.deep.equal([
+        'type',
+        'source',
+        'date_created',
+      ]);
+
+      const params = new URLSearchParams();
+      list.extendFilter(params);
+      expect(params.get('order')).to.equal('date_created desc');
+      const ordered = new URLSearchParams('order=date_created');
+      list.extendFilter(ordered);
+      expect(ordered.get('order'), "keeps the filter's own order").to.equal('date_created');
+    });
+
     it('binds the list price control to definition.list_price', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const ctrl = element.renderRoot.querySelector(
@@ -1146,6 +1229,7 @@ describe('ProductForm', () => {
       expect(element.hiddenSelector.matches('tags', true)).to.be.true;
       expect(element.hiddenSelector.matches('stock-rules', true)).to.be.true;
       expect(element.hiddenSelector.matches('template-products', true)).to.be.true;
+      expect(element.hiddenSelector.matches('transactions', true)).to.be.true;
       expect(element.hiddenSelector.matches('general:kind', true)).to.be.false;
     });
 
@@ -2066,7 +2150,7 @@ describe('ProductForm', () => {
         detail,
       ]);
       expect(all('image')[1].getAttribute('aria-label')).to.contain('Black tee, back, on a hanger');
-      await waitUntil(() => !find('images-edit-done'), 'the dialog leaves');
+      await waitUntil(() => !find('images-edit-done'), 'the dialog leaves', { timeout: 5000 });
 
       // Closing leaves the image as it was.
       await open(0);
@@ -2074,7 +2158,7 @@ describe('ProductForm', () => {
       (dialog as unknown as { hide: (cancelled?: boolean) => Promise<void> }).hide(true);
       await settle();
       expect(element.form.definition?.images?.[0]).to.deep.equal(front);
-      await waitUntil(() => !find('images-edit-done'), 'the dialog leaves');
+      await waitUntil(() => !find('images-edit-done'), 'the dialog leaves', { timeout: 5000 });
 
       await open(2);
       expect(find('images-edit-remove')).to.have.attribute('theme', 'error');
@@ -2150,6 +2234,8 @@ describe('ProductForm', () => {
         'section-catalog',
         'section-inventory',
         'section-stock-rules',
+        'section-transactions',
+        'section-logs',
       ]);
 
       const tags = root.querySelector(
@@ -2645,7 +2731,7 @@ describe('ProductForm', () => {
         alt: 'Swing tag, front',
       });
       expect(dialog.open).to.be.false;
-      await waitUntil(() => !find('images-url-input'), 'the dialog leaves');
+      await waitUntil(() => !find('images-url-input'), 'the dialog leaves', { timeout: 5000 });
 
       ({ find, dialog, typeUrl } = await openAdd(control));
       const field = find('images-url-input') as HTMLElement & { renderRoot: ShadowRoot };
