@@ -915,7 +915,7 @@ describe('ProductForm', () => {
       expect(ctrl?.getAttribute('property')).to.equal('definition.price');
     });
 
-    it('lists the name, SKU, price, list price and weight as summary rows', async () => {
+    it('lists the name, SKU, prices and weight as summary rows', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const basics = (await getByTestId(element, 'basics'))!;
       expect(basics.localName).to.equal('foxy-internal-summary-control');
@@ -926,9 +926,11 @@ describe('ProductForm', () => {
         'sku',
         'price',
         'list-price',
+        'other-currencies',
         'weight',
       ]);
-      for (const control of controls) {
+      // The other currencies row draws its own button, so it has no layout.
+      for (const control of controls.filter(c => c.getAttribute('infer') !== 'other-currencies')) {
         expect(control, control.getAttribute('infer')!).to.have.attribute('layout', 'summary-item');
       }
     });
@@ -5873,11 +5875,13 @@ describe('ProductForm', () => {
         await dialog()?.updateComplete;
         await dialogsClosed(control()!.renderRoot);
       };
+      // The row, and with it the dialog, shows once the template sets have loaded.
       const all = (id: string) =>
-        [control()!.renderRoot, dialog().renderRoot].flatMap(root =>
-          Array.from(root.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`))
+        [control()?.renderRoot, dialog()?.renderRoot].flatMap(root =>
+          root ? Array.from(root.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)) : []
         );
       const click = async (id: string) => {
+        await waitUntil(() => all(id).length > 0, `${id} shows`);
         all(id)[0].click();
         await settle();
         await settle();
@@ -5980,7 +5984,8 @@ describe('ProductForm', () => {
       await click('currency-remove-EUR');
       await click('save-button');
       await settle();
-      expect(dialog().open).to.be.false;
+      // With nothing saved and no template set in another currency, the row and its dialog go.
+      expect(dialog()?.open ?? false).to.be.false;
       expect(element.form.definition).to.not.have.property('prices');
       expect(element.form.definition).to.not.have.property('list_prices');
     });
