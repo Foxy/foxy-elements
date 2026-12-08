@@ -1,7 +1,9 @@
 import type { InternalQueryBuilderControl } from '../../internal/InternalQueryBuilderControl/InternalQueryBuilderControl';
 import type { InternalEditableListControl } from '../../internal/InternalEditableListControl/InternalEditableListControl';
 import type { InternalAsyncListControl } from '../../internal/InternalAsyncListControl/InternalAsyncListControl';
+import type { InternalNumberControl } from '../../internal/InternalNumberControl/InternalNumberControl';
 import type { FetchEvent } from '../NucleonElement/FetchEvent';
+import type { Data } from './types';
 import type { Resource } from '@foxy.io/sdk/core';
 import type { Rels } from '@foxy.io/sdk/backend';
 
@@ -541,6 +543,60 @@ describe('CouponForm', () => {
     expect(control).to.have.attribute('step', '1');
     expect(control).to.have.attribute('layout', 'summary-item');
   });
+
+  for (const infer of [
+    'number-of-uses-allowed',
+    'number-of-uses-allowed-per-customer',
+    'number-of-uses-allowed-per-code',
+  ]) {
+    const key = infer.replace(/-/g, '_') as
+      | 'number_of_uses_allowed'
+      | 'number_of_uses_allowed_per_customer'
+      | 'number_of_uses_allowed_per_code';
+
+    it(`displays 0 as blank (unlimited) in the ${infer} control`, async () => {
+      const data = await getTestData<Data>('./hapi/coupons/0');
+      data[key] = 0;
+
+      const element = await fixture<CouponForm>(
+        html`<foxy-coupon-form .data=${data}></foxy-coupon-form>`
+      );
+      const control = element.renderRoot.querySelector<InternalNumberControl>(
+        `[infer=uses] foxy-internal-number-control[infer=${infer}]`
+      )!;
+
+      await control.requestUpdate();
+      const input = control.renderRoot.querySelector('input')!;
+
+      expect(control.getValue()).to.be.null;
+      expect(input).to.have.property('value', '');
+
+      element.edit({ [key]: 3 });
+      expect(control.getValue()).to.equal(3);
+    });
+
+    it(`stores a cleared ${infer} control as 0 (unlimited)`, async () => {
+      const data = await getTestData<Data>('./hapi/coupons/0');
+      data[key] = 1;
+
+      const element = await fixture<CouponForm>(
+        html`<foxy-coupon-form .data=${data}></foxy-coupon-form>`
+      );
+      const control = element.renderRoot.querySelector<InternalNumberControl>(
+        `[infer=uses] foxy-internal-number-control[infer=${infer}]`
+      )!;
+
+      await control.requestUpdate();
+      const input = control.renderRoot.querySelector('input')!;
+      expect(input).to.have.property('value', '1');
+
+      input.value = '';
+      input.dispatchEvent(new CustomEvent('input'));
+
+      expect(element.form).to.have.property(key, 0);
+      expect(element.in({ idle: { snapshot: { dirty: 'valid' } } })).to.be.true;
+    });
+  }
 
   it('renders a Date Restrictions summary control', async () => {
     const element = await fixture<CouponForm>(html`<foxy-coupon-form></foxy-coupon-form>`);

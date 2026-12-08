@@ -69,6 +69,18 @@ export class CouponForm extends Base<Data> {
 
   getTransactionPageHref: TransactionPageHrefGetter | null = null;
 
+  // For usage limits, 0 means unlimited. It's displayed as a blank field (with the "Unlimited"
+  // placeholder), and a blank field is stored as 0 because the API expects a number.
+  private readonly __usesAllowedControl = this.__createUsageLimitControl('number_of_uses_allowed');
+
+  private readonly __usesAllowedPerCustomerControl = this.__createUsageLimitControl(
+    'number_of_uses_allowed_per_customer'
+  );
+
+  private readonly __usesAllowedPerCodeControl = this.__createUsageLimitControl(
+    'number_of_uses_allowed_per_code'
+  );
+
   private readonly __customerAttributeRestrictionsOperators: Operator[] = [
     Operator.Not,
     Operator.In,
@@ -351,6 +363,8 @@ export class CouponForm extends Base<Data> {
           infer="number-of-uses-allowed"
           step="1"
           min="0"
+          .getValue=${this.__usesAllowedControl.getValue}
+          .setValue=${this.__usesAllowedControl.setValue}
         >
         </foxy-internal-number-control>
 
@@ -359,6 +373,8 @@ export class CouponForm extends Base<Data> {
           infer="number-of-uses-allowed-per-customer"
           step="1"
           min="0"
+          .getValue=${this.__usesAllowedPerCustomerControl.getValue}
+          .setValue=${this.__usesAllowedPerCustomerControl.setValue}
         >
         </foxy-internal-number-control>
 
@@ -367,6 +383,8 @@ export class CouponForm extends Base<Data> {
           infer="number-of-uses-allowed-per-code"
           step="1"
           min="0"
+          .getValue=${this.__usesAllowedPerCodeControl.getValue}
+          .setValue=${this.__usesAllowedPerCodeControl.setValue}
         >
         </foxy-internal-number-control>
       </foxy-internal-summary-control>
@@ -429,5 +447,17 @@ export class CouponForm extends Base<Data> {
   private get __storeLoader() {
     type Loader = NucleonElement<Resource<Rels.Store>>;
     return this.renderRoot.querySelector<Loader>(`#${this.__storeLoaderId}`);
+  }
+
+  private __createUsageLimitControl(
+    key:
+      | 'number_of_uses_allowed'
+      | 'number_of_uses_allowed_per_customer'
+      | 'number_of_uses_allowed_per_code'
+  ) {
+    return {
+      getValue: () => this.form[key] || null,
+      setValue: (newValue: unknown) => this.edit({ [key]: Number(newValue) || 0 }),
+    };
   }
 }
