@@ -827,6 +827,25 @@ export class ProductForm extends Base<Data> {
 
         <foxy-internal-number-control
           layout="summary-item"
+          infer="weight"
+          min="0"
+          placeholder=${ifDefined(inherited?.weight?.toString() ?? undefined)}
+          suffix=${ifDefined(this.__weightUnit ?? undefined)}
+          .getValue=${() => this.form.definition?.weight}
+          .setValue=${(value: number) => editDefinition(this, 'weight', value)}
+        >
+        </foxy-internal-number-control>
+      </foxy-internal-summary-control>
+
+      <!-- The prices, in the store currency and in others: no title of their own. -->
+      <foxy-internal-summary-control
+        infer="general"
+        data-testid="prices"
+        .label=${''}
+        .helperText=${''}
+      >
+        <foxy-internal-number-control
+          layout="summary-item"
           infer="price"
           class=${this.__invalid('price:')}
           min="0"
@@ -862,17 +881,6 @@ export class ProductForm extends Base<Data> {
               >
               </foxy-internal-product-form-currencies-control>
             `}
-
-        <foxy-internal-number-control
-          layout="summary-item"
-          infer="weight"
-          min="0"
-          placeholder=${ifDefined(inherited?.weight?.toString() ?? undefined)}
-          suffix=${ifDefined(this.__weightUnit ?? undefined)}
-          .getValue=${() => this.form.definition?.weight}
-          .setValue=${(value: number) => editDefinition(this, 'weight', value)}
-        >
-        </foxy-internal-number-control>
       </foxy-internal-summary-control>
 
       ${this.__isVariant && this.__parentOptions.length

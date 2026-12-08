@@ -258,7 +258,8 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
       >
         <input
           type="search"
-          class="w-full"
+          class="w-full bg-contrast-10 rounded text-body text-m font-lumo focus-outline-none focus-ring-2 focus-ring-primary-50"
+          style="height: var(--lumo-size-m); padding: 0 var(--lumo-space-m)"
           data-testid="currency-search"
           placeholder=${this.t('search')}
           aria-label=${this.t('search')}
@@ -275,7 +276,7 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
             }
           }}
         />
-        <div role="listbox" aria-label=${this.t('add')} class="grid">
+        <div role="listbox" aria-label=${this.t('add')} class="grid bg-contrast-5 rounded">
           ${options.map(
             code => html`
               <button
@@ -283,6 +284,7 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
                 role="option"
                 aria-selected="false"
                 class="pd-row-button"
+                style="padding: var(--lumo-space-s) var(--lumo-space-m)"
                 data-testid="currency-option-${code}"
                 @click=${() => this.__pick(code)}
                 @keydown=${(evt: KeyboardEvent) => {
@@ -391,7 +393,7 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
                 : ''}
               ${this.__isNotSold(code)
                 ? html`<p class="text-xs text-secondary" data-testid="currency-not-sold-${code}">
-                    ${this.t('not_sold')}
+                    ${this.t('not_sold', { currency: code })}
                   </p>`
                 : ''}
               <!-- Inherited rows have nothing of their own to remove, but a row just added does. -->

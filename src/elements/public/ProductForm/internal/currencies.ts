@@ -72,7 +72,7 @@ export class TemplateSetCurrencies {
   /** Distinct currency codes in the order found. Never the store currency. */
   readonly codes: string[] = [];
 
-  /** The first locale label seen for each code, for search. */
+  /** The first locale label seen for each code, without its currency part, to show and search. */
   readonly labels = new Map<string, string>();
 
   done = false;
@@ -128,7 +128,7 @@ export class TemplateSetCurrencies {
         const code = currencyFromLabel(label) ?? storeCurrency;
         if (code && code !== storeCurrency && !this.labels.has(code)) {
           this.codes.push(code);
-          this.labels.set(code, label ?? '');
+          this.labels.set(code, (label ?? '').replace(/\s*\(Currency:[^)]*\)\s*$/, ''));
         }
       }
 

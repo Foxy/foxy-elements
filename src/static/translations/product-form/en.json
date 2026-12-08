@@ -74,7 +74,7 @@
       "search": "Search currencies",
       "loading": "Loading…",
       "none": "No more currencies",
-      "not_sold": "not sold in",
+      "not_sold": "No template set sells in {{currency}}",
       "warning": "{{count}} option value has a price change without a {{currency}} amount, so variants use the converted price in {{currency}}. Set its {{currency}} amount in Options.",
       "warning_plural": "{{count}} option values have a price change without a {{currency}} amount, so variants use the converted price in {{currency}}. Set their {{currency}} amounts in Options.",
       "load_error": "Couldn't load the store's currencies.",

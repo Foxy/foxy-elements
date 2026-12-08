@@ -100,6 +100,9 @@ describe('currencies', () => {
       const { currencies, pages } = setup();
       await currencies.loadAll();
       expect(currencies.codes).to.deep.equal(['EUR', 'GBP']);
+      expect(currencies.labels.get('EUR'), 'the label without its currency').to.equal(
+        'English, Ireland'
+      );
       expect(currencies.done).to.equal(true);
       expect(pages).to.have.length(3);
     });

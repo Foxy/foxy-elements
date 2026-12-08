@@ -915,22 +915,31 @@ describe('ProductForm', () => {
       expect(ctrl?.getAttribute('property')).to.equal('definition.price');
     });
 
-    it('lists the name, SKU, prices and weight as summary rows', async () => {
+    it('lists the name, SKU and weight, then the prices in a group of their own', async () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const basics = (await getByTestId(element, 'basics'))!;
-      expect(basics.localName).to.equal('foxy-internal-summary-control');
-      expect(basics).to.not.have.attribute('layout');
-      const controls = Array.from(basics.querySelectorAll(':scope > [infer]'));
-      expect(controls.map(node => node.getAttribute('infer'))).to.deep.equal([
-        'name',
-        'sku',
-        'price',
-        'list-price',
-        'other-currencies',
-        'weight',
-      ]);
+      const prices = (await getByTestId(element, 'prices')) as HTMLElement & {
+        label: string;
+        helperText: string;
+      };
+      expect(prices.previousElementSibling).to.equal(basics);
+      expect(prices.label, 'no title').to.equal('');
+      expect(prices.helperText).to.equal('');
+      // The same infer as the basics, so the rows keep their general:* paths.
+      expect(prices).to.have.attribute('infer', 'general');
+
+      const rows = (group: HTMLElement) => Array.from(group.querySelectorAll(':scope > [infer]'));
+      for (const [group, infers] of [
+        [basics, ['name', 'sku', 'weight']],
+        [prices, ['price', 'list-price', 'other-currencies']],
+      ] as const) {
+        expect(group.localName).to.equal('foxy-internal-summary-control');
+        expect(group).to.not.have.attribute('layout');
+        expect(rows(group).map(node => node.getAttribute('infer'))).to.deep.equal(infers);
+      }
       // The other currencies row draws its own button, so it has no layout.
-      for (const control of controls.filter(c => c.getAttribute('infer') !== 'other-currencies')) {
+      for (const control of [...rows(basics), ...rows(prices)]) {
+        if (control.getAttribute('infer') === 'other-currencies') continue;
         expect(control, control.getAttribute('infer')!).to.have.attribute('layout', 'summary-item');
       }
     });
@@ -2195,7 +2204,7 @@ describe('ProductForm', () => {
       const element = await fixture<ProductForm>(html`<foxy-product-form></foxy-product-form>`);
       const general = element.renderRoot.querySelector('[data-testid="section-general"]')!;
       const images = general.querySelector(':scope > [infer="images"]')!;
-      expect(images.previousElementSibling).to.have.attribute('data-testid', 'basics');
+      expect(images.previousElementSibling).to.have.attribute('data-testid', 'prices');
       expect(images.nextElementSibling).to.have.class('pd-description');
     });
 
@@ -2218,8 +2227,8 @@ describe('ProductForm', () => {
             ? 'description'
             : child.getAttribute('data-testid') ?? child.getAttribute('infer')
         )
-        .filter(key => ['basics', 'description', 'images'].includes(key ?? ''));
-      expect(order).to.deep.equal(['basics', 'images', 'description']);
+        .filter(key => ['basics', 'prices', 'description', 'images'].includes(key ?? ''));
+      expect(order).to.deep.equal(['basics', 'prices', 'images', 'description']);
       expect(general.querySelector('[data-testid="identifiers"]')).to.not.exist;
       expect(general.querySelector('[data-testid="organization"]')).to.not.exist;
       expect(general.querySelector('[infer="properties"]')).to.not.exist;
@@ -3943,13 +3952,13 @@ describe('ProductForm', () => {
 
     it("picks a variant's value for each of its parent's options", async () => {
       const { element } = await load(2);
-      // An untitled group between the basics and Images.
+      // An untitled group between the prices and Images.
       const group = element.renderRoot.querySelector(
         '[data-testid="option-values"]'
       ) as HTMLElement & { label: string; helperText: string };
       expect(group.label).to.equal('');
       expect(group.helperText).to.equal('');
-      expect(group.previousElementSibling).to.have.attribute('data-testid', 'basics');
+      expect(group.previousElementSibling).to.have.attribute('data-testid', 'prices');
       expect(group.nextElementSibling).to.have.attribute('infer', 'images');
       const selects = Array.from(
         element.renderRoot.querySelectorAll(
