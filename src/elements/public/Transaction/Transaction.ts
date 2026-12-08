@@ -12,9 +12,8 @@ import { TranslatableMixin } from '../../../mixins/translatable';
 import { ResponsiveMixin } from '../../../mixins/responsive';
 import { InternalForm } from '../../internal/InternalForm/InternalForm';
 import { ifDefined } from 'lit-html/directives/if-defined';
-import { filterZoom } from '../../../utils/user-scope';
+import { filterZoom, parseUserScope } from '../../../utils/user-scope';
 import { html, svg } from 'lit-element';
-import { parseUserScope } from '../../../utils/user-scope';
 
 import uainfer from 'uainfer/src/uainfer.js';
 
@@ -115,7 +114,10 @@ export class Transaction extends Base<Data> {
       super.readonlySelector,
     ];
 
-    const isEditable = Boolean(this.data?._links['fx:void'] ?? this.data?._links['fx:refund']);
+    // The API offers these links only on stores that allow transaction editing. A verified
+    // transaction gets neither void nor refund, only capture, which charges the current total.
+    const links = this.data?._links;
+    const isEditable = Boolean(links?.['fx:void'] ?? links?.['fx:refund'] ?? links?.['fx:capture']);
     if (!isEditable) alwaysMatch.push('items', 'attributes', 'custom-fields');
     return new BooleanSelector(alwaysMatch.join(' ').trim());
   }
