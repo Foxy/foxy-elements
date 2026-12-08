@@ -142,10 +142,16 @@ export class InternalNumberControl extends InternalEditableControl {
             @blur=${() => (this.__isErrorVisible = true)}
             @input=${(evt: Event) => {
               evt.stopPropagation();
+              const input = evt.target as HTMLInputElement;
               // keep the typed text (e.g. ".0") so a re-render doesn't replace it with "0"
-              this.__inputText = (evt.target as HTMLInputElement).value;
+              this.__inputText = input.value;
               const newValue = parseFloat(this.__inputText);
-              if (!isNaN(newValue)) this._value = newValue;
+              if (!isNaN(newValue)) {
+                this._value = newValue;
+              } else if (this.__inputText === '' && !input.validity.badInput) {
+                // the field was cleared (as opposed to holding a partial number like "-")
+                this._value = null;
+              }
             }}
           />
 
