@@ -9,8 +9,9 @@ import { live } from 'lit-html/directives/live';
 
 /**
  * Internal control picking one of a few ordered options with a stepped slider,
- * in a summary item row: the label, a short track with a dot per option, and
- * the picked option's label. The row is as tall as the other summary items.
+ * in a summary item row: the label, then the picked option's label and a
+ * short track with a dot per option, both at the end of the row. The row is as
+ * tall as the other summary items.
  *
  * @since 1.62.0
  * @element foxy-internal-slider-control
@@ -125,8 +126,6 @@ export class InternalSliderControl extends InternalEditableControl {
     const at = (i: number) => `calc(var(--thumb) / 2 + (100% - var(--thumb)) * ${i / last})`;
     const active = !this.disabled && !this.readonly;
     const fill = this.disabled ? 'var(--lumo-contrast-30pct)' : 'var(--lumo-primary-color)';
-    // Wide enough for the longest label, so the track doesn't move as the value changes.
-    const width = Math.max(0, ...labels.map(l => l.length), this.placeholder.length);
 
     return html`
       <div class="leading-xs">
@@ -134,6 +133,18 @@ export class InternalSliderControl extends InternalEditableControl {
           <label class="text-m text-body flex-1 whitespace-nowrap" for="input">
             ${this.label}
           </label>
+
+          <div
+            class=${classMap({
+              'text-right whitespace-nowrap flex-shrink-0': true,
+              'font-medium text-body': active,
+              'text-secondary': this.readonly || index === -1,
+              'text-disabled': this.disabled,
+            })}
+            data-testid="value"
+          >
+            ${index === -1 ? this.placeholder : labels[index]}
+          </div>
 
           <div class="slider flex-shrink-0" ?hidden=${this.readonly}>
             <input
@@ -174,19 +185,6 @@ export class InternalSliderControl extends InternalEditableControl {
             ${index === -1
               ? ''
               : html`<div class="thumb" style="left: ${at(index)}; background: ${fill}"></div>`}
-          </div>
-
-          <div
-            class=${classMap({
-              'text-right whitespace-nowrap flex-shrink-0': true,
-              'font-medium text-body': active,
-              'text-secondary': this.readonly || index === -1,
-              'text-disabled': this.disabled,
-            })}
-            style="min-width: ${this.readonly ? 0 : width}ch"
-            data-testid="value"
-          >
-            ${index === -1 ? this.placeholder : labels[index]}
           </div>
 
           ${tooltip ? renderHelpTooltip(this.helperText) : ''}
