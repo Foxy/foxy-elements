@@ -218,9 +218,10 @@ const ELEMENTS =
 // saved theme when the element has none; any other value of the attribute,
 // such as `bold`, is the default look. `:where()` keeps each rule as light
 // as a plain element selector, so the page's CSS can set the same variables
-// without out-weighing it.
+// without out-weighing it. A collection's tiles take its theme from it rather
+// than setting it again, so variables set on the collection reach them.
 const themed = (name: string): string =>
-  `:is(${ELEMENTS}):where([theme="${name}"], [data-foxy-store-theme="${name}"]:not([theme]))`;
+  `:is(${ELEMENTS}):where([theme="${name}"], [data-foxy-store-theme="${name}"]:not([theme])):where(:not(foxy-product-collection foxy-product-tile))`;
 
 // A site's theme styles every `button` and `input[type=radio] + label`, with
 // rules a class alone doesn't outweigh, and some with `!important` colours.

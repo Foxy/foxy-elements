@@ -127,6 +127,20 @@ describe("foxy-product-collection", () => {
     expect(stub.requests).toHaveLength(1);
   });
 
+  it("passes the theme variables set on it to its tiles, over its theme's", async () => {
+    stub = stubCatalog();
+    stub.look = { theme: "dark" };
+    document.body.innerHTML = `<foxy-product-collection store="${FIXTURE_STORE}" style="--foxy-product-card-border: 4px solid rgb(255, 0, 0); --foxy-product-surface-color: rgb(1, 2, 3)"></foxy-product-collection>`;
+    const element = document.body.querySelector<HTMLElement>("foxy-product-collection")!;
+    await vi.waitFor(() => expect(element.querySelector(".foxy-product-tile")).not.toBeNull());
+    const card = getComputedStyle(element.querySelector(".foxy-product-tile")!);
+    expect(card.borderTopWidth).toBe("4px");
+    expect(card.borderTopColor).toBe("rgb(255, 0, 0)");
+    expect(card.backgroundColor).toBe("rgb(1, 2, 3)");
+    // The rest still the theme's.
+    expect(getComputedStyle(element.querySelector(".foxy-product-name")!).color).toBe("rgb(249, 250, 251)");
+  });
+
   it("reports each page of results once as a list, and a click through to a product with its place in it", async () => {
     stub = stubCatalog();
     stub.look = { analytics: true };
