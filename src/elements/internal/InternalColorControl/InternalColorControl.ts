@@ -40,6 +40,8 @@ export function pickedToHex(picked: string): string {
  * owner validates the rest. While empty, `fallback` shows in the swatch and
  * as the placeholder.
  *
+ * @part helper-text - The helper text under the row, such as a warning to color.
+ *
  * @since 1.62.0
  * @element foxy-internal-color-control
  */
@@ -258,7 +260,7 @@ export class InternalColorControl extends InternalEditableControl {
         </div>
 
         <div style="max-width: 32rem">
-          <p class="text-xs text-secondary" id="helper" ?hidden=${tooltip || !this.helperText}>
+          <p class="text-xs text-secondary" id="helper" part="helper-text" ?hidden=${tooltip || !this.helperText}>
             ${this.helperText}
           </p>
           <p

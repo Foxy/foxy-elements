@@ -70,6 +70,12 @@ describe('InternalColorControl', () => {
     expect(picker.hasAttribute('alpha')).to.be.true;
   });
 
+  it('exposes the helper text as the "helper-text" part', async () => {
+    const { control } = await mount('#FF0000');
+    const part = control.renderRoot.querySelector('[part="helper-text"]');
+    expect(part).to.include.text('Note');
+  });
+
   it('shows the fallback as the placeholder and in the swatch while empty', async () => {
     const { hex, swatch } = await mount('', { fallback: '#00ff00' });
     expect(hex.placeholder).to.equal('#00FF00');
