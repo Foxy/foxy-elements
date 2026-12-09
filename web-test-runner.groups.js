@@ -116,6 +116,10 @@ export const groups = [
     files: './src/elements/internal/InternalSummaryControl/**/*.test.ts',
   },
   {
+    name: 'foxy-internal-slider-control',
+    files: './src/elements/internal/InternalSliderControl/**/*.test.ts',
+  },
+  {
     name: 'foxy-internal-switch-control',
     files: './src/elements/internal/InternalSwitchControl/**/*.test.ts',
   },
