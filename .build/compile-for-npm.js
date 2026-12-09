@@ -13,6 +13,14 @@ const DEFINED_ENTRY = url.fileURLToPath(new URL('../src/index.defined.ts', impor
 const MAIN_ENTRY = url.fileURLToPath(new URL('../src/index.ts', import.meta.url));
 const DTS_ENTRY = url.fileURLToPath(new URL('../src/ambient.d.ts', import.meta.url));
 const SRC_DIR = url.fileURLToPath(new URL('../src', import.meta.url));
+const INTERNAL_DIR = url.fileURLToPath(new URL('../src/elements/internal', import.meta.url));
+
+// Internal controls are imported by path, so each is built even before a public element uses it.
+const internalEntries = [];
+for (const name of await fs.readdir(INTERNAL_DIR)) {
+  const entry = path.join(INTERNAL_DIR, name, 'index.ts');
+  if (await fs.stat(entry).catch(() => null)) internalEntries.push(entry);
+}
 
 const cssProcessor = postcss([tailwind(tailwindConfig), discardComments(), discardEmpty()]);
 const cssSnippets = [];
@@ -27,7 +35,7 @@ for await (const file of getMatchingFiles(SRC_DIR, /\.ts$/)) {
 const sharedProgramOptions = await getCompilerOptions(TSCONFIG_PATH);
 const programOptions = { ...sharedProgramOptions, declaration: true, declarationDir: 'dist' };
 const result = ts
-  .createProgram({ rootNames: [DEFINED_ENTRY, MAIN_ENTRY, DTS_ENTRY], options: programOptions })
+  .createProgram({ rootNames: [DEFINED_ENTRY, MAIN_ENTRY, DTS_ENTRY, ...internalEntries], options: programOptions })
   .emit(undefined, ts.sys.writeFile, undefined, undefined, { before: [injectCSS(cssSnippets)] });
 
 if (result.emitSkipped) {
