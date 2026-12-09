@@ -83,6 +83,30 @@ describe('InternalColorControl', () => {
     expect(swatch.classList.contains('empty')).to.be.true;
   });
 
+  it('keeps the text as typed while editing, then shows the value it was given', async () => {
+    const inherited = '#111827';
+    let current = '';
+    const control = await fixture<Control>(html`
+      <foxy-internal-color-control
+        layout="summary-item"
+        label="Button color"
+        .getValue=${() => current || inherited}
+        .setValue=${(next: string) => (current = next === inherited ? '' : next)}
+      ></foxy-internal-color-control>
+    `);
+    const hex = control.renderRoot.querySelector<HTMLInputElement>('#hex')!;
+    expect(hex.value).to.equal(inherited);
+
+    hex.value = '';
+    hex.dispatchEvent(new Event('input'));
+    await control.requestUpdate();
+    expect(hex.value).to.equal('');
+
+    hex.dispatchEvent(new Event('blur'));
+    await control.requestUpdate();
+    expect(hex.value).to.equal(inherited);
+  });
+
   it('sets the value typed, trimmed', async () => {
     const { type, current } = await mount('');
     await type('#hex', ' #123456 ');

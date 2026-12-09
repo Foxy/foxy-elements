@@ -51,6 +51,7 @@ export class InternalColorControl extends InternalEditableControl {
       fallback: {},
       layout: { reflect: true },
       __isErrorVisible: { attribute: false },
+      __draft: { attribute: false },
     };
   }
 
@@ -184,6 +185,10 @@ export class InternalColorControl extends InternalEditableControl {
 
   private __isErrorVisible = false;
 
+  // The text as typed, kept while the field is being edited: an owner may give
+  // back a different value for it, such as an inherited color for an empty one.
+  private __draft: string | null = null;
+
   reportValidity(): void {
     this.__isErrorVisible = true;
     super.reportValidity();
@@ -213,9 +218,15 @@ export class InternalColorControl extends InternalEditableControl {
               spellcheck="false"
               ?disabled=${this.disabled}
               ?readonly=${this.readonly}
-              .value=${live(value)}
-              @blur=${() => (this.__isErrorVisible = true)}
-              @input=${(evt: Event) => this.__set((evt.target as HTMLInputElement).value)}
+              .value=${live(this.__draft ?? value)}
+              @blur=${() => {
+                this.__draft = null;
+                this.__isErrorVisible = true;
+              }}
+              @input=${(evt: Event) => {
+                this.__draft = (evt.target as HTMLInputElement).value;
+                this.__set(this.__draft);
+              }}
             />
 
             <label
