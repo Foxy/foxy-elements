@@ -9,10 +9,34 @@ import { live } from 'lit-html/directives/live';
 /** `#RRGGBB` or `#RRGGBBAA`. */
 const HEX_COLOR = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
 
+/** Whether the system picker can set opacity: `<input type="color" alpha>`. */
+const PICKER_ALPHA = typeof document !== 'undefined' && 'alpha' in document.createElement('input');
+
 /**
- * Internal control for a color: the value as text, its opacity in percent,
- * and a swatch that opens the system color picker. Takes any text, but the
- * opacity field and the swatch only follow `#RRGGBB` and `#RRGGBBAA`; the
+ * A color input's value as `#RRGGBB`, or `#RRGGBBAA` when it isn't opaque. With
+ * `alpha` the input gives `color(srgb r g b / a)` rather than a hex.
+ */
+export function pickedToHex(picked: string): string {
+  if (HEX_COLOR.test(picked)) return picked.toUpperCase();
+  const match =
+    /^color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.e-]+)(%?))?\s*\)$/i.exec(
+      picked.trim()
+    );
+  if (!match) return '';
+  const byte = (unit: number) =>
+    Math.round(Math.min(1, Math.max(0, unit)) * 255)
+      .toString(16)
+      .padStart(2, '0');
+  const [, r, g, b, a, percent] = match;
+  const alpha = a === undefined ? 1 : Number(a) / (percent ? 100 : 1);
+  const hex = `#${byte(Number(r))}${byte(Number(g))}${byte(Number(b))}`;
+  return (alpha >= 1 ? hex : hex + byte(alpha)).toUpperCase();
+}
+
+/**
+ * Internal control for a color: the value as text and a swatch that opens the
+ * system color picker, with its opacity control where the browser has one.
+ * Takes any text, but the swatch only follows `#RRGGBB` and `#RRGGBBAA`; the
  * owner validates the rest. While empty, `fallback` shows in the swatch and
  * as the placeholder.
  *
@@ -60,14 +84,6 @@ export class InternalColorControl extends InternalEditableControl {
 
         .hex {
           width: 14ch;
-        }
-
-        .alpha {
-          width: 3.5ch;
-        }
-
-        .faint {
-          color: var(--lumo-tertiary-text-color);
         }
 
         .swatch {
@@ -177,8 +193,6 @@ export class InternalColorControl extends InternalEditableControl {
     const value = String(this._value ?? '');
     const label = this.label;
     const rgb = HEX_COLOR.test(value) ? value.slice(0, 7).toUpperCase() : '';
-    const alpha =
-      rgb && value.length === 9 ? Math.round((parseInt(value.slice(7), 16) / 255) * 100) : 100;
     const fallback = !value && HEX_COLOR.test(this.fallback) ? this.fallback.toUpperCase() : '';
     const shown = rgb || fallback;
     const tooltip = this.helperTextAsTooltip && !!this.helperText;
@@ -204,41 +218,26 @@ export class InternalColorControl extends InternalEditableControl {
               @input=${(evt: Event) => this.__set((evt.target as HTMLInputElement).value)}
             />
 
-            <span class="text-m font-medium ${rgb ? '' : 'faint'}" ?hidden=${!shown}>
-              <input
-                class="alpha"
-                inputmode="numeric"
-                data-testid="alpha"
-                aria-label=${this.t('color_alpha', { field: label })}
-                placeholder="100"
-                ?disabled=${this.disabled}
-                ?readonly=${this.readonly}
-                .value=${live(rgb ? String(alpha) : '')}
-                @input=${(evt: Event) => {
-                  const typed = (evt.target as HTMLInputElement).value.trim();
-                  if (!/^\d{1,3}$/.test(typed) || Number(typed) > 100) return;
-                  const byte = Math.round((Number(typed) / 100) * 255)
-                    .toString(16)
-                    .toUpperCase()
-                    .padStart(2, '0');
-                  this.__set(shown + (typed === '100' ? '' : byte));
-                }}
-              />%
-            </span>
-
             <label
               class="swatch ${shown ? '' : 'empty'}"
               style="--swatch: ${rgb ? value : fallback || 'transparent'}"
             >
               <input
                 type="color"
+                alpha
                 data-testid="picker"
                 aria-label=${this.t('color_pick', { field: label })}
                 ?disabled=${locked}
-                .value=${live((shown || '#000000').slice(0, 7).toLowerCase())}
+                .value=${live(
+                  PICKER_ALPHA ? shown || '#000000' : (shown || '#000000').slice(0, 7).toLowerCase()
+                )}
                 @input=${(evt: Event) => {
-                  const picked = (evt.target as HTMLInputElement).value.toUpperCase();
-                  this.__set(picked + (rgb ? value.slice(7) : ''));
+                  const picked = pickedToHex((evt.target as HTMLInputElement).value);
+                  if (!picked) return;
+                  // A picker with no opacity control keeps the opacity the value had.
+                  this.__set(
+                    PICKER_ALPHA ? picked : picked.slice(0, 7) + (rgb ? value.slice(7) : '')
+                  );
                 }}
               />
             </label>

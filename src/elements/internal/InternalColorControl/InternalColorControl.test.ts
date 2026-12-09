@@ -1,7 +1,7 @@
 import './index';
 import '../InternalSelectControl/index';
 
-import { InternalColorControl as Control } from './InternalColorControl';
+import { InternalColorControl as Control, pickedToHex } from './InternalColorControl';
 import { InternalEditableControl } from '../InternalEditableControl/InternalEditableControl';
 import { expect, fixture, html } from '@open-wc/testing';
 
@@ -32,7 +32,6 @@ async function mount(
   return {
     control,
     hex: root.querySelector<HTMLInputElement>('#hex')!,
-    alpha: root.querySelector<HTMLInputElement>('[data-testid="alpha"]')!,
     picker: root.querySelector<HTMLInputElement>('[data-testid="picker"]')!,
     swatch: root.querySelector<HTMLElement>('.swatch')!,
     type,
@@ -57,19 +56,23 @@ describe('InternalColorControl', () => {
     expect(Control).to.have.deep.nested.property('properties.layout', { reflect: true });
   });
 
-  it('renders the label, the value, its opacity and the helper text', async () => {
-    const { control, hex, alpha, picker } = await mount('#FF000080');
+  it('renders the label, the value and the helper text', async () => {
+    const { control, hex } = await mount('#FF000080');
     expect(control.renderRoot).to.include.text('Button color');
     expect(control.renderRoot).to.include.text('Note');
     expect(hex.value).to.equal('#FF000080');
-    expect(alpha.value).to.equal('50');
-    expect(picker.value).to.equal('#ff0000');
+    expect(control.renderRoot.querySelector('[data-testid="alpha"]')).to.not.exist;
+  });
+
+  it('asks the system picker for its opacity control', async () => {
+    const { picker } = await mount('#FF0000');
+    expect(picker.type).to.equal('color');
+    expect(picker.hasAttribute('alpha')).to.be.true;
   });
 
   it('shows the fallback as the placeholder and in the swatch while empty', async () => {
-    const { hex, alpha, swatch } = await mount('', { fallback: '#00ff00' });
+    const { hex, swatch } = await mount('', { fallback: '#00ff00' });
     expect(hex.placeholder).to.equal('#00FF00');
-    expect(alpha.value).to.equal('');
     expect(swatch.getAttribute('style')).to.include('#00FF00');
     expect(swatch.classList.contains('empty')).to.be.false;
   });
@@ -86,30 +89,27 @@ describe('InternalColorControl', () => {
     expect(current()).to.equal('#123456');
   });
 
-  it('sets the opacity as the last two digits, and drops them at 100%', async () => {
-    const { type, current } = await mount('#FF0000');
-    await type('[data-testid="alpha"]', '50');
-    expect(current()).to.equal('#FF000080');
-    await type('[data-testid="alpha"]', '100');
-    expect(current()).to.equal('#FF0000');
-  });
-
-  it('ignores an opacity that is not a whole number from 0 to 100', async () => {
-    const { type, current } = await mount('#FF0000');
-    await type('[data-testid="alpha"]', '150');
-    expect(current()).to.equal('#FF0000');
-  });
-
-  it('keeps the opacity when a color is picked', async () => {
+  it('sets the picked color, keeping the opacity where the picker has no opacity control', async () => {
     const { type, current } = await mount('#FF000080');
     await type('[data-testid="picker"]', '#0000ff');
-    expect(current()).to.equal('#0000FF80');
+    const pickerHasAlpha = 'alpha' in document.createElement('input');
+    expect(current()).to.equal(pickerHasAlpha ? '#0000FF' : '#0000FF80');
+  });
+
+  it('reads the picker value as a hex, with opacity when not opaque', () => {
+    expect(pickedToHex('#00ff7f')).to.equal('#00FF7F');
+    expect(pickedToHex('#00FF7F80')).to.equal('#00FF7F80');
+    expect(pickedToHex('color(srgb 1 0 0)')).to.equal('#FF0000');
+    expect(pickedToHex('color(srgb 1 0 0 / 1)')).to.equal('#FF0000');
+    expect(pickedToHex('color(srgb 0 0.5 1 / 0.5)')).to.equal('#0080FF80');
+    expect(pickedToHex('color(srgb 0 0 0 / 25%)')).to.equal('#00000040');
+    expect(pickedToHex('color(srgb 1.2 -0.1 0)')).to.equal('#FF0000');
+    expect(pickedToHex('red')).to.equal('');
   });
 
   it('disables its inputs when disabled', async () => {
-    const { hex, alpha, picker } = await mount('#FF0000', { disabled: true });
+    const { hex, picker } = await mount('#FF0000', { disabled: true });
     expect(hex.disabled).to.be.true;
-    expect(alpha.disabled).to.be.true;
     expect(picker.disabled).to.be.true;
   });
 

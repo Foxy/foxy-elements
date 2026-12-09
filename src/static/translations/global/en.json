@@ -17,7 +17,6 @@
   "frequency_once": "Just this once",
   "frequency_plural": "Every {{count}} {{units, lowercase}}",
   "and": "and",
-  "color_alpha": "Opacity of {{field}}",
   "color_pick": "Pick {{field}}",
   "beta": "Beta",
   "edit": "Edit",
