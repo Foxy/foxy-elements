@@ -40,6 +40,10 @@ export const groups = [
     files: './src/elements/internal/InternalControl/**/*.test.ts',
   },
   {
+    name: 'foxy-internal-color-control',
+    files: './src/elements/internal/InternalColorControl/**/*.test.ts',
+  },
+  {
     name: 'foxy-internal-date-control',
     files: './src/elements/internal/InternalDateControl/**/*.test.ts',
   },
