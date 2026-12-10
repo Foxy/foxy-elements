@@ -12,6 +12,7 @@ import {
   addRow,
   listTitle,
   move,
+  productFormDialog,
   removeButton,
   reorderToggle,
   sortSlotAt,
@@ -199,37 +200,24 @@ export class InternalProductFormModifiersControl extends InternalControl {
         </foxy-internal-summary-control>
       </div>
 
-      <foxy-internal-product-form-dialog
-        infer=""
-        data-testid="modifier-dialog"
-        header=${this.__draftKind === 'new' ? 'new_modifier' : 'modifier_header'}
-        save-key=${this.__draftKind === 'new' ? 'create' : 'save'}
-        alert
-        closable
-        editable
-        .nucleon=${this.nucleon}
-        .beforeSave=${() => this.__canSave()}
-        .content=${() => this.__renderModifierDialog(locked)}
-        @hide=${(evt: CustomEvent<{ cancelled: boolean }>) =>
-          this.__handleHide(evt.detail.cancelled)}
-      >
-      </foxy-internal-product-form-dialog>
-
-      <foxy-internal-product-form-dialog
-        infer=""
-        data-testid="modifier-value-dialog"
-        header=${this.__valueIndex === null ? 'new_value' : 'value_header'}
-        save-key=${this.__valueIndex === null ? 'create' : 'save'}
-        alert
-        closable
-        editable
-        .nucleon=${this.nucleon}
-        .beforeSave=${() => this.__canSaveValue()}
-        .content=${() => this.__renderValueDialog(locked)}
-        @hide=${(evt: CustomEvent<{ cancelled: boolean }>) =>
-          this.__handleValueHide(evt.detail.cancelled)}
-      >
-      </foxy-internal-product-form-dialog>
+      ${productFormDialog({
+        testid: 'modifier-dialog',
+        header: this.__draftKind === 'new' ? 'new_modifier' : 'modifier_header',
+        saveKey: this.__draftKind === 'new' ? 'create' : 'save',
+        nucleon: this.nucleon,
+        beforeSave: () => this.__canSave(),
+        content: () => this.__renderModifierDialog(locked),
+        onHide: cancelled => this.__handleHide(cancelled),
+      })}
+      ${productFormDialog({
+        testid: 'modifier-value-dialog',
+        header: this.__valueIndex === null ? 'new_value' : 'value_header',
+        saveKey: this.__valueIndex === null ? 'create' : 'save',
+        nucleon: this.nucleon,
+        beforeSave: () => this.__canSaveValue(),
+        content: () => this.__renderValueDialog(locked),
+        onHide: cancelled => this.__handleValueHide(cancelled),
+      })}
     `;
   }
 
@@ -777,8 +765,7 @@ export class InternalProductFormModifiersControl extends InternalControl {
       this.__draftBase = null;
     }
     await this.updateComplete;
-    const dialog = this.__dialog;
-    if (dialog && !dialog.open) await dialog.show((opener as HTMLElement | null) ?? undefined);
+    await this.__dialog?.showOnce(opener);
   }
 
   /** Save and Create wait while the modifier has a mistake, and show all of them. */

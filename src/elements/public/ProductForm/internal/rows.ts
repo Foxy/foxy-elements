@@ -1,4 +1,5 @@
 import type { SVGTemplateResult, TemplateResult } from 'lit-html';
+import type { NucleonElement } from '../../NucleonElement/NucleonElement';
 
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { html, svg } from 'lit-html';
@@ -241,5 +242,38 @@ export function listTitle(
       <p class="font-medium text-body text-l" data-testid=${testid}>${title}</p>
       ${action}
     </div>
+  `;
+}
+
+/**
+ * A dialog that edits a copy until Save or Create, as the product form's lists use: alert,
+ * closable and editable, with the form handed to the controls in it.
+ */
+export function productFormDialog(params: {
+  testid: string;
+  /** The text keys of its title and of its Save button. */
+  header: string;
+  saveKey: string;
+  nucleon: NucleonElement<any> | null;
+  /** False keeps the dialog open, such as to show what is wrong. */
+  beforeSave: () => boolean;
+  content: () => TemplateResult;
+  onHide: (cancelled: boolean) => void;
+}): TemplateResult {
+  return html`
+    <foxy-internal-product-form-dialog
+      infer=""
+      data-testid=${params.testid}
+      header=${params.header}
+      save-key=${params.saveKey}
+      alert
+      closable
+      editable
+      .nucleon=${params.nucleon}
+      .beforeSave=${params.beforeSave}
+      .content=${params.content}
+      @hide=${(evt: CustomEvent<{ cancelled: boolean }>) => params.onHide(evt.detail.cancelled)}
+    >
+    </foxy-internal-product-form-dialog>
   `;
 }

@@ -41,6 +41,11 @@ export class InternalProductFormDialog extends Dialog {
     return super.render(() => this.content?.() ?? html``);
   }
 
+  /** Opens the dialog, unless it's open. Focus returns to `opener` when it closes. */
+  async showOnce(opener?: EventTarget | null): Promise<void> {
+    if (!this.open) await this.show((opener as HTMLElement | null) ?? undefined);
+  }
+
   async save(): Promise<void> {
     if (this.beforeSave && !this.beforeSave()) return;
     await super.save();

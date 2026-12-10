@@ -4,7 +4,7 @@ import type { ProductForm } from '../../ProductForm';
 
 import { InternalControl } from '../../../../internal/InternalControl/InternalControl';
 import { ResponsiveMixin } from '../../../../../mixins/responsive';
-import { addRow, removeButton, swipeRow } from '../rows';
+import { addRow, productFormDialog, removeButton, swipeRow } from '../rows';
 import { editDefinition, enterSaves, errorAt, isShown, leftField, summaryText } from '../fields';
 import { rowStyles } from '../styles';
 import { html } from 'lit-element';
@@ -108,21 +108,15 @@ export class InternalProductFormPropertiesControl extends ResponsiveMixin(Intern
             })}
       </foxy-internal-summary-control>
 
-      <foxy-internal-product-form-dialog
-        infer=""
-        data-testid="property-dialog"
-        header=${this.__draftName === null ? 'new_property' : 'property_header'}
-        save-key=${this.__draftName === null ? 'create' : 'save'}
-        alert
-        closable
-        editable
-        .nucleon=${this.nucleon}
-        .beforeSave=${() => this.__canSave()}
-        .content=${() => this.__renderDialog(locked)}
-        @hide=${(evt: CustomEvent<{ cancelled: boolean }>) =>
-          this.__handleHide(evt.detail.cancelled)}
-      >
-      </foxy-internal-product-form-dialog>
+      ${productFormDialog({
+        testid: 'property-dialog',
+        header: this.__draftName === null ? 'new_property' : 'property_header',
+        saveKey: this.__draftName === null ? 'create' : 'save',
+        nucleon: this.nucleon,
+        beforeSave: () => this.__canSave(),
+        content: () => this.__renderDialog(locked),
+        onHide: cancelled => this.__handleHide(cancelled),
+      })}
     `;
   }
 
@@ -245,8 +239,7 @@ export class InternalProductFormPropertiesControl extends ResponsiveMixin(Intern
       values: ([] as string[]).concat(value ?? []).filter(Boolean),
     };
     await this.updateComplete;
-    const dialog = this.__dialog;
-    if (dialog && !dialog.open) await dialog.show((opener as HTMLElement | null) ?? undefined);
+    await this.__dialog?.showOnce(opener);
   }
 
   /** Save and Create wait while the property has a mistake, and show all of them. */

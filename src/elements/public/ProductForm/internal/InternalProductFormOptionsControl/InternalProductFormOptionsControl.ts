@@ -22,6 +22,7 @@ import {
   inlineIcon,
   listTitle,
   move,
+  productFormDialog,
   removeButton,
   reorderToggle,
   sortSlotAt,
@@ -239,17 +240,13 @@ export class InternalProductFormOptionsControl extends InternalControl {
 
     // One option per dialog, edited apart from the form until Save or Create.
     const dialog = html`
-      <foxy-internal-product-form-dialog
-        infer=""
-        data-testid="option-dialog"
-        header=${creating ? 'new_option' : 'option_header'}
-        save-key=${creating ? 'create' : 'save'}
-        alert
-        closable
-        editable
-        .nucleon=${this.nucleon}
-        .beforeSave=${() => this.__canSave()}
-        .content=${() => {
+      ${productFormDialog({
+        testid: 'option-dialog',
+        header: creating ? 'new_option' : 'option_header',
+        saveKey: creating ? 'create' : 'save',
+        nucleon: this.nucleon,
+        beforeSave: () => this.__canSave(),
+        content: () => {
           const index = this.__editing;
           const option = index === null ? undefined : draft?.[index];
           if (index === null || !draft || !option) return html``;
@@ -264,27 +261,18 @@ export class InternalProductFormOptionsControl extends InternalControl {
               )}
             </div>
           `;
-        }}
-        @hide=${(evt: CustomEvent<{ cancelled: boolean }>) =>
-          this.__handleHide(evt.detail.cancelled)}
-      >
-      </foxy-internal-product-form-dialog>
-
-      <foxy-internal-product-form-dialog
-        infer=""
-        data-testid="option-value-dialog"
-        header=${this.__valueIndex === null ? 'new_value' : 'value_header'}
-        save-key=${this.__valueIndex === null ? 'create' : 'save'}
-        alert
-        closable
-        editable
-        .nucleon=${this.nucleon}
-        .beforeSave=${() => this.__canSaveValue()}
-        .content=${() => this.__renderValueDialog(locked)}
-        @hide=${(evt: CustomEvent<{ cancelled: boolean }>) =>
-          this.__handleValueHide(evt.detail.cancelled)}
-      >
-      </foxy-internal-product-form-dialog>
+        },
+        onHide: cancelled => this.__handleHide(cancelled),
+      })}
+      ${productFormDialog({
+        testid: 'option-value-dialog',
+        header: this.__valueIndex === null ? 'new_value' : 'value_header',
+        saveKey: this.__valueIndex === null ? 'create' : 'save',
+        nucleon: this.nucleon,
+        beforeSave: () => this.__canSaveValue(),
+        content: () => this.__renderValueDialog(locked),
+        onHide: cancelled => this.__handleValueHide(cancelled),
+      })}
     `;
 
     // Named options make the SKU pattern; one still unnamed isn't part of it yet.
@@ -1149,26 +1137,20 @@ export class InternalProductFormOptionsControl extends InternalControl {
     return (this.__dialog?.renderRoot ?? this.renderRoot) as ShadowRoot;
   }
 
-  /** Opens the dialog, unless it's open. Focus returns to `opener` when it closes. */
-  private async __show(opener?: HTMLElement) {
-    const dialog = this.__dialog;
-    if (dialog && !dialog.open) await dialog.show(opener);
-  }
-
   /**
    * Opens the dialog on the option at `index`, whose edits wait for Save. Focus returns to
    * `opener` when it closes.
    */
   async openEditor(index: number, opener?: HTMLElement): Promise<void> {
     this.__start([...this.__options], index, index);
-    await this.__show(opener);
+    await this.__dialog?.showOnce(opener);
   }
 
   /** Opens the dialog on a new, empty option, which Create adds. */
   async addOption(opener?: HTMLElement): Promise<void> {
     const draft = [...this.__options, { name: '', values: [] }];
     this.__start(draft, draft.length - 1, null);
-    await this.__show(opener);
+    await this.__dialog?.showOnce(opener);
   }
 
   private __start(draft: ProductOption[], editing: number, origin: number | null) {

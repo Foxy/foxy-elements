@@ -16,7 +16,7 @@ import {
 } from '../currencies';
 import { editPricing, enterSaves, summaryText } from '../fields';
 import { ownsPricing } from '../inheritance';
-import { addRow, removeButton } from '../rows';
+import { addRow, productFormDialog, removeButton } from '../rows';
 import { rowStyles } from '../styles';
 
 /** What the dialog edits for a currency: the amounts as typed. `added` rows were picked in the dialog. */
@@ -132,21 +132,15 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
         </button>
       </div>
 
-      <foxy-internal-product-form-dialog
-        infer=""
-        data-testid="currencies-dialog"
-        header="dialog_header"
-        save-key="done"
-        alert
-        closable
-        editable
-        .nucleon=${this.nucleon}
-        .beforeSave=${() => this.__canSave()}
-        .content=${() => this.__renderDialog(locked)}
-        @hide=${(evt: CustomEvent<{ cancelled: boolean }>) =>
-          this.__handleHide(evt.detail.cancelled)}
-      >
-      </foxy-internal-product-form-dialog>
+      ${productFormDialog({
+        testid: 'currencies-dialog',
+        header: 'dialog_header',
+        saveKey: 'done',
+        nucleon: this.nucleon,
+        beforeSave: () => this.__canSave(),
+        content: () => this.__renderDialog(locked),
+        onHide: cancelled => this.__handleHide(cancelled),
+      })}
     `;
   }
 
@@ -437,8 +431,7 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
       list: owns ? String(own?.list_prices?.[code] ?? '') : '',
     }));
     await this.updateComplete;
-    const dialog = this.__dialog;
-    if (dialog && !dialog.open) await dialog.show((opener as HTMLElement | null) ?? undefined);
+    await this.__dialog?.showOnce(opener);
   }
 
   /** Done waits while an amount is wrong, and shows it. */
