@@ -1,5 +1,6 @@
 import type { ProductDefinition } from '../types';
 
+import { byKey } from '../catalog';
 import { ownsPricing } from './inheritance';
 
 /** Amounts by currency code, as the API stores them: strings, never rounded. It may send numbers. */
@@ -42,7 +43,7 @@ export function withAmount(
 
 /** A short line of prices, such as `EUR 17.40, GBP 14.85 +1`. */
 export function summarize(prices: Amounts | undefined, max = 2): string {
-  const entries = Object.entries(prices ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const entries = Object.entries(prices ?? {}).sort(byKey);
   const shown = entries.slice(0, max).map(([code, amount]) => `${code} ${amount}`);
   const more = entries.length - max;
   return shown.join(', ') + (more > 0 ? ` +${more}` : '');

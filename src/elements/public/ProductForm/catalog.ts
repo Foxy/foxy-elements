@@ -343,11 +343,14 @@ export function skuPatternError(
 /** One value per option, by option name. */
 export type Combination = Record<string, string>;
 
+/** Orders `[key, ...]` entries by their key, as plain strings compare. */
+export const byKey = ([a]: string[], [b]: string[]): number => (a < b ? -1 : a > b ? 1 : 0);
+
 /** A stable key for a combination: names and values lowercased, sorted by name, percent-encoded. */
 export function combinationKey(values: Combination): string {
   return Object.entries(values)
     .map(([name, value]) => [name.toLowerCase(), value.toLowerCase()])
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .sort(byKey)
     .map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`)
     .join('&');
 }
