@@ -14,9 +14,9 @@ import {
   summarize,
   withAmount,
 } from '../currencies';
-import { editPricing, enterSaves, summaryText } from '../fields';
+import { editPricing, enterSaves, focusInput, summaryText } from '../fields';
 import { ownsPricing } from '../inheritance';
-import { addRow, productFormDialog, removeButton } from '../rows';
+import { addRow, focusInDialog, productFormDialog, removeButton } from '../rows';
 import { rowStyles } from '../styles';
 
 /** What the dialog edits for a currency: the amounts as typed. `added` rows were picked in the dialog. */
@@ -191,19 +191,13 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
   private async __stopPicking() {
     this.__picking = false;
     this.__query = '';
-    await this.updateComplete;
-    const dialog = this.__dialog;
-    await dialog?.updateComplete;
-    dialog?.renderRoot.querySelector<HTMLElement>('[data-testid="currency-add"]')?.focus();
+    await focusInDialog(this, this.__dialog, '[data-testid="currency-add"]');
   }
 
   /** Opens the panel for adding a currency and moves to its search field. */
   private async __startPicking() {
     this.__picking = true;
-    await this.updateComplete;
-    const dialog = this.__dialog;
-    await dialog?.updateComplete;
-    dialog?.renderRoot.querySelector<HTMLElement>('[data-testid="currency-search"]')?.focus();
+    await focusInDialog(this, this.__dialog, '[data-testid="currency-search"]');
   }
 
   /** Adds an empty row for `code`, closes the panel and moves to the row's Price. */
@@ -216,11 +210,7 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
     await this.updateComplete;
     const dialog = this.__dialog;
     await dialog?.updateComplete;
-    const field = dialog?.renderRoot.querySelector(`[data-testid="currency-price-${code}"]`) as
-      | (HTMLElement & { updateComplete?: Promise<unknown>; renderRoot?: ParentNode })
-      | null;
-    await field?.updateComplete;
-    field?.renderRoot?.querySelector('input')?.focus();
+    if (dialog) await focusInput(dialog.renderRoot, `currency-price-${code}`);
   }
 
   /** Tries the failed page again, then goes on with the rest. */

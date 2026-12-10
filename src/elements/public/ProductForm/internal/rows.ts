@@ -1,4 +1,5 @@
 import type { SVGTemplateResult, TemplateResult } from 'lit-html';
+import type { LitElement } from 'lit-element';
 import type { NucleonElement } from '../../NucleonElement/NucleonElement';
 
 import { ifDefined } from 'lit-html/directives/if-defined';
@@ -94,11 +95,13 @@ export function sortableRow(params: {
   /** The position of the row being dragged, and of where it would land. */
   from: number | null;
   over: number | null;
+  /** How many rows the list has, which bound where a row can move. */
+  count: number;
   /** The row's `data-name`, if it has one. */
   dataName?: string;
   onDragStart: () => void;
   onDragEnd: () => void;
-  /** Moves the row to `to`, which can be past either end. */
+  /** Moves the row to `to`, which is a place in the list. */
   onMove: (to: number) => void;
   content: TemplateResult;
 }): TemplateResult {
@@ -127,7 +130,8 @@ export function sortableRow(params: {
         const step = evt.key === 'ArrowUp' ? -1 : evt.key === 'ArrowDown' ? 1 : 0;
         if (!step) return;
         evt.preventDefault();
-        params.onMove(index + step);
+        const to = index + step;
+        if (to >= 0 && to < params.count) params.onMove(to);
       }}
     >
       <span class="pd-grip" aria-hidden="true">${GRIP_ICON}</span>
@@ -276,4 +280,18 @@ export function productFormDialog(params: {
     >
     </foxy-internal-product-form-dialog>
   `;
+}
+
+/**
+ * Focuses what `selector` finds in `dialog`'s window, once `host` and the dialog have drawn
+ * what changed.
+ */
+export async function focusInDialog(
+  host: LitElement,
+  dialog: LitElement | null,
+  selector: string
+): Promise<void> {
+  await host.updateComplete;
+  await dialog?.updateComplete;
+  (dialog ?? host).renderRoot.querySelector<HTMLElement>(selector)?.focus();
 }

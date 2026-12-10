@@ -19,6 +19,7 @@ import { repeat } from 'lit-html/directives/repeat';
 import { previewFallback, previewSrc } from '../images';
 import {
   addRow,
+  focusInDialog,
   inlineIcon,
   listTitle,
   move,
@@ -559,16 +560,16 @@ export class InternalProductFormOptionsControl extends InternalControl {
       hint: this.t('drag'),
       from: this.__valueFrom,
       over: this.__valueOver,
+      count: values.length,
       onDragStart: () => (this.__valueFrom = index),
       onDragEnd: this.__endValueDrag,
       onMove: async to => {
-        if (to < 0 || to >= values.length) return;
         this.__setOptionValues(optionIndex, move(values, index, to));
-        await this.updateComplete;
-        await this.__dialog?.updateComplete;
-        this.__editorRoot
-          .querySelector<HTMLElement>(`[data-testid="option-value"][data-index="${to}"]`)
-          ?.focus();
+        await focusInDialog(
+          this,
+          this.__dialog,
+          `[data-testid="option-value"][data-index="${to}"]`
+        );
       },
       content: html`
         ${swatch(value, this.nucleon as ProductForm | null)}

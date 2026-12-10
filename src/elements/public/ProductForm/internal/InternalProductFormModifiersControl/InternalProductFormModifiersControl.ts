@@ -10,6 +10,7 @@ import { rowStyles } from '../styles';
 import { html } from 'lit-element';
 import {
   addRow,
+  focusInDialog,
   listTitle,
   move,
   productFormDialog,
@@ -339,11 +340,11 @@ export class InternalProductFormModifiersControl extends InternalControl {
       hint: this.t('drag'),
       from: this.__from,
       over: this.__over,
+      count: ownRows.length,
       dataName: modifier.name,
       onDragStart: () => (this.__from = index),
       onDragEnd: this.__endDrag,
       onMove: async to => {
-        if (to < 0 || to >= ownRows.length) return;
         this.__moveOwn(ownRows, index, to);
         await this.updateComplete;
         this.renderRoot
@@ -607,16 +608,17 @@ export class InternalProductFormModifiersControl extends InternalControl {
       hint: this.t('drag'),
       from: this.__valueFrom,
       over: this.__valueOver,
+      count: values.length,
       onDragStart: () => (this.__valueFrom = index),
       onDragEnd: this.__endValueDrag,
       onMove: async to => {
-        if (to < 0 || to >= values.length || !this.__draft) return;
+        if (!this.__draft) return;
         this.__draft = { ...this.__draft, values: move(values, index, to) };
-        await this.updateComplete;
-        await this.__dialog?.updateComplete;
-        this.__dialogRoot
-          .querySelector<HTMLElement>(`[data-testid="modifier-value"][data-index="${to}"]`)
-          ?.focus();
+        await focusInDialog(
+          this,
+          this.__dialog,
+          `[data-testid="modifier-value"][data-index="${to}"]`
+        );
       },
       content: html`
         <span class="truncate">${name}</span>
