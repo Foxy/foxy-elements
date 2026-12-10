@@ -158,15 +158,16 @@ export class InternalProductFormCombinationsControl extends InternalControl {
       ...option,
       values: (option.values ?? []).filter(value => value.value?.trim()),
     }));
-    const locked = this.disabled || this.readonly || !!form?.combinationsSaving;
-    const left = form?.variantLimitLeft ?? LIMITS.variants;
-    const chips = this.__chips(form, options);
-    const failed = [...(form?.failedCombinations ?? []), ...(form?.failedDeletions ?? [])];
-    const carry = form?.pendingCombinations.some(pending => pending.carry) ?? false;
-    const atLimit = left <= 0;
 
     // Without options there's nothing to combine yet.
     if (!options.length || !form) return html``;
+
+    const locked = this.disabled || this.readonly || !!form.combinationsSaving;
+    const left = form.variantLimitLeft ?? LIMITS.variants;
+    const chips = this.__chips(form, options);
+    const failed = [...(form.failedCombinations ?? []), ...(form.failedDeletions ?? [])];
+    const carry = form.pendingCombinations.some(pending => pending.carry);
+    const atLimit = left <= 0;
     const canMake = this.__canMakeVariant(form, options);
 
     return html`
@@ -219,7 +220,7 @@ export class InternalProductFormCombinationsControl extends InternalControl {
   }
 
   private __renderChip(
-    form: ProductForm | null,
+    form: ProductForm,
     options: ProductOption[],
     chip: Chip,
     locked: boolean,
@@ -237,7 +238,6 @@ export class InternalProductFormCombinationsControl extends InternalControl {
 
     // A click makes the combination, or deletes it again; both wait for Save.
     const toggle = () => {
-      if (!form) return;
       if (chip.state === 'off') form.tickCombination(chip.values);
       else if (chip.state === 'new') form.untickCombination(chip.values);
       else if (chip.state === 'sold') form.markVariantForDeletion(href);
@@ -301,8 +301,7 @@ export class InternalProductFormCombinationsControl extends InternalControl {
   }
 
   /** Every combination of the options, with the variant that sells it and what the save does. */
-  private __chips(form: ProductForm | null, options: ProductOption[]): Chip[] {
-    if (!form) return [];
+  private __chips(form: ProductForm, options: ProductOption[]): Chip[] {
     const variants = new Map(form.variants.map(v => [combinationKey(v.option_values ?? {}), v]));
     const pending = new Set(form.pendingCombinations.map(p => combinationKey(p.values)));
     const marked = form.variantsMarkedForDeletion;
@@ -325,10 +324,10 @@ export class InternalProductFormCombinationsControl extends InternalControl {
    * Whether a combination to make on save can be made now in the variant form instead: only on a
    * saved product, with values it has saved, since a variant takes only those.
    */
-  private __canMakeVariant(form: ProductForm | null, options: ProductOption[]) {
-    const saved = form?.savedOptions ?? [];
+  private __canMakeVariant(form: ProductForm, options: ProductOption[]) {
+    const saved = form.savedOptions ?? [];
     const ready =
-      !!form?.data?._links['fx:product_variants'] &&
+      !!form.data?._links['fx:product_variants'] &&
       saved.length === options.length &&
       options.every(option => saved.some(s => s.name === option.name));
     return (chip: Chip) =>
@@ -352,11 +351,6 @@ export class InternalProductFormCombinationsControl extends InternalControl {
   }
 }
 
-function labelOf(item: { label?: string; name?: string; value?: string }): string {
-  return item.label || item.name || item.value || '';
-}
-
 function valueLabel(option: ProductOption, value: string): string {
-  const found = option.values.find(v => v.value === value);
-  return found ? labelOf(found) : value;
+  return option.values.find(v => v.value === value)?.label || value;
 }
