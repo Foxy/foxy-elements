@@ -442,7 +442,6 @@ describe('InternalEditableListControl', () => {
   it('has a reactive property "sortable"', () => {
     expect(new Control()).to.have.property('sortable', false);
     expect(Control).to.have.deep.nested.property('properties.sortable', {
-      attribute: 'sortable',
       type: Boolean,
     });
   });

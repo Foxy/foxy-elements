@@ -18,7 +18,7 @@ export class InternalEditableListControl extends InternalEditableControl {
       layout: {},
       units: { type: Array },
       range: {},
-      sortable: { type: Boolean, attribute: 'sortable' },
+      sortable: { type: Boolean },
       allowDuplicates: { type: Boolean, attribute: 'allow-duplicates' },
       editableItems: { type: Boolean, attribute: 'editable-items' },
       __dropTarget: { attribute: false },
@@ -233,14 +233,16 @@ export class InternalEditableListControl extends InternalEditableControl {
                           }}
                           @dragend=${endDrag}
                           @keydown=${async (evt: KeyboardEvent) => {
-                            const step = ['ArrowUp', 'ArrowLeft'].includes(evt.key)
-                              ? -1
-                              : ['ArrowDown', 'ArrowRight'].includes(evt.key)
-                              ? 1
-                              : 0;
+                            const steps: Record<string, number> = {
+                              ArrowUp: -1,
+                              ArrowLeft: -1,
+                              ArrowDown: 1,
+                              ArrowRight: 1,
+                            };
 
+                            const step = steps[evt.key];
+                            if (!step) return;
                             const to = index + step;
-                            if (step === 0) return;
                             evt.preventDefault();
                             if (to < 0 || to >= this._value.length) return;
 
