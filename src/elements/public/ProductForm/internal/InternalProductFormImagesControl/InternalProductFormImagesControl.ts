@@ -7,6 +7,7 @@ import { InternalControl } from '../../../../internal/InternalControl/InternalCo
 import { ImageTooLargeError, isImageUrl } from '../../catalog';
 import { ACCEPTED_IMAGE_TYPES, fileDrop, previewFallback, previewImage } from '../images';
 import { GRIP_ICON, inlineIcon, move, startDrag, swipeRow, without } from '../rows';
+import { inheritedDefinition } from '../inheritance';
 import { rowStyles } from '../styles';
 import { classMap } from '../../../../../utils/class-map';
 import { css, html } from 'lit-element';
@@ -1046,8 +1047,7 @@ export class InternalProductFormImagesControl extends InternalControl {
     const form = this.nucleon as ProductForm | null;
     const own = form?.form.definition?.images;
     if (own !== undefined && own !== null) return own;
-    const parent = form?.parentProduct;
-    return (parent?.compiled_definition ?? parent?.definition)?.images ?? [];
+    return inheritedDefinition(form?.parentProduct ?? null)?.images ?? [];
   }
 
   // Not `__setImages`: Lit keeps the `setImages` property's value under that name.

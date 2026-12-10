@@ -12,7 +12,7 @@ import { withAmount } from './currencies';
  * Whether what the merchant is done with covers `path`: a field they have left, an entry
  * they closed (its path), or everything once a save was tried (`''`).
  */
-export function isShown(path: string, shown: readonly string[]): boolean {
+function isShown(path: string, shown: readonly string[]): boolean {
   return shown.some(done => done === '' || path === done || path.startsWith(`${done}.`));
 }
 
@@ -58,9 +58,7 @@ export function errorAt(
 /** Whether a field is empty: nothing, a blank string, a number that isn't one, or an empty list or object. */
 function isEmptyValue(value: unknown): boolean {
   return (
-    value === undefined ||
-    value === null ||
-    value === '' ||
+    isBlank(value) ||
     (typeof value === 'number' && !Number.isFinite(value)) ||
     (typeof value === 'object' && !Object.keys(value as Record<string, unknown>).length)
   );
