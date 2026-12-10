@@ -19,10 +19,12 @@ import {
   lowStockThresholdOf,
   matchesQuery,
   productId,
-  productName,
+  productsData,
+  productTitle,
   productStockState,
   stockHolders,
   stockState,
+  stockSummary,
   variantLabel,
 } from '../ProductList/listing';
 
@@ -264,13 +266,11 @@ export class ProductInventory extends Base<Data> {
     const counts: Record<Filter, number> = { all: 0, low_stock: 0, out_of_stock: 0, untracked: 0 };
 
     for (const group of groups) {
-      const holders = stockHolders(group);
-      if (!holders.length) counts.untracked++;
-      for (const holder of holders) {
-        counts.all++;
-        const state = productStockState(holder, threshold);
-        if (state === 'low_stock' || state === 'out_of_stock') counts[state]++;
-      }
+      const summary = stockSummary(group, threshold);
+      if (!summary.holders) counts.untracked++;
+      counts.all += summary.holders;
+      counts.low_stock += summary.low;
+      counts.out_of_stock += summary.out;
     }
 
     const sections = groups
@@ -415,14 +415,7 @@ export class ProductInventory extends Base<Data> {
     const threshold = settings?.low_stock_threshold;
     if (typeof threshold === 'number') this.lowStockThreshold = threshold;
 
-    return {
-      _links: { self: { href: this.href } },
-      _embedded: { 'fx:products': products },
-      total_items: products.length,
-      returned_items: products.length,
-      offset: 0,
-      limit: products.length,
-    } as unknown as Data;
+    return productsData(this.href, products) as unknown as Data;
   }
 
   /** The active product's items whose typed count differs from the saved one. */
@@ -438,22 +431,30 @@ export class ProductInventory extends Base<Data> {
 
   private __groupName(id: number | null): string {
     const group = this.groups.find(g => productId(g.product) === id);
-    return group ? productName(group.product) || group.product.sku : '';
+    return group ? productTitle(group.product) : '';
   }
 
-  /** Takes a typed count, or refuses it while another product has unsaved changes. */
-  private __edit(group: ProductGroup, product: Product, value: string): boolean {
-    const id = productId(group.product);
+  /** Makes the product the active one, or refuses while another has unsaved changes. */
+  private __claim(id: number): boolean {
     if (this.__active !== null && this.__active !== id && this.hasChanges) {
       this.__blocked = id;
       return false;
     }
 
-    const draft = this.__active === id ? this.__draft : {};
-    this.__draft = { ...draft, [product._links.self.href]: value };
     this.__active = id;
     this.__blocked = null;
     this.__message = null;
+    return true;
+  }
+
+  /** Takes a typed count, or refuses it while another product has unsaved changes. */
+  private __edit(group: ProductGroup, product: Product, value: string): boolean {
+    const id = productId(group.product);
+    // The same product keeps its draft, any other starts a new one.
+    const draft = this.__active === id ? this.__draft : {};
+    if (!this.__claim(id)) return false;
+
+    this.__draft = { ...draft, [product._links.self.href]: value };
     return true;
   }
 
@@ -626,7 +627,7 @@ export class ProductInventory extends Base<Data> {
     });
     if (!rows.length && holders.length) return null;
 
-    const name = productName(product) || product.sku;
+    const name = productTitle(product);
     const href = this.getProductPageHref?.(product._links.self.href);
     const changes = isActive ? this.__changes : [];
     const invalid = changes.some(change => change.value === undefined);
@@ -720,9 +721,7 @@ export class ProductInventory extends Base<Data> {
     );
     const inputId = `stock-${productId(item)}`;
     const label =
-      item === group.product
-        ? productName(item) || item.sku
-        : variantLabel(group.product, item) || item.sku;
+      item === group.product ? productTitle(item) : variantLabel(group.product, item) || item.sku;
 
     return html`
       <div class="row ${changed ? 'changed' : ''}" data-testid="item" data-sku=${item.sku}>
@@ -759,16 +758,9 @@ export class ProductInventory extends Base<Data> {
   }
 
   private __startTracking(group: ProductGroup) {
-    const id = productId(group.product);
-    if (this.__active !== null && this.__active !== id && this.hasChanges) {
-      this.__blocked = id;
-      return;
-    }
+    if (!this.__claim(productId(group.product))) return;
 
     const items = group.variants.length ? group.variants : [group.product];
     this.__draft = Object.fromEntries(items.map(item => [item._links.self.href, '']));
-    this.__active = id;
-    this.__blocked = null;
-    this.__message = null;
   }
 }

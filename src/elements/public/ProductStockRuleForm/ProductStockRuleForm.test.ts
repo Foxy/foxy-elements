@@ -8,7 +8,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { ProductStockRuleForm } from './ProductStockRuleForm';
 import { Data } from './types';
 import type { Data as ProductData } from '../ProductForm/types';
-import { productLabel } from '../ProductStockRuleCard/ProductStockRuleCard';
+import { productLabel } from '../ProductList/listing';
 import { InternalForm } from '../../internal/InternalForm/InternalForm';
 import { createRouter } from '../../../server/index';
 import { getTestData } from '../../../testgen/getTestData';

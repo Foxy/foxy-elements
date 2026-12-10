@@ -1,5 +1,7 @@
 import type { Data } from '../ProductForm/types';
 
+import { getResourceId } from '@foxy.io/sdk/core';
+
 export type StockState = 'in_stock' | 'low_stock' | 'out_of_stock' | 'untracked';
 
 export const DEFAULT_LOW_STOCK_THRESHOLD = 5;
@@ -49,12 +51,24 @@ export function productStockState(product: Data, storeThreshold: number): StockS
 }
 
 export function productId(product: Data): number {
-  return Number(product._links.self.href.split('?')[0].split('/').pop());
+  return Number(getResourceId(product._links.self.href));
 }
 
 /** The name with inheritance applied, or an empty string for a product without one. */
 export function productName(product: Data): string {
   return product.compiled_definition?.name || product.definition?.name || '';
+}
+
+/** The name, or the SKU for a product without one. */
+export function productTitle(product: Data): string {
+  return productName(product) || product.sku;
+}
+
+/** A product's name with its SKU, the SKU alone without a name, or the name alone when it's the SKU. */
+export function productLabel(product: Data | null | undefined): string {
+  const name = product ? productName(product) : '';
+  const sku = product?.sku ?? '';
+  return name && sku && name !== sku ? `${name} (${sku})` : name || sku;
 }
 
 /** A variant's option values as "S / Black", in the order its parent declares the options. */
@@ -93,7 +107,7 @@ export function groupProducts(products: readonly Data[]): ProductGroup[] {
   }
 
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-  const key = (group: ProductGroup) => productName(group.product) || group.product.sku;
+  const key = (group: ProductGroup) => productTitle(group.product);
   const result = Array.from(groups.values());
   result.forEach(group => group.variants.sort((a, b) => collator.compare(a.sku, b.sku)));
   return result.sort(
@@ -150,10 +164,17 @@ export function stockHolders(group: ProductGroup): Data[] {
   );
 }
 
+/** Units across the group's stock holders, or `null` when none of them holds stock. */
+export function stockUnits(group: ProductGroup): number | null {
+  const holders = stockHolders(group);
+  if (!holders.length) return null;
+  return holders.reduce((sum, holder) => sum + Math.max(0, holder.stock_level ?? 0), 0);
+}
+
 export function stockSummary(group: ProductGroup, threshold: number): StockSummary {
   const holders = stockHolders(group);
   const states = holders.map(holder => productStockState(holder, threshold));
-  const units = holders.reduce((sum, holder) => sum + Math.max(0, holder.stock_level ?? 0), 0);
+  const units = stockUnits(group) ?? 0;
   const out = states.filter(state => state === 'out_of_stock').length;
   const low = states.filter(state => state === 'low_stock').length;
 
@@ -190,15 +211,13 @@ export function sortGroups(
 ): ProductGroup[] {
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
   const text: Record<'name' | 'sku' | 'type', (group: ProductGroup) => string> = {
-    name: group => productName(group.product) || group.product.sku,
+    name: group => productTitle(group.product),
     sku: group => group.product.sku,
     type: groupType,
   };
   const amount = (group: ProductGroup): number | null => {
     if (column === 'price') return priceRange(group)?.[0] ?? null;
-    const holders = stockHolders(group);
-    if (!holders.length) return null;
-    return holders.reduce((sum, holder) => sum + Math.max(0, holder.stock_level ?? 0), 0);
+    return stockUnits(group);
   };
   const sign = descending ? -1 : 1;
 
@@ -230,26 +249,17 @@ export function matchesQuery(group: ProductGroup, query: string): boolean {
  * Formats amounts in `currency` with that currency's own decimals ("¥1,200",
  * "KWD 1.235"). `null` when the code or `lang` isn't one Intl knows.
  */
-export function currencyFormat(
-  currency: string,
-  lang: string,
-  currencyDisplay: 'symbol' | 'narrowSymbol' | 'code' | 'name' = 'symbol'
-): Intl.NumberFormat | null {
+export function currencyFormat(currency: string, lang: string): Intl.NumberFormat | null {
   try {
-    return new Intl.NumberFormat(lang || undefined, { style: 'currency', currency, currencyDisplay });
+    return new Intl.NumberFormat(lang || undefined, { style: 'currency', currency });
   } catch {
     return null;
   }
 }
 
 /** An amount in `currency`; without a known currency, a number with two decimals. */
-export function formatPrice(
-  amount: number,
-  currency: string | null,
-  lang: string,
-  currencyDisplay?: 'symbol' | 'narrowSymbol' | 'code' | 'name'
-): string {
-  const format = currency ? currencyFormat(currency, lang, currencyDisplay) : null;
+export function formatPrice(amount: number, currency: string | null, lang: string): string {
+  const format = currency ? currencyFormat(currency, lang) : null;
   if (format) return format.format(amount);
   try {
     return amount.toLocaleString(lang || undefined, {
@@ -304,6 +314,18 @@ export function loadAllProducts(
   fetchPage: (url: string) => Promise<unknown>
 ): Promise<Data[]> {
   return loadAll<Data>(href, 'fx:products', fetchPage);
+}
+
+/** What a `fx:products` collection answers with, for products that were loaded page by page. */
+export function productsData(href: string, products: Data[]): Record<string, unknown> {
+  return {
+    _links: { self: { href } },
+    _embedded: { 'fx:products': products },
+    total_items: products.length,
+    returned_items: products.length,
+    offset: 0,
+    limit: products.length,
+  };
 }
 
 /** What the list needs of a product collection. */

@@ -31,6 +31,8 @@ import {
   productId,
   priceRange,
   productName,
+  productsData,
+  productTitle,
   sortGroups,
   stockSummary,
 } from './listing';
@@ -393,10 +395,7 @@ export class ProductList extends Base<Data> {
         (!this.templateFilter || String(group.product.inherit_from_id) === this.templateFilter)
     );
     const offered = this.__offeredColumns(all, listed);
-    const choices = (['type', ...offered, 'price', 'stock'] as const).filter(
-      column =>
-        column === 'type' || column === 'price' || column === 'stock' || offered.includes(column)
-    );
+    const choices: (ExtraColumn | StandardColumn)[] = ['type', ...offered, 'price', 'stock'];
     const isShown = (column: (typeof choices)[number]) =>
       column === 'collection' || column === 'template'
         ? this.extraColumns.includes(column)
@@ -505,45 +504,41 @@ export class ProductList extends Base<Data> {
                     const id = String(productId(product));
                     return html`
                       <option value=${id} ?selected=${id === this.templateFilter}>
-                        ${productName(product) || product.sku}
+                        ${productTitle(product)}
                       </option>
                     `;
                   })}
                 </select>
               `
             : ''}
-          ${choices.length
-            ? html`
-                <details
-                  data-testid="columns"
-                  @focusout=${(evt: FocusEvent) => {
-                    const details = evt.currentTarget as HTMLDetailsElement;
-                    if (!details.contains(evt.relatedTarget as Node | null)) details.open = false;
-                  }}
-                >
-                  <summary>${this.t('columns')}</summary>
-                  <div class="panel">
-                    ${choices.map(
-                      column => html`
-                        <label>
-                          <input
-                            type="checkbox"
-                            data-testid="column-${column}"
-                            .checked=${isShown(column)}
-                            @change=${(evt: Event) =>
-                              this.__toggleColumn(
-                                column,
-                                (evt.currentTarget as HTMLInputElement).checked
-                              )}
-                          />
-                          ${this.t(`column_${column}`)}
-                        </label>
-                      `
-                    )}
-                  </div>
-                </details>
-              `
-            : ''}
+          <details
+            data-testid="columns"
+            @focusout=${(evt: FocusEvent) => {
+              const details = evt.currentTarget as HTMLDetailsElement;
+              if (!details.contains(evt.relatedTarget as Node | null)) details.open = false;
+            }}
+          >
+            <summary>${this.t('columns')}</summary>
+            <div class="panel">
+              ${choices.map(
+                column => html`
+                  <label>
+                    <input
+                      type="checkbox"
+                      data-testid="column-${column}"
+                      .checked=${isShown(column)}
+                      @change=${(evt: Event) =>
+                        this.__toggleColumn(
+                          column,
+                          (evt.currentTarget as HTMLInputElement).checked
+                        )}
+                    />
+                    ${this.t(`column_${column}`)}
+                  </label>
+                `
+              )}
+            </div>
+          </details>
         </div>
 
         <div
@@ -601,14 +596,7 @@ export class ProductList extends Base<Data> {
       writeCachedList(this.storage, href, { products, collections: this.__collections });
     }
 
-    return {
-      _links: { self: { href: this.href } },
-      _embedded: { 'fx:products': products },
-      total_items: products.length,
-      returned_items: products.length,
-      offset: 0,
-      limit: products.length,
-    } as unknown as Data;
+    return productsData(this.href, products) as unknown as Data;
   }
 
   /** The optional columns this store has anything to show in. */
@@ -723,7 +711,7 @@ export class ProductList extends Base<Data> {
   private __labels(collections: ReturnType<typeof collectionTree>, templates: ProductGroup[]) {
     const trails = new Map(collections.map(collection => [collection.id, collection.trail]));
     const names = new Map(
-      templates.map(({ product }) => [productId(product), productName(product) || product.sku])
+      templates.map(({ product }) => [productId(product), productTitle(product)])
     );
     return {
       collection: ({ product }: ProductGroup) => trails.get(product.collection_id as number) ?? '',

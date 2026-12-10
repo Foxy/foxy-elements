@@ -5,17 +5,11 @@ import type { Data } from './types';
 
 import { TranslatableMixin } from '../../../mixins/translatable';
 import { TwoLineCard } from '../CustomFieldCard/TwoLineCard';
+import { productLabel } from '../ProductList/listing';
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { html } from 'lit-html';
 
 const NS = 'product-stock-rule-card';
-
-/** A product's name with its SKU, the SKU alone without a name, or the name alone when it's the SKU. */
-export function productLabel(product: ProductData | null | undefined): string {
-  const name = product?.compiled_definition?.name || product?.definition?.name || '';
-  const sku = product?.sku ?? '';
-  return name && sku && name !== sku ? `${name} (${sku})` : name || sku;
-}
 const Base = TranslatableMixin(TwoLineCard, NS);
 
 /**
