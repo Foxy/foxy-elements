@@ -33,9 +33,9 @@ export function renderDeleteConfirmation(params: {
             </p>
           `
         : ''}
-      ${deleting.length ? html`<p class="text-s">${t('delete-variants.message')}</p>` : ''}
       ${deleting.length
         ? html`
+            <p class="text-s">${t('delete-variants.message')}</p>
             <ul class="pd-delete-list">
               ${deleting.map(
                 variant => html`
