@@ -1,7 +1,7 @@
-import '../../internal/InternalSandbox/index';
+import '../../internal/InternalCard/index';
 
-import '../Spinner/index';
 import '../NucleonElement/index';
+import '../I18n/index';
 
 import { ProductCollectionCard } from './ProductCollectionCard';
 

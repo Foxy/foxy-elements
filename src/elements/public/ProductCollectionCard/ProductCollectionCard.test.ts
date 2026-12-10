@@ -5,7 +5,7 @@ import './index';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { ProductCollectionCard } from './ProductCollectionCard';
 import { Data } from './types';
-import { TwoLineCard } from '../CustomFieldCard/TwoLineCard';
+import { InternalCard } from '../../internal/InternalCard/InternalCard';
 import { NucleonElement } from '../NucleonElement/NucleonElement';
 import { createRouter } from '../../../server/index';
 import { getTestData } from '../../../testgen/getTestData';
@@ -25,8 +25,8 @@ describe('ProductCollectionCard', () => {
     expect(ProductCollectionCard.defaultNS).to.equal('product-collection-card');
   });
 
-  it('extends TwoLineCard', () => {
-    expect(new ProductCollectionCard()).to.be.instanceOf(TwoLineCard);
+  it('extends InternalCard', () => {
+    expect(new ProductCollectionCard()).to.be.instanceOf(InternalCard);
   });
 
   it('extends NucleonElement', () => {
@@ -44,7 +44,7 @@ describe('ProductCollectionCard', () => {
       ></foxy-product-collection-card>
     `);
     await waitUntil(() => element.isBodyReady);
-    // TwoLineCard renders title and subtitle; just check the strings appear.
+    // Just check the strings appear.
     expect(element.renderRoot.textContent).to.contain(data.name);
     expect(element.renderRoot.textContent).to.contain(data.slug);
   });

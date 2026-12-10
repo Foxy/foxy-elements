@@ -4,12 +4,12 @@ import type { Data } from './types';
 
 import { TranslatableMixin } from '../../../mixins/translatable';
 import { ConfigurableMixin } from '../../../mixins/configurable';
-import { TwoLineCard } from '../CustomFieldCard/TwoLineCard';
+import { InternalCard } from '../../internal/InternalCard/InternalCard';
 import { collectionDepth } from '../ProductList/listing';
 import { html } from 'lit-html';
 
 const NS = 'product-collection-card';
-const Base = ConfigurableMixin(TranslatableMixin(TwoLineCard, NS));
+const Base = ConfigurableMixin(TranslatableMixin(InternalCard, NS));
 
 /**
  * Card element for a product collection (`fx:product_collection`): its name,
