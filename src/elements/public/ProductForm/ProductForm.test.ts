@@ -4143,33 +4143,6 @@ describe('ProductForm', () => {
       });
     });
 
-    it('generates variants through fx:generate_variants', async () => {
-      const { element, router } = await load(1);
-
-      // 3 colours by 4 sizes, less the two variants that already exist.
-      expect(await element.generateVariants('{parent}-{size}-{color}')).to.equal(10);
-      const variants = await getTestData<any>(
-        'https://demo.api/hapi/products?inherit_from_id=1&product_type=variant',
-        router
-      );
-      expect(variants.total_items).to.equal(12);
-      const skus = variants._embedded['fx:products'].map((p: Data) => p.sku);
-      expect(skus).to.include('TSHIRT-2XL-NAT');
-
-      expect(await element.generateVariants(), 'every combination has one now').to.equal(0);
-    });
-
-    it('refuses to generate variants on a product without saved options', async () => {
-      const { element } = await load(0);
-      let error: unknown = null;
-      try {
-        await element.generateVariants();
-      } catch (err) {
-        error = err;
-      }
-      expect(error).to.be.instanceOf(Error);
-    });
-
     it('binds a hidden switch, left off templates', async () => {
       const { element } = await load(3);
       const hidden = element.renderRoot.querySelector(

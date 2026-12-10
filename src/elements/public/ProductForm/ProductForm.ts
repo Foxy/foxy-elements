@@ -125,7 +125,6 @@ export class ProductForm extends Base<Data> {
       storefrontScript: { attribute: 'storefront-script' },
       inventoryHref: { attribute: 'inventory-href' },
       parentProduct: { attribute: false },
-      generatedCount: { attribute: false },
       __deleteConfirmed: { attribute: false },
       __saveAttempted: { attribute: false },
       __variants: { attribute: false },
@@ -248,9 +247,6 @@ export class ProductForm extends Base<Data> {
 
   /** The store's low-stock number, which a product without its own uses. */
   lowStockThreshold = DEFAULT_LOW_STOCK_THRESHOLD;
-
-  /** How many variants the last generate created, until the product is loaded afresh. */
-  generatedCount: number | null = null;
 
   /** The names of the queued files the save that created the product couldn't upload. */
   failedImageUploads: string[] = [];
@@ -1524,40 +1520,6 @@ export class ProductForm extends Base<Data> {
 
   private __uploadTo(createUploadUrl: string, file: File): Promise<string> {
     return uploadImage((href, init) => this._fetch(href, init), createUploadUrl, file);
-  }
-
-  /**
-   * Creates a variant for every combination of the saved options that has
-   * none yet, through `fx:generate_variants`, and reloads the variants.
-   * Resolves with how many were created; rejects with the API's message.
-   *
-   * @param skuPattern Such as `{parent}-{size}-{color}`. The API's default without it.
-   */
-  async generateVariants(skuPattern?: string): Promise<number> {
-    const href = this.data?._links['fx:generate_variants']?.href;
-    if (!href) throw new Error('This product has no fx:generate_variants link.');
-
-    let result: { _embedded?: { 'fx:products'?: Data[] } };
-    try {
-      result = await this._fetch(href, {
-        method: 'POST',
-        body: JSON.stringify(skuPattern ? { sku_pattern: skuPattern } : {}),
-      });
-    } catch (err) {
-      let message = '';
-      if (err instanceof Response) {
-        const body = await err.json().catch(() => null);
-        message = body?._embedded?.['fx:errors']?.[0]?.message ?? '';
-      }
-      throw new Error(message);
-    }
-
-    // A standalone becomes a parent, and its variant count changes.
-    this.refresh();
-    this.__shareVariantsChanged();
-
-    this.generatedCount = result._embedded?.['fx:products']?.length ?? 0;
-    return this.generatedCount;
   }
 
   // Validation runs inside the state machine, so this reads only the form it's given and fields.

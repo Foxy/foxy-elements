@@ -161,8 +161,6 @@ export interface Product extends Graph {
     'fx:product_logs': ProductLogs;
     'fx:product_collection': import('../ProductCollectionForm/types').ProductCollection;
     'fx:parent_product': Product;
-    /** Present on a product with options. */
-    'fx:generate_variants'?: any;
     /** Present only when the token may upload images. */
     'fx:create_upload_url'?: any;
   };
