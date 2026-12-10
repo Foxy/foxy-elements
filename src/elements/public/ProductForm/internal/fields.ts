@@ -150,7 +150,7 @@ export function parseWeight(value: string): number | string | undefined {
  * copy: its mistake shows under it, since the form's own checks don't see the copy.
  */
 export function summaryText(params: {
-  /** The text namespace of its clear button, since it infers nothing: see `disabled`. */
+  /** The text namespace of its clear button. The row has no `infer`, so it gets one here. */
   ns: string;
   label: string;
   placeholder: string;
