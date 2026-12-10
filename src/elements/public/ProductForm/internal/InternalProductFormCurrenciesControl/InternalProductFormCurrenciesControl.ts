@@ -104,10 +104,11 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
   private __query = '';
 
   renderControl(): TemplateResult {
+    if (!this.__visible) return html``;
+
     const locked = this.disabled || this.readonly;
     const pricing = effectivePricing(this.__own, this.inherited);
     const summary = summarize(pricing?.prices) || savedCodes(pricing).join(', ');
-    if (!this.__shown) return html``;
 
     return html`
       <div class="leading-xs">
@@ -157,7 +158,7 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
       });
     }
 
-    this.toggleAttribute('data-empty', !this.__shown);
+    this.toggleAttribute('data-empty', !this.__visible);
   }
 
   /** Loads every page while the dialog is open, showing each as it arrives, so that a saved currency no template set sells in can be told. */
@@ -187,10 +188,15 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
     return !!source?.done && !source.codes.includes(code) && code !== this.currencyCode;
   }
 
-  /** Closes the panel without closing the dialog, and moves back to the button that opened it. */
-  private async __stopPicking() {
+  /** Closes the panel for adding a currency and clears its search. */
+  private __closePicker() {
     this.__picking = false;
     this.__query = '';
+  }
+
+  /** Closes the panel without closing the dialog, and moves back to the button that opened it. */
+  private async __stopPicking() {
+    this.__closePicker();
     await focusInDialog(this, this.__dialog, '[data-testid="currency-add"]');
   }
 
@@ -205,8 +211,7 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
     const rows = this.__rows;
     if (!rows) return;
     this.__rows = [...rows, { code, price: '', list: '', added: true }];
-    this.__picking = false;
-    this.__query = '';
+    this.__closePicker();
     await this.updateComplete;
     const dialog = this.__dialog;
     await dialog?.updateComplete;
@@ -411,8 +416,7 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
     // A product that sets no pricing shows what it inherits as placeholders, on empty fields.
     const owns = ownsPricing(own);
     this.__tried = false;
-    this.__picking = false;
-    this.__query = '';
+    this.__closePicker();
     this.__isOpen = true;
     void this.__loadAll();
     this.__rows = savedCodes(effectivePricing(own, this.inherited)).map(code => ({
@@ -437,8 +441,7 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
     this.__isOpen = false;
     this.__rows = null;
     this.__tried = false;
-    this.__picking = false;
-    this.__query = '';
+    this.__closePicker();
     if (cancelled || !rows) return;
 
     const own = this.__own;
@@ -459,7 +462,7 @@ export class InternalProductFormCurrenciesControl extends InternalControl {
   }
 
   /** Whether the row has something to say: saved prices, or a currency to add. */
-  private get __shown(): boolean {
+  private get __visible(): boolean {
     return this.__found || savedCodes(effectivePricing(this.__own, this.inherited)).length > 0;
   }
 
