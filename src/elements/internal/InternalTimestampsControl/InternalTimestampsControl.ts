@@ -25,13 +25,13 @@ export class InternalTimestampsControl extends InternalControl {
           key="date"
         >
         </foxy-i18n>
-        ${modified === null || modified === undefined
-          ? ''
-          : html`
+        ${modified
+          ? html`
               <span>&bull;</span>
               <foxy-i18n infer="" key="date_modified"></foxy-i18n>
               <foxy-i18n .options=${{ value: modified }} infer="" key="date"></foxy-i18n>
-            `}
+            `
+          : ''}
       </p>
     `;
   }
