@@ -39,10 +39,10 @@ import {
   enterSaves,
   errorAt,
   focusInput,
-  isShown,
   summaryText,
   withField,
   withLeftField,
+  withShown,
   withTrimmedAmounts,
 } from '../fields';
 
@@ -1080,7 +1080,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
     const wrong = validateOptions(withNames(this.__withValue()), this.modifierNames).some(
       e => e.path === path || e.path.startsWith(`${path}.`)
     );
-    if (wrong && !isShown(path, this.__shown)) this.__shown = [...this.__shown, path];
+    if (wrong) this.__shown = withShown(this.__shown, path);
     return !wrong;
   }
 

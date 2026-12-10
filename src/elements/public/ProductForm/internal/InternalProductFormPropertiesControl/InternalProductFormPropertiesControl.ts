@@ -5,7 +5,7 @@ import type { ProductForm } from '../../ProductForm';
 import { InternalControl } from '../../../../internal/InternalControl/InternalControl';
 import { ResponsiveMixin } from '../../../../../mixins/responsive';
 import { addRow, productFormDialog, removeButton, swipeRow } from '../rows';
-import { editDefinition, enterSaves, errorAt, isShown, leftField, summaryText } from '../fields';
+import { editDefinition, enterSaves, errorAt, leftField, summaryText, withShown } from '../fields';
 import { rowStyles } from '../styles';
 import { html } from 'lit-element';
 
@@ -299,7 +299,7 @@ export class InternalProductFormPropertiesControl extends ResponsiveMixin(Intern
 
   private readonly __handleFocusOut = (evt: Event) => {
     const field = leftField(evt)?.split('.')[0];
-    if (field && !isShown(field, this.__shown)) this.__shown = [...this.__shown, field];
+    if (field) this.__shown = withShown(this.__shown, field);
   };
 
   private get __dialog(): InternalProductFormDialog | null {

@@ -30,8 +30,12 @@ export function withLeftField(evt: Event, shown: string[]): string[] {
   const path = leftField(evt);
   if (!path) return shown;
   const paths = path.endsWith('.label') ? [path, path.replace(/\.label$/, '.name')] : [path];
-  const added = paths.filter(p => !isShown(p, shown));
-  return added.length ? [...shown, ...added] : shown;
+  return paths.reduce(withShown, shown);
+}
+
+/** `shown` with `path`, or `shown` itself when it has it already. */
+export function withShown(shown: string[], path: string): string[] {
+  return isShown(path, shown) ? shown : [...shown, path];
 }
 
 /**

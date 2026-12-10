@@ -28,11 +28,11 @@ import {
   enterSaves,
   errorAt,
   focusInput,
-  isShown,
   parseWeight,
   summaryText,
   withField,
   withLeftField,
+  withShown,
   withTrimmedAmounts,
 } from '../fields';
 
@@ -824,7 +824,7 @@ export class InternalProductFormModifiersControl extends InternalControl {
     const index = this.__valueIndex ?? (this.__draft?.values ?? []).length;
     const path = `modifiers.${this.__draftPosition}.values.${index}`;
     const wrong = this.__draftErrors().some(e => e.path === path || e.path.startsWith(`${path}.`));
-    if (wrong && !isShown(path, this.__shown)) this.__shown = [...this.__shown, path];
+    if (wrong) this.__shown = withShown(this.__shown, path);
     return !wrong;
   }
 
