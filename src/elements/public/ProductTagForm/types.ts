@@ -12,9 +12,8 @@ import type { Product } from '../ProductForm/types';
 // ProductTag graph
 // =============================================================================
 //
-// Each tag is its own API sub-resource (POST to create, DELETE to remove).
-// Not a string array on the product definition — see ProductForm/InternalAsyncListControl
-// usage. Chip visual is the responsibility of ProductTagCard.
+// Each tag is its own API sub-resource (POST to create, DELETE to remove), not a string array
+// on the product definition.
 
 export interface ProductTags extends Graph {
   curie: 'fx:product_tags';
