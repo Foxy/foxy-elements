@@ -21,6 +21,7 @@ import {
   DEFAULT_LOW_STOCK_THRESHOLD,
   STOCK_COLORS,
   collectionTree,
+  compiledOrOwn,
   formatPriceRange,
   groupProducts,
   groupType,
@@ -60,7 +61,7 @@ const FACT_CHANCE = 0.01;
 
 /** The URL of a product's first image, its own or inherited. */
 function imageOf(product: Product): string {
-  return (product.compiled_definition?.images ?? product.definition?.images)?.[0]?.src || '';
+  return compiledOrOwn(product, 'images')?.[0]?.src || '';
 }
 
 // Storage can be missing or refuse access; the columns then last until the page is left.

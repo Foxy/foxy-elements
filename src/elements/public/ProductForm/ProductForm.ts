@@ -32,7 +32,6 @@ import {
   validateOptions,
 } from './catalog';
 import {
-  compiledOrOwn,
   inheritedCategory,
   inheritedDefinition,
   inheritedModifiers,
@@ -62,6 +61,7 @@ import { html, svg } from 'lit-html';
 import {
   DEFAULT_LOW_STOCK_THRESHOLD,
   collectionTree,
+  compiledOrOwn,
   loadAll,
   loadAllProducts,
 } from '../ProductList/listing';

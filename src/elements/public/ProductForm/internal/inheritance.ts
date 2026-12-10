@@ -1,6 +1,7 @@
 import type { Data, ProductDefinition, ProductModifier } from '../types';
 
 import { isRemoval, mergeModifiers } from '../catalog';
+import { compiledOrOwn } from '../../ProductList/listing';
 
 /** Fields the API replaces as one when a product sets any of them. */
 const PRICING_GROUP = ['price', 'list_price', 'prices', 'list_prices'];
@@ -11,14 +12,6 @@ const PRICING_GROUP = ['price', 'list_price', 'prices', 'list_prices'];
  */
 export function inheritedDefinition(parent: Data | null): ProductDefinition | undefined {
   return (parent?.compiled_definition ?? parent?.definition) as ProductDefinition | undefined;
-}
-
-/** A field of the compiled definition, or of the product's own when the compiled one lacks it. */
-export function compiledOrOwn<K extends keyof ProductDefinition>(
-  data: Data | null,
-  key: K
-): ProductDefinition[K] | undefined {
-  return data?.compiled_definition?.[key] ?? data?.definition?.[key];
 }
 
 /** The modifiers a product inherits from `parent`, its parent or template. */

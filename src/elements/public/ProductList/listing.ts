@@ -1,4 +1,4 @@
-import type { Data } from '../ProductForm/types';
+import type { Data, ProductDefinition } from '../ProductForm/types';
 
 import { getResourceId } from '@foxy.io/sdk/core';
 
@@ -54,6 +54,14 @@ export function productId(product: Data): number {
   return Number(getResourceId(product._links.self.href));
 }
 
+/** A field of the compiled definition, or of the product's own when the compiled one lacks it. */
+export function compiledOrOwn<K extends keyof ProductDefinition>(
+  data: Data | null,
+  key: K
+): ProductDefinition[K] | undefined {
+  return data?.compiled_definition?.[key] ?? data?.definition?.[key];
+}
+
 /** The name with inheritance applied, or an empty string for a product without one. */
 export function productName(product: Data): string {
   return product.compiled_definition?.name || product.definition?.name || '';
@@ -74,7 +82,7 @@ export function productLabel(product: Data | null | undefined): string {
 /** A variant's option values as "S / Black", in the order its parent declares the options. */
 export function variantLabel(parent: Data | null, variant: Data): string {
   const values = variant.option_values ?? {};
-  const options = parent?.compiled_definition?.options ?? parent?.definition?.options ?? [];
+  const options = compiledOrOwn(parent, 'options') ?? [];
   const names = options.length ? options.map(option => option.name) : Object.keys(values);
   const labels = names
     .filter(name => values[name] !== undefined)
@@ -129,10 +137,10 @@ export function variantPrice(parent: Data, variant: Data): number | null {
   const own = toNumber(variant.definition?.price);
   if (own !== null) return own;
 
-  const base = toNumber(parent.compiled_definition?.price ?? parent.definition?.price);
+  const base = toNumber(compiledOrOwn(parent, 'price'));
   if (base === null) return null;
 
-  const options = parent.compiled_definition?.options ?? parent.definition?.options ?? [];
+  const options = compiledOrOwn(parent, 'options') ?? [];
   const values = variant.option_values ?? {};
   let price = base;
   for (const option of options) {
@@ -147,7 +155,7 @@ export function variantPrice(parent: Data, variant: Data): number | null {
 export function priceRange(group: ProductGroup): [number, number] | null {
   const prices = group.variants.length
     ? group.variants.map(variant => variantPrice(group.product, variant))
-    : [toNumber(group.product.compiled_definition?.price ?? group.product.definition?.price)];
+    : [toNumber(compiledOrOwn(group.product, 'price'))];
   const known = prices.filter((price): price is number => price !== null);
   if (!known.length) return null;
   return [Math.min(...known), Math.max(...known)];

@@ -2,7 +2,7 @@ import type { CSSResultArray, PropertyDeclarations, TemplateResult } from 'lit-e
 import type { Data, ProductModifier } from '../../types';
 
 import { InternalControl } from '../../../../internal/InternalControl/InternalControl';
-import { variantLabel } from '../../../ProductList/listing';
+import { compiledOrOwn, variantLabel } from '../../../ProductList/listing';
 import { isRemoval } from '../../catalog';
 import { css, html } from 'lit-element';
 
@@ -87,8 +87,7 @@ export class InternalProductFormStorefrontControl extends InternalControl {
     const kind = kinds.includes(this.__kind) ? this.__kind : 'link';
     const addsOneSku = kind === 'link' || kind === 'button';
     const needsVariant = addsOneSku && this.variants.length > 0;
-    const hasOptions = !!(product.compiled_definition?.options ?? product.definition?.options)
-      ?.length;
+    const hasOptions = !!compiledOrOwn(product, 'options')?.length;
     const variant = this.variants.find(v => v.sku === this.__variant);
     const sku = needsVariant ? variant?.sku : product.sku;
     const cantAdd = addsOneSku && !this.variants.length && hasOptions && !isVariant;
