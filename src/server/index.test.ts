@@ -39,6 +39,15 @@ describe('server', () => {
 
   describe('products', () => {
     const url = 'https://demo.api/hapi/products';
+    let router = createRouter();
+    // Runs requests against one router, so a change made by one is seen by the next.
+    const run = (u: string, init?: RequestInit) =>
+      (router.handleRequest(new Request(u, init)) as HandleResult).handlerPromise;
+
+    beforeEach(() => {
+      router = createRouter();
+    });
+
     const json = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) });
     const options = (color: string[], extra: string[] = []) => [
       { name: 'color', values: color.map(value => ({ value })) },
@@ -58,20 +67,12 @@ describe('server', () => {
     });
 
     it('patches a product with the changes it is sent', async () => {
-      const router = createRouter();
-      const run = (u: string, init?: RequestInit) =>
-        (router.handleRequest(new Request(u, init)) as HandleResult).handlerPromise;
-
       const patched = await run(`${url}/1`, json('PATCH', { sku: 'X' }));
       expect(patched.status).to.equal(200);
       expect((await (await run(`${url}/1`)).json()).sku).to.equal('X');
     });
 
     it('deletes the variants that use a removed option value', async () => {
-      const router = createRouter();
-      const run = (u: string, init?: RequestInit) =>
-        (router.handleRequest(new Request(u, init)) as HandleResult).handlerPromise;
-
       const patched = await run(
         `${url}/1`,
         json('PATCH', { definition: { options: options(['Blue', 'Natural']) } })
