@@ -321,7 +321,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
                       void this.__moveOption(from, to);
                     }}
                   >
-                    ${options.map((option, index) => {
+                    ${options.map((_, index) => {
                       const mistake = errors.find(e => e.path.startsWith(`options.${index}.`));
                       const shown = mistake ? error(mistake.path) : undefined;
                       return this.__renderOptionChip(names[index], index, locked, shown);
