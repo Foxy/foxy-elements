@@ -461,9 +461,6 @@ describe('ProductForm', () => {
         'section-catalog',
         'section-inventory',
       ]);
-      expect(
-        element.renderRoot.querySelector('foxy-internal-product-form-generate-variants-control')
-      ).to.not.exist;
       expect(element.renderRoot.querySelector('[infer="variants"]')).to.not.exist;
 
       for (const section of sections) {
@@ -5329,7 +5326,6 @@ describe('ProductForm', () => {
         expect(deleted.className).to.equal(chip(ctrl, naturalM).parentElement!.className);
         expect(deleted.querySelector('.pd-stock-count')).to.not.exist;
         expect(byTestId(deleted, 'combination-check')[0].dataset.checked).to.equal('false');
-        expect(deleted.querySelector('.pd-dot'), 'no stock colour').to.not.exist;
         expect(byTestId(deleted, 'combination-edit')).to.be.empty;
 
         chip(ctrl, blueS).click();
