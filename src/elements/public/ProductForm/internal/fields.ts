@@ -50,10 +50,20 @@ export function errorAt(
   };
 }
 
+/** Whether a field is empty: nothing, a blank string, a number that isn't one, or an empty list or object. */
+function isEmptyValue(value: unknown): boolean {
+  return (
+    value === undefined ||
+    value === null ||
+    value === '' ||
+    (typeof value === 'number' && !Number.isFinite(value)) ||
+    (typeof value === 'object' && !Object.keys(value as Record<string, unknown>).length)
+  );
+}
+
 /**
- * Sets a field of the form's definition, or removes it when it's empty, which is what makes
- * the product inherit it again. Empty is nothing, a blank string, a number that isn't one, or
- * an empty list or object.
+ * Sets a field of the form's definition, or removes it when it's empty (`isEmptyValue`), which
+ * is what makes the product inherit it again.
  */
 export function editDefinition(
   form: { form: Partial<Data>; edit(changes: Partial<Data>): void } | null,
@@ -62,13 +72,7 @@ export function editDefinition(
 ): void {
   if (!form) return;
   const definition = { ...(form.form.definition as ProductDefinition | undefined) };
-  const empty =
-    value === undefined ||
-    value === null ||
-    value === '' ||
-    (typeof value === 'number' && !Number.isFinite(value)) ||
-    (typeof value === 'object' && !Object.keys(value as Record<string, unknown>).length);
-  if (empty) delete definition[key];
+  if (isEmptyValue(value)) delete definition[key];
   else (definition as Record<string, unknown>)[key] = value;
   form.edit({ definition } as Partial<Data>);
 }
@@ -89,12 +93,7 @@ export function editPricing(
   const hasPrice = price !== undefined && price !== null && price !== '';
   const own = form.form.definition as ProductDefinition | undefined;
   // Clearing a field that is already empty sets nothing, so it takes nothing either.
-  const sets =
-    value !== undefined &&
-    value !== null &&
-    value !== '' &&
-    !(typeof value === 'number' && !Number.isFinite(value)) &&
-    !(typeof value === 'object' && !Object.keys(value as Record<string, unknown>).length);
+  const sets = !isEmptyValue(value);
   if (key !== 'price' && sets && hasPrice && !ownsPricing(own))
     editDefinition(form, 'price', price);
   editDefinition(form, key, value);
