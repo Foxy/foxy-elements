@@ -1,7 +1,6 @@
 {
   "intro": "Every item that holds stock: standalone products and variants. Change one product's counts, then save it.",
   "threshold": "Low stock is {{count}} or fewer",
-  "threshold_plural": "Low stock is {{count}} or fewer",
   "threshold_off": "Nothing counts as low stock",
   "threshold_change": "Change",
   "threshold_label": "Low stock is this many or fewer",

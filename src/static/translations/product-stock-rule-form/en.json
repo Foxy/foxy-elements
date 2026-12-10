@@ -54,17 +54,7 @@
                 "loading_busy": "Loading",
                 "loading_empty": "No data",
                 "loading_error": "Unknown error"
-              },
-              "price": "{{amount, price}}",
-              "type_template": "Template",
-              "starting_stock": "Starting stock: {{count}}",
-              "hidden": "Hidden",
-              "stock_in_stock": "{{count}} in stock",
-              "stock_low_stock": "{{count}} left",
-              "stock_out_of_stock": "Out of stock",
-              "stock_untracked": "Not tracked",
-              "variant_count": "{{count}} variant",
-              "variant_count_plural": "{{count}} variants"
+              }
             }
           }
         }
