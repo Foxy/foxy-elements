@@ -176,11 +176,7 @@ export class InternalProductFormImagesControl extends InternalControl {
           border-radius: var(--lumo-border-radius);
         }
 
-        /* A file being uploaded or waiting for the save: faded, with what is happening. */
-        .pd-tile.pd-pending img {
-          opacity: 0.6;
-        }
-
+        /* A file being uploaded or waiting for the save: a spinner over its faded preview. */
         .pd-tile .pd-spinner {
           position: absolute;
           top: 50%;
@@ -967,19 +963,15 @@ export class InternalProductFormImagesControl extends InternalControl {
   }
 
   /** A file being uploaded: its local preview, its name, and whether it is under way. */
-  private __renderPending(
-    pending: { name: string; preview: string; uploading: boolean },
-    state = pending.uploading ? 'uploading' : 'waiting',
-    testid = 'image-pending'
-  ) {
+  private __renderPending(pending: { name: string; preview: string; uploading: boolean }) {
     return html`
-      <div class="pd-image pd-pending" data-testid=${testid} role="status">
+      <div class="pd-image pd-pending" data-testid="image-pending" role="status">
         <div class="pd-open">
           <img src=${pending.preview} alt="" @error=${previewFallback(pending.preview)} />
           <span class="pd-stack">
             <span class="pd-alt" data-testid="image-pending-name">${pending.name}</span>
             <span class="pd-src text-xs text-secondary" data-testid="image-pending-state">
-              ${this.t(state)}
+              ${this.t(pending.uploading ? 'uploading' : 'waiting')}
             </span>
           </span>
           <span

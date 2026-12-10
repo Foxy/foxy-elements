@@ -201,9 +201,6 @@ export class InternalProductFormOptionsControl extends InternalControl {
   /** The position in the form's options of the option the dialog edits; null for a new one. */
   private __origin: number | null = null;
 
-  /** Counts the dialog's openings, so an upload that lands after it closed goes nowhere. */
-  private __session = 0;
-
   /** The position of the option chip being dragged, and of the chip it's over. */
   private __chipFrom: number | null = null;
 
@@ -225,7 +222,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
   /** The position of that value in the option's values; null for a new one. */
   private __valueIndex: number | null = null;
 
-  /** Counts the value dialog's openings, as `__session` does the option dialog's. */
+  /** Counts the value dialog's openings, so an upload that lands after it closed goes nowhere. */
   private __valueSession = 0;
 
   renderControl(): TemplateResult {
@@ -1197,7 +1194,6 @@ export class InternalProductFormOptionsControl extends InternalControl {
   private __start(draft: ProductOption[], editing: number, origin: number | null) {
     this.__commitField();
     this.__setValuesReordering(false);
-    this.__session++;
     this.__draft = draft;
     this.__editing = editing;
     this.__origin = origin;
@@ -1224,7 +1220,6 @@ export class InternalProductFormOptionsControl extends InternalControl {
     const editing = this.__editing;
     this.__draft = null;
     this.__editing = null;
-    this.__session++;
     if (cancelled || !draft || editing === null) return;
     const typed = draft[editing];
     // Text rows keep spaces as typed; the saved name and label don't.

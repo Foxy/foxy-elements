@@ -248,7 +248,6 @@ export class InternalProductFormCombinationsControl extends InternalControl {
       <span class="pd-chip ${on ? 'pd-chip-sold' : ''}">
         <button
           type="button"
-          class="pd-chip-main"
           data-testid="combination"
           data-key=${chip.key}
           data-state=${chip.state}
