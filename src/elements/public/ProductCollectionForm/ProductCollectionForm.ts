@@ -4,6 +4,7 @@ import type { NucleonV8N } from '../NucleonElement/types';
 import type { Data } from './types';
 
 import { TranslatableMixin } from '../../../mixins/translatable';
+import { isImageUrl } from '../ProductForm/catalog';
 import { InternalForm } from '../../internal/InternalForm/InternalForm';
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { getResourceId } from '@foxy.io/sdk/core';
@@ -14,9 +15,6 @@ const NS = 'product-collection-form';
 const Base = TranslatableMixin(InternalForm, NS);
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-
-/** What the API takes as a collection's image: an https URL. */
-const IMAGE_PATTERN = /^https:\/\/[^\s/?#]+\S*$/i;
 
 /** A slug made from a name: "Men’s iPhone Cases" becomes "mens-iphone-cases". */
 const toSlug = (name: string) =>
@@ -50,7 +48,7 @@ export class ProductCollectionForm extends Base<Data> {
       ({ slug }) => !slug || slug.length <= 255 || 'slug:v8n_too_long',
       ({ slug }) => !slug || SLUG_PATTERN.test(slug) || 'slug:v8n_invalid',
       ({ image }) => !image || image.length <= 500 || 'image:v8n_too_long',
-      ({ image }) => !image || IMAGE_PATTERN.test(image) || 'image:v8n_invalid',
+      ({ image }) => !image || isImageUrl(image) || 'image:v8n_invalid',
     ];
   }
 
@@ -89,7 +87,7 @@ export class ProductCollectionForm extends Base<Data> {
 
   renderBody(): TemplateResult {
     const image = this.form.image;
-    const showPreview = !!image && IMAGE_PATTERN.test(image) && image !== this.__failedImage;
+    const showPreview = !!image && isImageUrl(image) && image !== this.__failedImage;
 
     return html`
       ${this.renderHeader()}
