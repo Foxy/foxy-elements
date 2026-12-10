@@ -45,6 +45,11 @@ export function move<T>(list: T[], from: number, to: number): T[] {
   return result;
 }
 
+/** `list` without the item at `index`. */
+export function without<T>(list: T[], index: number): T[] {
+  return list.filter((_, i) => i !== index);
+}
+
 /** How many rows a row slides while the row at `from` is dragged over `over`. */
 function sortShift(index: number, from: number | null, over: number | null): number {
   if (from === null || over === null) return 0;

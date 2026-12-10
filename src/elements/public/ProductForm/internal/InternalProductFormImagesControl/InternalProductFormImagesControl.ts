@@ -6,7 +6,7 @@ import type { CSSResultArray, PropertyDeclarations, TemplateResult } from 'lit-e
 import { InternalControl } from '../../../../internal/InternalControl/InternalControl';
 import { ImageTooLargeError, isImageUrl } from '../../catalog';
 import { ACCEPTED_IMAGE_TYPES, fileDrop, previewFallback, previewImage } from '../images';
-import { GRIP_ICON, inlineIcon, move, startDrag, swipeRow } from '../rows';
+import { GRIP_ICON, inlineIcon, move, startDrag, swipeRow, without } from '../rows';
 import { rowStyles } from '../styles';
 import { classMap } from '../../../../../utils/class-map';
 import { css, html } from 'lit-element';
@@ -772,7 +772,7 @@ export class InternalProductFormImagesControl extends InternalControl {
       removeTestid: 'image-remove',
       removeText: this.t('remove'),
       locked,
-      onRemove: () => this.__changeImages(images.filter((_, i) => i !== index)),
+      onRemove: () => this.__changeImages(without(images, index)),
       content: html`
         <div
           class="pd-image pd-viewing pd-swipe-row"
@@ -867,7 +867,7 @@ export class InternalProductFormImagesControl extends InternalControl {
           data-testid="image-remove"
           aria-label=${this.t('remove_named', { name })}
           title=${this.t('remove')}
-          @click=${() => this.__changeImages(images.filter((_, i) => i !== index))}
+          @click=${() => this.__changeImages(without(images, index))}
         >
           ${inlineIcon('remove', 'image-remove-icon')}
         </button>
@@ -988,7 +988,7 @@ export class InternalProductFormImagesControl extends InternalControl {
 
   private __removeEdited() {
     const index = this.__editing;
-    if (index !== null) this.__changeImages(this.__images.filter((_, i) => i !== index));
+    if (index !== null) this.__changeImages(without(this.__images, index));
     this.__editDialog?.hide();
   }
 

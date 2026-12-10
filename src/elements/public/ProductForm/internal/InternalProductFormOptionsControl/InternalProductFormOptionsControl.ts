@@ -29,6 +29,7 @@ import {
   sortSlotAt,
   sortableRow,
   swipeRow,
+  without,
 } from '../rows';
 import {
   amountRows,
@@ -460,7 +461,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
           aria-label=${this.t('remove_named', { name })}
           title=${this.t('remove_named', { name })}
           ?disabled=${locked}
-          @click=${() => this.__setOptions(this.__options.filter((_, i) => i !== index))}
+          @click=${() => this.__setOptions(without(this.__options, index))}
         >
           ${inlineIcon('remove', 'option-chip-remove-icon')}
         </button>
@@ -723,11 +724,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
                 removeText: this.t('remove'),
                 removeLabel: this.t('remove_named', { name }),
                 locked,
-                onRemove: () =>
-                  this.__setOptionValues(
-                    index,
-                    values.filter((_, i) => i !== valueIndex)
-                  ),
+                onRemove: () => this.__setOptionValues(index, without(values, valueIndex)),
                 content: row,
               });
             })}
@@ -787,7 +784,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
                 this.__draft = null;
                 this.__editing = null;
                 if (origin !== null) {
-                  this.__setOptions(this.__options.filter((_, i) => i !== origin));
+                  this.__setOptions(without(this.__options, origin));
                 }
                 void this.__dialog?.hide(true);
               },
@@ -816,10 +813,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
           onChange: changed => (this.__valueDraft = changed),
           onRemove: () => {
             // Removing doesn't wait for Save, and leaves the dialog nothing to show.
-            this.__setOptionValues(
-              optionIndex,
-              option.values.filter((_, i) => i !== index)
-            );
+            this.__setOptionValues(optionIndex, without(option.values, index));
             this.__valueDraft = null;
             void this.__valueDialog?.hide(true);
           },
@@ -1198,7 +1192,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
       !option.name &&
       !option.label &&
       option.values.every(v => !v.value);
-    this.__setOptions(untouched ? draft.filter((_, i) => i !== editing) : draft);
+    this.__setOptions(untouched ? without(draft, editing) : draft);
   }
 
   /** The options the editor works on: the dialog's while it's open, else the form's. */

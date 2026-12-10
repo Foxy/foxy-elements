@@ -19,6 +19,7 @@ import {
   sortSlotAt,
   sortableRow,
   swipeRow,
+  without,
 } from '../rows';
 import {
   amountRows,
@@ -319,7 +320,7 @@ export class InternalProductFormModifiersControl extends InternalControl {
    * not, is left out by name, which the API reads as "not on this product".
    */
   private __remove(kind: 'own' | 'override' | 'inherited', index: number) {
-    if (kind === 'own') return this.__setOwn(this.__own.filter((_, i) => i !== index));
+    if (kind === 'own') return this.__setOwn(without(this.__own, index));
     const name = kind === 'override' ? this.__own[index]?.name : this.inherited[index]?.name;
     if (!name) return;
     const removal = { name, remove: true as const };
@@ -574,7 +575,7 @@ export class InternalProductFormModifiersControl extends InternalControl {
               removeText: this.t('remove'),
               removeLabel: this.t('remove_named', { name }),
               locked,
-              onRemove: () => setValues(values.filter((_, i) => i !== index)),
+              onRemove: () => setValues(without(values, index)),
               content: row,
             });
           })}
@@ -730,7 +731,7 @@ export class InternalProductFormModifiersControl extends InternalControl {
               onClick: () => {
                 const values = this.__draft?.values ?? [];
                 if (this.__draft) {
-                  this.__draft = { ...this.__draft, values: values.filter((_, i) => i !== index) };
+                  this.__draft = { ...this.__draft, values: without(values, index) };
                 }
                 this.__valueDraft = null;
                 void this.__valueDialog?.hide(true);
