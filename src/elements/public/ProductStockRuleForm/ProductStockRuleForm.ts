@@ -46,6 +46,8 @@ export class ProductStockRuleForm extends Base<Data> {
   /** ISO 4217 code of the store's currency, shown after the prices in the target picker. */
   currencyCode: string | null = null;
 
+  private __targetLoaderId = 'targetLoader';
+
   // The picker works in hrefs; the rule stores target_product_id. A product's
   // href is /products/{id} beside /stores/{id}.
   private readonly __targetGetValue = () => {
@@ -89,9 +91,9 @@ export class ProductStockRuleForm extends Base<Data> {
     return html`
       <foxy-nucleon
         infer=""
-        hidden
+        class="hidden"
         href=${ifDefined(this.data?._links['fx:target_product']?.href)}
-        id="targetLoader"
+        id=${this.__targetLoaderId}
         @update=${() => this.requestUpdate()}
       >
       </foxy-nucleon>
@@ -129,6 +131,6 @@ export class ProductStockRuleForm extends Base<Data> {
 
   private get __target() {
     type Loader = NucleonElement<ProductData>;
-    return this.renderRoot.querySelector<Loader>('#targetLoader')?.data;
+    return this.renderRoot.querySelector<Loader>(`#${this.__targetLoaderId}`)?.data;
   }
 }

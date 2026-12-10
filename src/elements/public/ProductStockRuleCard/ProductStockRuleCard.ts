@@ -27,7 +27,7 @@ export class ProductStockRuleCard extends Base<Data> {
       <foxy-nucleon
         infer=""
         class="hidden"
-        href=${ifDefined(this.data?._links['fx:target_product'].href)}
+        href=${ifDefined(this.data?._links['fx:target_product']?.href)}
         id=${this.__targetLoaderId}
         @update=${() => this.requestUpdate()}
       >
