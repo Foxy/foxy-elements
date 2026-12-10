@@ -64,6 +64,7 @@ import {
   compiledOrOwn,
   loadAll,
   loadAllProducts,
+  productName,
 } from '../ProductList/listing';
 import { formStyles } from './internal/styles';
 
@@ -501,7 +502,7 @@ export class ProductForm extends Base<Data> {
       const isTemplate = this.form.product_type === 'template';
       return isTemplate ? { ...options, context: 'new_template' } : options;
     }
-    const name = data.compiled_definition?.name || data.definition?.name || '';
+    const name = productName(data);
     const sku = data.sku || '';
     const context = name && sku ? 'name_sku' : name ? 'name' : sku ? 'sku' : 'existing';
     return { ...options, name, sku, context };
