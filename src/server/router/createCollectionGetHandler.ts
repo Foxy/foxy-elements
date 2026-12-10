@@ -31,19 +31,20 @@ export function createCollectionGetHandler(router: Router, dataset: Dataset) {
       return filtersAsArray.every(([field, value]) => {
         // As in the API: `a=x|b=y` matches either, `*` is any text, and
         // `field:not=value` matches every value but that one.
-        const [first, ...others] = value.split('|');
-        const clauses = [
-          [field, first],
-          ...others.map(o => (o.includes('=') ? o.split(/=(.*)/s, 2) : [field, o])),
-        ];
-        return clauses.some(([field, value]) => {
-          const not = field.endsWith(':not');
-          const path = (not ? field.slice(0, -4) : field)
+        const clauses = value
+          .split('|')
+          .map((part, i) =>
+            i > 0 && part.includes('=') ? part.split(/=(.*)/s, 2) : [field, part]
+          );
+
+        return clauses.some(([clauseField, clauseValue]) => {
+          const not = clauseField.endsWith(':not');
+          const path = (not ? clauseField.slice(0, -4) : clauseField)
             .split(':')
             .map((v, i, a) => (i === a.length - 1 ? v : `_embedded['fx:${v}']`))
             .join('.');
 
-          return matches(get(doc, path), value) !== not;
+          return matches(get(doc, path), clauseValue) !== not;
         });
       });
     });
