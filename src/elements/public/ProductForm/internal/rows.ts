@@ -43,8 +43,8 @@ export function move<T>(list: T[], from: number, to: number): T[] {
   return result;
 }
 
-/** As with images: how many rows a row slides while the row at `from` is dragged over `over`. */
-export function sortShift(index: number, from: number | null, over: number | null): number {
+/** How many rows a row slides while the row at `from` is dragged over `over`. */
+function sortShift(index: number, from: number | null, over: number | null): number {
   if (from === null || over === null) return 0;
   if (index === from) return over - from;
   if (from < index && index <= over) return -1;
