@@ -137,7 +137,7 @@ export class ItemForm extends TranslatableMixin(InternalForm, 'item-form')<Data>
       <a
         data-testid="download-link"
         target="_blank"
-        class="text-primary font-medium cursor-pointer hover-underline rounded-sm focus-outline-none focus-ring-2 focus-ring-primary-50"
+        class=${linkClass}
         href=${ifDefined(downloadUrl)}
         rel="noopener noreferrer"
       >
