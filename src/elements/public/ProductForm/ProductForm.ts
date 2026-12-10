@@ -558,10 +558,10 @@ export class ProductForm extends Base<Data> {
         // The list draws its own title, as images do, so Reorder can sit on its line.
         false
       )}
-      ${storeHost && this.data && !isTemplate && !this.hiddenSelector.matches('storefront', true)
-        ? this.__renderSection(
+      ${storeHost && this.data && !isTemplate
+        ? this.__renderUnlessHidden(
             'storefront',
-            html`
+            () => html`
               <foxy-internal-product-form-storefront-control
                 infer="storefront"
                 host=${storeHost}
@@ -589,67 +589,61 @@ export class ProductForm extends Base<Data> {
       ${isVariant || isTemplate ? '' : this.__renderSection('variants', this.__renderVariants())}
       ${this.__renderSection('catalog', this.__renderCatalog(), !this.__isNewProduct)}
       ${this.__renderSection('inventory', renderInventory(this, this.__inherited))}
-      ${this.hiddenSelector.matches('stock-rules', true)
-        ? ''
-        : this.__renderSection(
-            'stock-rules',
-            // The list draws its own title, count and Add button, collapsed until opened.
-            html`
-              <foxy-internal-async-list-control
-                layout="details"
-                infer="stock-rules"
-                create-icon
-                first=${ifDefined(this.data?._links['fx:product_stock_rules']?.href)}
-                item="foxy-product-stock-rule-card"
-                form="foxy-product-stock-rule-form"
-                .formProps=${{
-                  'products': this.__productsHref,
-                  '.currencyCode': this.currencyCode,
-                }}
-                alert
-              >
-              </foxy-internal-async-list-control>
-            `,
-            false
-          )}
-      ${this.hiddenSelector.matches('transactions', true)
-        ? ''
-        : this.__renderSection(
-            'transactions',
-            // The orders this product was bought in, newest first.
-            html`
-              <foxy-internal-async-list-control
-                infer="transactions"
-                first=${ifDefined(this.__transactionsHref)}
-                limit="5"
-                item="foxy-transaction-card"
-                hide-delete-button
-                .getPageHref=${this.getTransactionPageHref}
-                .filters=${this.__transactionsFilters}
-                .extendFilter=${this.__orderTransactions}
-              >
-              </foxy-internal-async-list-control>
-            `,
-            false
-          )}
-      ${this.hiddenSelector.matches('logs', true)
-        ? ''
-        : this.__renderSection(
-            'logs',
-            // What happened to the product, newest first.
-            html`
-              <foxy-internal-async-list-control
-                infer="logs"
-                limit="5"
-                first=${ifDefined(this.data?._links['fx:product_logs']?.href)}
-                item="foxy-product-log-card"
-                .filters=${this.__logsFilters}
-                .extendFilter=${this.__orderLogs}
-              >
-              </foxy-internal-async-list-control>
-            `,
-            false
-          )}
+      ${this.__renderUnlessHidden(
+        'stock-rules',
+        // The list draws its own title, count and Add button, collapsed until opened.
+        () => html`
+          <foxy-internal-async-list-control
+            layout="details"
+            infer="stock-rules"
+            create-icon
+            first=${ifDefined(this.data?._links['fx:product_stock_rules']?.href)}
+            item="foxy-product-stock-rule-card"
+            form="foxy-product-stock-rule-form"
+            .formProps=${{
+              'products': this.__productsHref,
+              '.currencyCode': this.currencyCode,
+            }}
+            alert
+          >
+          </foxy-internal-async-list-control>
+        `,
+        false
+      )}
+      ${this.__renderUnlessHidden(
+        'transactions',
+        // The orders this product was bought in, newest first.
+        () => html`
+          <foxy-internal-async-list-control
+            infer="transactions"
+            first=${ifDefined(this.__transactionsHref)}
+            limit="5"
+            item="foxy-transaction-card"
+            hide-delete-button
+            .getPageHref=${this.getTransactionPageHref}
+            .filters=${this.__transactionsFilters}
+            .extendFilter=${this.__orderTransactions}
+          >
+          </foxy-internal-async-list-control>
+        `,
+        false
+      )}
+      ${this.__renderUnlessHidden(
+        'logs',
+        // What happened to the product, newest first.
+        () => html`
+          <foxy-internal-async-list-control
+            infer="logs"
+            limit="5"
+            first=${ifDefined(this.data?._links['fx:product_logs']?.href)}
+            item="foxy-product-log-card"
+            .filters=${this.__logsFilters}
+            .extendFilter=${this.__orderLogs}
+          >
+          </foxy-internal-async-list-control>
+        `,
+        false
+      )}
       ${this.__isNewProduct ? this.__renderNewProductNote() : ''} ${super.renderBody()}
 
       <foxy-internal-product-form-dialog
@@ -1448,13 +1442,8 @@ export class ProductForm extends Base<Data> {
     return WEIGHT_UNITS[this.__categoryUnits.get(code) ?? ''] ?? null;
   }
 
-  /** The general section goes without a title: it is the product itself. */
-  private __renderSection(
-    key: SectionKey,
-    body: TemplateResult,
-    titled = true,
-    described = titled
-  ) {
+  /** A section of the form; `titled` false leaves out its title and description. */
+  private __renderSection(key: SectionKey, body: TemplateResult, titled = true) {
     return html`
       <foxy-internal-summary-control
         infer=""
@@ -1462,11 +1451,16 @@ export class ProductForm extends Base<Data> {
         class="pd-section ${this.hiddenSelector.matches(key, true) ? 'pd-section-hidden' : ''}"
         data-testid="section-${key}"
         label=${titled ? this.t(`sections.${key}.title`) : ''}
-        helper-text=${described ? this.t(`sections.${key}.description`) : ''}
+        helper-text=${titled ? this.t(`sections.${key}.description`) : ''}
       >
         ${body}
       </foxy-internal-summary-control>
     `;
+  }
+
+  /** A section whose body isn't built at all while it's hidden. */
+  private __renderUnlessHidden(key: SectionKey, body: () => TemplateResult, titled = true) {
+    return this.hiddenSelector.matches(key, true) ? '' : this.__renderSection(key, body(), titled);
   }
 
   /** The dialog that asks before a save deletes variants. */
