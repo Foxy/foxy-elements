@@ -119,7 +119,6 @@ export class ProductForm extends Base<Data> {
       storefrontElementsHref: { attribute: 'storefront-elements-href' },
       currencyCode: { attribute: 'currency-code' },
       localeCodes: { attribute: 'locale-codes' },
-      getProductPageHref: { attribute: false },
       getTransactionPageHref: { attribute: false },
       getThumbnailUrl: { attribute: false },
       lowStockThreshold: { type: Number, attribute: 'low-stock-threshold' },
@@ -217,9 +216,6 @@ export class ProductForm extends Base<Data> {
    * with the product; set it for a new variant, which has nothing to load yet.
    */
   parentProduct: Data | null = null;
-
-  /** Returns the URL of a product's page for its `self` link, for the link to a variant's own page. */
-  getProductPageHref: ((href: string) => string) | null = null;
 
   /** Returns the URL of a transaction's page for its `self` link, for the Transactions list. */
   getTransactionPageHref: ((href: string) => string) | null = null;
