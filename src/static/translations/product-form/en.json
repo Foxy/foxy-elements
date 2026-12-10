@@ -239,15 +239,6 @@
     "placeholder": "What it is, what it’s made of, how to use it.",
     "helper_text": "Markdown: **bold**, *italic*, lists, links and headings. Shown on product pages."
   },
-  "description-preview": {
-    "label": "Preview",
-    "helper_text": "The description as your product page shows it, in your store's look, with your unsaved changes. Auto makes tabs or an accordion of three or more headings. Description sections changes only this preview: your site uses what its product page snippet sets.",
-    "layout_label": "Description sections",
-    "layout_auto": "Auto",
-    "layout_none": "None",
-    "layout_tabs": "Tabs",
-    "layout_accordion": "Accordion"
-  },
   "images": {
     "label": "Images",
     "add": "Add images",

@@ -8,7 +8,6 @@ import '../../internal/InternalTextControl/index';
 import '../../internal/InternalTextAreaControl/index';
 import '../../internal/InternalForm/index';
 
-import './internal/InternalProductFormDescriptionPreviewControl/index';
 import './internal/InternalProductFormImagesControl/index';
 import './internal/InternalProductFormOptionsControl/index';
 import './internal/InternalProductFormModifiersControl/index';

@@ -1,5 +1,4 @@
 import type { Data, ProductDefinition, ProductModifier } from '../types';
-import type { DescriptionPreview } from './InternalProductFormDescriptionPreviewControl/InternalProductFormDescriptionPreviewControl';
 
 import { isRemoval, mergeModifiers } from '../catalog';
 
@@ -104,20 +103,4 @@ export function inheritedCategory(
   const compiled = data?.compiled_definition?.category_code;
   if (compiled && !data?.definition?.category_code) return { code: compiled, from: 'collection' };
   return null;
-}
-
-/** What the storefront would show: each field the product leaves empty is inherited. */
-export function previewProduct(
-  form: Partial<Data>,
-  parent: Data | null
-): DescriptionPreview['product'] {
-  const own = Object.entries(form.definition ?? {}).filter(([, value]) =>
-    typeof value === 'string' ? value.trim() !== '' : value !== null && value !== undefined
-  );
-  return {
-    sku: form.sku ?? '',
-    product_type: form.product_type ?? 'standalone',
-    definition: { ...inheritedDefinition(parent), ...Object.fromEntries(own) },
-    is_in_stock: true,
-  };
 }

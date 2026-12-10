@@ -36,7 +36,6 @@ import {
   inheritedDefinition,
   inheritedModifiers,
   listPricePlaceholder,
-  previewProduct,
   resetDefinition,
   savedModifiers,
 } from './internal/inheritance';
@@ -106,12 +105,6 @@ const WEIGHT_UNITS: Record<string, string> = { LBS: 'lb', KGS: 'kg' };
  *
  * A product that inherits (a variant from its parent, any other product from a
  * template) shows the inherited values as placeholders for its empty fields.
- *
- * An element in the `description-preview` slot is shown in a collapsible
- * Preview beside the description. While it is open, the form fires
- * `description-preview` events with the product as the storefront would show
- * it, unsaved edits included, and the layout chosen for its sections, for
- * that element to draw.
  *
  * @element foxy-product-form
  * @since 1.62.0
@@ -935,15 +928,6 @@ export class ProductForm extends Base<Data> {
           >
           </foxy-internal-text-area-control>
         </foxy-internal-summary-control>
-        ${this.querySelector(':scope > [slot="description-preview"]')
-          ? html`
-              <foxy-internal-product-form-description-preview-control
-                infer="description-preview"
-                .product=${previewProduct(this.form, this.parentProduct)}
-              >
-              </foxy-internal-product-form-description-preview-control>
-            `
-          : ''}
       </div>
     `;
   }
