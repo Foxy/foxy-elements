@@ -16,7 +16,7 @@ import {
 import { rowStyles } from '../styles';
 import { css, html } from 'lit-element';
 import { repeat } from 'lit-html/directives/repeat';
-import { previewFallback, previewSrc } from '../images';
+import { previewImage } from '../images';
 import {
   addRow,
   focusInDialog,
@@ -1235,14 +1235,7 @@ function withNames(options: ProductOption[]): ProductOption[] {
 
 /** A value's swatch in its row: its image, else its color, else nothing. */
 function swatch(value: ProductOptionValue, form: ProductForm | null) {
-  if (value.image?.src) {
-    return html`<img
-      class="pd-swatch"
-      src=${previewSrc(value.image.src, form?.getThumbnailUrl)}
-      alt=""
-      @error=${previewFallback(value.image.src)}
-    />`;
-  }
+  if (value.image?.src) return previewImage(value.image.src, form, { class: 'pd-swatch' });
   if (value.color) {
     return html`<span class="pd-swatch pd-swatch-color" style="background: ${value.color}"></span>`;
   }

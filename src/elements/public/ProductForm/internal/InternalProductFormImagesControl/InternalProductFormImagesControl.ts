@@ -5,7 +5,7 @@ import type { CSSResultArray, PropertyDeclarations, TemplateResult } from 'lit-e
 
 import { InternalControl } from '../../../../internal/InternalControl/InternalControl';
 import { ImageTooLargeError, isImageUrl } from '../../catalog';
-import { ACCEPTED_IMAGE_TYPES, previewFallback, previewSrc } from '../images';
+import { ACCEPTED_IMAGE_TYPES, fileDrop, previewFallback, previewImage } from '../images';
 import { GRIP_ICON, inlineIcon, move, startDrag, swipeRow } from '../rows';
 import { rowStyles } from '../styles';
 import { classMap } from '../../../../../utils/class-map';
@@ -486,8 +486,11 @@ export class InternalProductFormImagesControl extends InternalControl {
     const reorderable = images.length > 1 && !locked;
     // Files dropped on the box upload as those dropped in the add dialog do; an image being
     // reordered is not a file.
-    const takesFiles = (evt: DragEvent) =>
-      canUpload && !full && !!evt.dataTransfer?.types.includes('Files');
+    const boxDrop = fileDrop({
+      accepts: evt => canUpload && !full && !!evt.dataTransfer?.types.includes('Files'),
+      setOver: over => (this.__filesOver = over),
+      onFiles: files => this.__takeFiles(files),
+    });
     // While an image is dragged, the tiles show the order a drop there would give.
     const from = this.__dragFrom;
     const over = this.__dragOver;
@@ -504,27 +507,10 @@ export class InternalProductFormImagesControl extends InternalControl {
         <div
           class="leading-xs grid gap-xs ${this.__filesOver ? 'pd-files-over' : ''}"
           data-testid="images-drop"
-          @dragenter=${(evt: DragEvent) => {
-            if (!takesFiles(evt)) return;
-            evt.preventDefault();
-            this.__filesOver = true;
-          }}
-          @dragover=${(evt: DragEvent) => {
-            if (!takesFiles(evt)) return;
-            evt.preventDefault();
-            if (evt.dataTransfer) evt.dataTransfer.dropEffect = 'copy';
-          }}
-          @dragleave=${(evt: DragEvent) => {
-            // Leaving for a tile inside the box is still over the box.
-            const to = evt.relatedTarget as Node | null;
-            if (!to || !(evt.currentTarget as Node).contains(to)) this.__filesOver = false;
-          }}
-          @drop=${(evt: DragEvent) => {
-            if (!takesFiles(evt)) return;
-            evt.preventDefault();
-            this.__filesOver = false;
-            this.__takeFiles(evt.dataTransfer?.files);
-          }}
+          @dragenter=${boxDrop.dragenter}
+          @dragover=${boxDrop.dragover}
+          @dragleave=${boxDrop.dragleave}
+          @drop=${boxDrop.drop}
         >
           <p class="text-m text-body mb-xs" data-testid="images-title" ?hidden=${!title}>
             ${title}
@@ -580,7 +566,11 @@ export class InternalProductFormImagesControl extends InternalControl {
 
   /** Upload files, or add an image by its URL: the body of the add dialog. */
   private __renderAddDialogBody(canUpload: boolean) {
-    const hasFiles = (evt: DragEvent) => !!evt.dataTransfer?.types.includes('Files');
+    const zoneDrop = fileDrop({
+      accepts: evt => !!evt.dataTransfer?.types.includes('Files'),
+      setOver: over => (this.__dropping = over),
+      onFiles: files => this.__takeFiles(files),
+    });
 
     return html`
       <div class="grid gap-m font-lumo">
@@ -596,26 +586,10 @@ export class InternalProductFormImagesControl extends InternalControl {
                 })}
                 style="min-height: 9rem"
                 data-testid="add-images"
-                @dragenter=${(evt: DragEvent) => {
-                  if (!hasFiles(evt)) return;
-                  evt.preventDefault();
-                  this.__dropping = true;
-                }}
-                @dragover=${(evt: DragEvent) => {
-                  if (!hasFiles(evt)) return;
-                  evt.preventDefault();
-                  if (evt.dataTransfer) evt.dataTransfer.dropEffect = 'copy';
-                }}
-                @dragleave=${(evt: DragEvent) => {
-                  // Leaving for a child of the zone is still over the zone.
-                  const to = evt.relatedTarget as Node | null;
-                  if (!to || !(evt.currentTarget as Node).contains(to)) this.__dropping = false;
-                }}
-                @drop=${(evt: DragEvent) => {
-                  evt.preventDefault();
-                  this.__dropping = false;
-                  this.__takeFiles(evt.dataTransfer?.files);
-                }}
+                @dragenter=${zoneDrop.dragenter}
+                @dragover=${zoneDrop.dragover}
+                @dragleave=${zoneDrop.dragleave}
+                @drop=${zoneDrop.drop}
               >
                 <svg
                   class="text-primary"
@@ -776,12 +750,7 @@ export class InternalProductFormImagesControl extends InternalControl {
     locked: boolean
   ) {
     const content = html`
-      <img
-        src=${previewSrc(image.src, (this.nucleon as ProductForm | null)?.getThumbnailUrl)}
-        alt=""
-        draggable="false"
-        @error=${previewFallback(image.src)}
-      />
+      ${previewImage(image.src, this.nucleon as ProductForm | null, { draggable: 'false' })}
       <span class="pd-stack">
         <span class="pd-alt ${image.alt ? '' : 'pd-no-alt'}" data-testid="image-alt">
           ${image.alt || this.t('no_alt')}
@@ -835,14 +804,9 @@ export class InternalProductFormImagesControl extends InternalControl {
     reorderable: boolean
   ) {
     const name = image.alt || this.t('no_alt');
-    const thumbnail = html`
-      <img
-        src=${previewSrc(image.src, (this.nucleon as ProductForm | null)?.getThumbnailUrl)}
-        alt=""
-        draggable="false"
-        @error=${previewFallback(image.src)}
-      />
-    `;
+    const thumbnail = previewImage(image.src, this.nucleon as ProductForm | null, {
+      draggable: 'false',
+    });
 
     if (locked) {
       return html`
