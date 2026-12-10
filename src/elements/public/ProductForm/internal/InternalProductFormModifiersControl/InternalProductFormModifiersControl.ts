@@ -245,13 +245,16 @@ export class InternalProductFormModifiersControl extends InternalControl {
 
   // --- The list ---
 
+  /** What a modifier is called in a row: its display name, else its parameter name. */
+  private __nameOf(modifier: ProductModifier): string {
+    return modifier.label || modifier.name || this.t('new_modifier');
+  }
+
   /** A row's title and summary, such as "Gift wrap  Choice: No thanks, Wrap it (+4.50)". */
   private __renderTitle(modifier: ProductModifier) {
     return html`
       <span class="pd-stack">
-        <span class="truncate" data-testid="modifier-title">
-          ${modifier.label || modifier.name || this.t('new_modifier')}
-        </span>
+        <span class="truncate" data-testid="modifier-title"> ${this.__nameOf(modifier)} </span>
         <span class="text-s text-secondary truncate" data-testid="modifier-summary">
           ${this.__summary(modifier)}
         </span>
@@ -272,7 +275,7 @@ export class InternalProductFormModifiersControl extends InternalControl {
     const kind = row.kind;
     // Own and changed ones by their place in the product's own; inherited by theirs.
     const index = row.kind === 'inherited' ? this.inherited.indexOf(modifier) : row.ownIndex;
-    const name = modifier.label || modifier.name || this.t('new_modifier');
+    const name = this.__nameOf(modifier);
     const mistake =
       row.kind === 'inherited'
         ? undefined
@@ -337,7 +340,7 @@ export class InternalProductFormModifiersControl extends InternalControl {
     return sortableRow({
       testid: 'modifier',
       index,
-      name: modifier.label || modifier.name || this.t('new_modifier'),
+      name: this.__nameOf(modifier),
       hint: this.t('drag'),
       from: this.__from,
       over: this.__over,
@@ -484,9 +487,9 @@ export class InternalProductFormModifiersControl extends InternalControl {
                 const at =
                   kind === 'inherited'
                     ? this.inherited.indexOf(this.__draftBase as ProductModifier)
-                    : this.__draftIndex;
+                    : this.__draftIndex ?? -1;
                 this.__draft = null;
-                if (at !== null && at !== -1) this.__remove(kind, at);
+                if (at !== -1) this.__remove(kind, at);
                 void this.__dialog?.hide(true);
               },
             })}

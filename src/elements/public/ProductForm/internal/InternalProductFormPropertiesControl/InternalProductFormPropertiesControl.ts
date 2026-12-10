@@ -214,9 +214,9 @@ export class InternalProductFormPropertiesControl extends ResponsiveMixin(Intern
               text: this.t('remove'),
               disabled: locked,
               onClick: () => {
-                const name = this.__draftName;
+                const name = this.__draftName!;
                 this.__draft = null;
-                if (name !== null) this.__remove(name);
+                this.__remove(name);
                 void this.__dialog?.hide(true);
               },
             })}

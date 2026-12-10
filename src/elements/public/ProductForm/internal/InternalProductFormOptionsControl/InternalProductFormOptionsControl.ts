@@ -537,13 +537,14 @@ export class InternalProductFormOptionsControl extends InternalControl {
     return this.variants.filter(v => v.option_values?.[option]?.toLowerCase() === wanted).length;
   }
 
-  /** The saved values an edit removes from an option. */
-  private __removedValues(option: ProductOption): ProductOptionValue[] {
+  /** The option as saved, and its saved values that an edit removes. */
+  private __removedValues(option: ProductOption) {
     const values = option.values ?? [];
     const saved = this.savedOptions.find(o => o.name === option.name);
-    return (saved?.values ?? []).filter(
+    const removed = (saved?.values ?? []).filter(
       v => !values.some(kept => kept.value.toLowerCase() === v.value.toLowerCase())
     );
+    return { saved, removed };
   }
 
   /** A value's row while the values are reordered. */
@@ -598,11 +599,10 @@ export class InternalProductFormOptionsControl extends InternalControl {
     index: number,
     locked: boolean,
     error: (path: string) => string | undefined,
-    removedValues: ProductOptionValue[]
+    removedValues: { saved: ProductOption | undefined; removed: ProductOptionValue[] }
   ) {
     const path = `options.${index}`;
     const values = option.values ?? [];
-    const saved = this.savedOptions.find(o => o.name === option.name);
     const reordering = this.__valuesReordering && !locked && values.length > 1;
     const setOption = (changed: ProductOption) =>
       this.__setDraft(this.__working.map((v, i) => (i === index ? changed : v)));
@@ -740,7 +740,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
                 ${error(`${path}.values`)}
               </p>`
             : ''}
-          ${removedValues.map(value => {
+          ${removedValues.removed.map(value => {
             const used = this.__usedBy(option.name, value.value);
             return html`
               <div
@@ -758,7 +758,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
                   data-testid="undo-value"
                   ?disabled=${locked || values.length >= LIMITS.values}
                   @click=${() => {
-                    const at = saved?.values.indexOf(value) ?? values.length;
+                    const at = removedValues.saved?.values.indexOf(value) ?? values.length;
                     const restored = [...values];
                     restored.splice(Math.min(at, restored.length), 0, value);
                     setOption({ ...option, values: restored });
@@ -780,12 +780,10 @@ export class InternalProductFormOptionsControl extends InternalControl {
               onClick: () => {
                 // Removing doesn't wait for Save, as the chip's × doesn't, and leaves
                 // the dialog nothing to show.
-                const origin = this.__origin;
+                const origin = this.__origin!;
                 this.__draft = null;
                 this.__editing = null;
-                if (origin !== null) {
-                  this.__setOptions(without(this.__options, origin));
-                }
+                this.__setOptions(without(this.__options, origin));
                 void this.__dialog?.hide(true);
               },
             })}
