@@ -54,7 +54,21 @@
                 "loading_busy": "Loading",
                 "loading_empty": "No data",
                 "loading_error": "Unknown error"
-              }
+              },
+              "hidden": "Hidden",
+              "type_template": "Template",
+              "state_in_stock": "In stock",
+              "state_low_stock": "Low stock",
+              "state_out_of_stock": "Out of stock",
+              "state_untracked": "Not tracked",
+              "stock_details": "{{count}} left",
+              "stock_details_of": "{{count}}/{{total}} left",
+              "variants_low": "{{count}} low",
+              "variants_out": "{{count}} out",
+              "variants_in": "{{count}} variant in stock",
+              "variants_in_plural": "{{count}} variants in stock",
+              "variant_count": "{{count}} variant",
+              "variant_count_plural": "{{count}} variants"
             }
           }
         }
