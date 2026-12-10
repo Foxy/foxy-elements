@@ -26,6 +26,7 @@ import {
   combinationKey,
   defaultSkuPattern,
   findValue,
+  isBlank,
   mergeModifiers,
   skuForCombination,
   skuPatternError,
@@ -159,7 +160,7 @@ export class ProductForm extends Base<Data> {
         'name:v8n_required',
       ({ definition }) => {
         const price = (definition as ProductDefinition | undefined)?.price;
-        if (price === undefined || price === null || price === '') return true;
+        if (isBlank(price)) return true;
         return Number(price) >= 0 || 'price:v8n_negative';
       },
       ({ definition }, host: ProductForm) => {

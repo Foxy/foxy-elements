@@ -346,6 +346,11 @@ export type Combination = Record<string, string>;
 /** Orders `[key, ...]` entries by their key, as plain strings compare. */
 export const byKey = ([a]: string[], [b]: string[]): number => (a < b ? -1 : a > b ? 1 : 0);
 
+/** Whether a field has no value: it's unset, null or an empty string. */
+export function isBlank(value: unknown): boolean {
+  return value === undefined || value === null || value === '';
+}
+
 /** The value that matches `wanted` whatever the case, which is how option values are compared. */
 export function findValue(
   values: readonly ProductOptionValue[] | undefined,

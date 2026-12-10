@@ -1,6 +1,6 @@
 import type { ProductDefinition } from '../types';
 
-import { byKey } from '../catalog';
+import { byKey, isBlank } from '../catalog';
 import { ownsPricing } from './inheritance';
 
 /** Amounts by currency code, as the API stores them: strings, never rounded. It may send numbers. */
@@ -54,9 +54,7 @@ export function missingPriceMods(
   values: { price_mod?: string | number; price_mods?: Amounts }[],
   codes: string[]
 ): Map<string, number> {
-  const withMod = values.filter(
-    v => v.price_mod !== undefined && v.price_mod !== null && v.price_mod !== ''
-  );
+  const withMod = values.filter(v => !isBlank(v.price_mod));
   const missing = new Map<string, number>();
   for (const code of codes) {
     const count = withMod.filter(v => v.price_mods?.[code] === undefined).length;

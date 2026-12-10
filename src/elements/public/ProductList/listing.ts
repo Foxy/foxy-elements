@@ -1,6 +1,6 @@
 import type { Data, ProductDefinition } from '../ProductForm/types';
 
-import { findValue } from '../ProductForm/catalog';
+import { findValue, isBlank } from '../ProductForm/catalog';
 import { getResourceId } from '@foxy.io/sdk/core';
 
 export type StockState = 'in_stock' | 'low_stock' | 'out_of_stock' | 'untracked';
@@ -125,7 +125,7 @@ export function groupProducts(products: readonly Data[]): ProductGroup[] {
 }
 
 function toNumber(value: unknown): number | null {
-  if (value === null || value === undefined || value === '') return null;
+  if (isBlank(value)) return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 }

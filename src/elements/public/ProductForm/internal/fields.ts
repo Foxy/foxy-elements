@@ -4,6 +4,7 @@ import type { Amounts } from './currencies';
 import type { TemplateResult } from 'lit-html';
 
 import { html } from 'lit-html';
+import { isBlank } from '../catalog';
 import { ownsPricing } from './inheritance';
 import { withAmount } from './currencies';
 
@@ -90,7 +91,7 @@ export function editPricing(
 ): void {
   if (!form) return;
   const price = inherited?.price;
-  const hasPrice = price !== undefined && price !== null && price !== '';
+  const hasPrice = !isBlank(price);
   const own = form.form.definition as ProductDefinition | undefined;
   // Clearing a field that is already empty sets nothing, so it takes nothing either.
   const sets = !isEmptyValue(value);
@@ -125,7 +126,7 @@ export function amountSummary(
 /** Sets `key` to `value`, or removes it when the value is empty. */
 export function withField<T>(item: T, key: string, value: unknown): T {
   const result = { ...item } as Record<string, unknown>;
-  if (value === '' || value === undefined || value === null) delete result[key];
+  if (isBlank(value)) delete result[key];
   else result[key] = value;
   return result as T;
 }
