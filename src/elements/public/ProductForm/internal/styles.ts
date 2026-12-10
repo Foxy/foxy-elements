@@ -4,36 +4,8 @@ import { css } from 'lit-element';
 // calc(0.625em + (var(--lumo-border-radius) / 4) - 1px), written out in full: the npm
 // build processes each css`` template as plain text, so it can't hold a ${}.
 
-/** The form's own: its sections and the description layout. */
+/** The form's own. */
 export const formStyles = css`
-  /* The preview's toggle sits on the description's label row. Open, the
-     preview sits beside the description while both have room, and below it
-     after. */
-  .pd-description {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'text';
-    align-items: start;
-    gap: var(--lumo-space-s) var(--lumo-space-l);
-  }
-
-  /* A row for the preview only when there is one, so an empty row adds no gap. */
-  .pd-description:has(> :nth-child(2)) {
-    grid-template-areas: 'text' 'body';
-  }
-
-  .pd-description > foxy-internal-summary-control {
-    grid-area: text;
-    min-width: 0;
-  }
-
-  @media (min-width: 60rem) {
-    .pd-description:has(> [open]) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      grid-template-areas: 'text body';
-    }
-  }
-
   .pd-invalid {
     background-color: var(--lumo-error-color-10pct);
   }

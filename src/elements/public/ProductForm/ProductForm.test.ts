@@ -2033,7 +2033,7 @@ describe('ProductForm', () => {
       const general = element.renderRoot.querySelector('[data-testid="section-general"]')!;
       const images = general.querySelector(':scope > [infer="images"]')!;
       expect(images.previousElementSibling).to.have.attribute('data-testid', 'prices');
-      expect(images.nextElementSibling).to.have.class('pd-description');
+      expect(images.nextElementSibling).to.have.attribute('data-testid', 'description');
     });
 
     it('lays out Properties, Modifiers, Variants, Catalog with Tags, then Inventory', async () => {
@@ -2050,11 +2050,7 @@ describe('ProductForm', () => {
       const root = element.renderRoot;
       const general = root.querySelector('[data-testid="section-general"]')!;
       const order = Array.from(general.children)
-        .map(child =>
-          child.classList.contains('pd-description')
-            ? 'description'
-            : child.getAttribute('data-testid') ?? child.getAttribute('infer')
-        )
+        .map(child => child.getAttribute('data-testid') ?? child.getAttribute('infer'))
         .filter(key => ['basics', 'prices', 'description', 'images'].includes(key ?? ''));
       expect(order).to.deep.equal(['basics', 'prices', 'images', 'description']);
       expect(general.querySelector('[data-testid="identifiers"]')).to.not.exist;

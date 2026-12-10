@@ -912,23 +912,21 @@ export class ProductForm extends Base<Data> {
       <foxy-internal-product-form-images-control infer="images">
       </foxy-internal-product-form-images-control>
 
-      <div class="pd-description">
-        <foxy-internal-summary-control
-          infer=""
-          data-testid="description"
-          .label=${''}
-          .helperText=${''}
+      <foxy-internal-summary-control
+        infer=""
+        data-testid="description"
+        .label=${''}
+        .helperText=${''}
+      >
+        <foxy-internal-text-area-control
+          layout="summary-item"
+          infer="description"
+          property="definition.description"
+          rows="6"
+          placeholder=${ifDefined(inherited?.description ?? undefined)}
         >
-          <foxy-internal-text-area-control
-            layout="summary-item"
-            infer="description"
-            property="definition.description"
-            rows="6"
-            placeholder=${ifDefined(inherited?.description ?? undefined)}
-          >
-          </foxy-internal-text-area-control>
-        </foxy-internal-summary-control>
-      </div>
+        </foxy-internal-text-area-control>
+      </foxy-internal-summary-control>
     `;
   }
 
