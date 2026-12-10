@@ -7,6 +7,8 @@ export type StockState = 'in_stock' | 'low_stock' | 'out_of_stock' | 'untracked'
 
 export const DEFAULT_LOW_STOCK_THRESHOLD = 5;
 
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
 export const STOCK_COLORS: Record<StockState, string> = {
   in_stock: '#2DBE60',
   low_stock: '#E8A317',
@@ -115,7 +117,6 @@ export function groupProducts(products: readonly Data[]): ProductGroup[] {
     groups.get(product.inherit_from_id as number)?.variants.push(product);
   }
 
-  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
   const key = (group: ProductGroup) => productTitle(group.product);
   const result = Array.from(groups.values());
   result.forEach(group => group.variants.sort((a, b) => collator.compare(a.sku, b.sku)));
@@ -217,7 +218,6 @@ export function sortGroups(
   descending: boolean,
   labels: Partial<Record<'collection' | 'template', (group: ProductGroup) => string>> = {}
 ): ProductGroup[] {
-  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
   const text: Record<'name' | 'sku' | 'type', (group: ProductGroup) => string> = {
     name: group => productTitle(group.product),
     sku: group => group.product.sku,
