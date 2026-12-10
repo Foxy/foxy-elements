@@ -13,10 +13,18 @@ export function inheritedDefinition(parent: Data | null): ProductDefinition | un
   return (parent?.compiled_definition ?? parent?.definition) as ProductDefinition | undefined;
 }
 
+/** A field of the compiled definition, or of the product's own when the compiled one lacks it. */
+export function compiledOrOwn<K extends keyof ProductDefinition>(
+  data: Data | null,
+  key: K
+): ProductDefinition[K] | undefined {
+  return data?.compiled_definition?.[key] ?? data?.definition?.[key];
+}
+
 /** The modifiers a product inherits from `parent`, its parent or template. */
 export function inheritedModifiers(parent: Data | null): ProductModifier[] {
   if (!parent) return [];
-  const modifiers = parent.compiled_definition?.modifiers ?? parent.definition?.modifiers ?? [];
+  const modifiers = compiledOrOwn(parent, 'modifiers') ?? [];
   return modifiers.filter(m => !isRemoval(m)) as ProductModifier[];
 }
 

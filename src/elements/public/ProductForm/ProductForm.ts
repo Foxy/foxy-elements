@@ -32,6 +32,7 @@ import {
   validateOptions,
 } from './catalog';
 import {
+  compiledOrOwn,
   inheritedCategory,
   inheritedDefinition,
   inheritedModifiers,
@@ -1065,7 +1066,7 @@ export class ProductForm extends Base<Data> {
 
   /** The options as last saved, which the variants were made from. */
   get savedOptions(): ProductOption[] {
-    return this.data?.compiled_definition?.options ?? this.data?.definition?.options ?? [];
+    return compiledOrOwn(this.data, 'options') ?? [];
   }
 
   /** The variants a save will delete: those using an option or a value the edited options no longer have. */
@@ -1546,8 +1547,7 @@ export class ProductForm extends Base<Data> {
 
   /** The options a variant picks its values from, which are its parent's. */
   private get __parentOptions(): ProductOption[] {
-    const parent = this.parentProduct;
-    return parent?.compiled_definition?.options ?? parent?.definition?.options ?? [];
+    return compiledOrOwn(this.parentProduct, 'options') ?? [];
   }
 
   /** The option values whose price changes the currencies control checks: a variant's own, or all of a parent's. */
