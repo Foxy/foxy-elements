@@ -19,6 +19,7 @@ import {
   swipeRow,
 } from '../rows';
 import {
+  amountRows,
   amountSummary,
   editDefinition,
   enterSaves,
@@ -27,10 +28,9 @@ import {
   isShown,
   parseWeight,
   summaryText,
-  trimAmounts,
-  currencyRows,
   withField,
   withLeftField,
+  withTrimmedAmounts,
 } from '../fields';
 
 type Own = ProductModifier | ProductModifierRemoval;
@@ -465,42 +465,20 @@ export class InternalProductFormModifiersControl extends InternalControl {
                   testid: 'modifier-max-length',
                   onChange: max => set(withField(modifier, 'max_length', max)),
                 })}
-                ${summaryText({
+                ${amountRows({
                   ns: this.ns,
-                  label: this.t('price_mod_label'),
-                  placeholder: '0.00',
-                  value: modifier.price_mod === undefined ? undefined : String(modifier.price_mod),
-                  error: error(`${path}.price_mod`),
-                  path: `${path}.price_mod`,
-                  locked,
-                  testid: 'price-mod',
-                  onChange: amount => set(withField(modifier, 'price_mod', amount)),
-                })}
-                ${currencyRows({
-                  ns: this.ns,
-                  codes: [
-                    ...new Set([...this.currencyCodes, ...Object.keys(modifier.price_mods ?? {})]),
-                  ],
-                  mods: modifier.price_mods,
-                  path: `${path}.price_mods`,
+                  t: (key, options) => this.t(key, options),
+                  item: modifier,
+                  path,
                   error,
                   locked,
-                  testid: 'modifier-price-mod',
-                  label: code => this.t('price_mod_in', { currency: code }),
-                  onChange: mods => set(withField(modifier, 'price_mods', mods)),
-                })}
-                ${summaryText({
-                  ns: this.ns,
-                  label: this.t('weight_mod_label'),
-                  placeholder: '0',
-                  value:
-                    modifier.weight_mod === undefined ? undefined : String(modifier.weight_mod),
-                  error: error(`${path}.weight_mod`),
-                  path: `${path}.weight_mod`,
-                  locked,
-                  testid: 'weight-mod',
-                  // Kept as typed, so a decimal can be typed; Save makes it a number.
-                  onChange: weight => set(withField(modifier, 'weight_mod', weight)),
+                  currencyCodes: this.currencyCodes,
+                  testids: {
+                    price: 'price-mod',
+                    currency: 'modifier-price-mod',
+                    weight: 'weight-mod',
+                  },
+                  onChange: set,
                 })}
               </foxy-internal-summary-control>
             `}
@@ -716,38 +694,20 @@ export class InternalProductFormModifiersControl extends InternalControl {
           .helperText=${''}
           @keydown=${enter}
         >
-          ${summaryText({
+          ${amountRows({
             ns: this.ns,
-            label: this.t('price_mod_label'),
-            placeholder: '0.00',
-            value: value.price_mod === undefined ? undefined : String(value.price_mod),
-            error: error(`${path}.price_mod`),
-            path: `${path}.price_mod`,
-            locked,
-            testid: 'price-mod',
-            onChange: amount => set(withField(value, 'price_mod', amount)),
-          })}
-          ${currencyRows({
-            ns: this.ns,
-            codes: [...new Set([...this.currencyCodes, ...Object.keys(value.price_mods ?? {})])],
-            mods: value.price_mods,
-            path: `${path}.price_mods`,
+            t: (key, options) => this.t(key, options),
+            item: value,
+            path,
             error,
             locked,
-            testid: 'modifier-value-price-mod',
-            label: code => this.t('price_mod_in', { currency: code }),
-            onChange: mods => set(withField(value, 'price_mods', mods)),
-          })}
-          ${summaryText({
-            ns: this.ns,
-            label: this.t('weight_mod_label'),
-            placeholder: '0',
-            value: value.weight_mod === undefined ? undefined : String(value.weight_mod),
-            error: error(`${path}.weight_mod`),
-            path: `${path}.weight_mod`,
-            locked,
-            testid: 'weight-mod',
-            onChange: weight => set(withField(value, 'weight_mod', weight)),
+            currencyCodes: this.currencyCodes,
+            testids: {
+              price: 'price-mod',
+              currency: 'modifier-value-price-mod',
+              weight: 'weight-mod',
+            },
+            onChange: set,
           })}
         </foxy-internal-summary-control>
 
@@ -1114,13 +1074,7 @@ function asSaved(typed: ProductModifier, isNew: boolean): ProductModifier {
       'max_length',
       parseWeight(String(typed.max_length ?? '').trim())
     );
-    modifier = withField(modifier, 'price_mod', String(typed.price_mod ?? '').trim());
-    modifier = withField(modifier, 'price_mods', trimAmounts(typed.price_mods));
-    modifier = withField(
-      modifier,
-      'weight_mod',
-      parseWeight(String(typed.weight_mod ?? '').trim())
-    );
+    modifier = withTrimmedAmounts(modifier, typed);
   }
   return modifier;
 }
@@ -1130,9 +1084,7 @@ function valueAsSaved(typed: ProductModifierValue): ProductModifierValue {
   let value: ProductModifierValue = { ...typed, value: typed.value.trim() };
   value = withField(value, 'label', typed.label?.trim());
   value = withField(value, 'category_code', typed.category_code?.trim());
-  value = withField(value, 'price_mod', String(typed.price_mod ?? '').trim());
-  value = withField(value, 'price_mods', trimAmounts(typed.price_mods));
-  return withField(value, 'weight_mod', parseWeight(String(typed.weight_mod ?? '').trim()));
+  return withTrimmedAmounts(value, typed);
 }
 
 function changeType(modifier: ProductModifier, type: string): ProductModifier {

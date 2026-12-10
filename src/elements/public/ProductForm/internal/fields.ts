@@ -145,6 +145,22 @@ export function parseWeight(value: string): number | string | undefined {
   return Number.isFinite(number) ? number : value;
 }
 
+/** What an option value, a modifier or one of its values adds to a price and a weight. */
+type WithAmounts = { price_mod?: number | string; price_mods?: Amounts; weight_mod?: number };
+
+/** `item` with the price, price per currency and weight changes `typed` holds, trimmed as a save keeps them. */
+export function withTrimmedAmounts<T extends WithAmounts>(item: T, typed: WithAmounts): T {
+  return withField(
+    withField(
+      withField(item, 'price_mod', String(typed.price_mod ?? '').trim()),
+      'price_mods',
+      trimAmounts(typed.price_mods)
+    ),
+    'weight_mod',
+    parseWeight(String(typed.weight_mod ?? '').trim())
+  );
+}
+
 /**
  * A text row of a summary list, as the form's own fields are, for a dialog that edits a
  * copy: its mistake shows under it, since the form's own checks don't see the copy.
@@ -191,7 +207,7 @@ export function summaryText(params: {
 /** One price change row per currency code, such as `Price change in EUR`; blank removes the code. */
 export function currencyRows(params: {
   ns: string;
-  /** The product's currencies and those the amounts already have. */
+  /** The product's currencies. The ones the amounts already have are added to them. */
   codes: string[];
   mods: Amounts | undefined;
   path: string;
@@ -201,7 +217,8 @@ export function currencyRows(params: {
   label: (code: string) => string;
   onChange: (mods: Amounts | undefined) => void;
 }): TemplateResult[] {
-  return params.codes.map(code =>
+  const codes = new Set([...params.codes, ...Object.keys(params.mods ?? {})]);
+  return [...codes].map(code =>
     summaryText({
       ns: params.ns,
       label: params.label(code),
@@ -215,6 +232,64 @@ export function currencyRows(params: {
       onChange: value => params.onChange(withAmount(params.mods, code, value)),
     })
   );
+}
+
+/**
+ * The rows for what an item adds: its price change, one per currency, then its weight change.
+ * The rows are text rows of a summary list, which the caller draws.
+ */
+export function amountRows<T extends WithAmounts>(params: {
+  ns: string;
+  t: (key: string, options?: Record<string, unknown>) => string;
+  item: T;
+  /** The path of the item, whose rows are `price_mod`, `price_mods.<code>` and `weight_mod` under it. */
+  path: string;
+  error: (path: string) => string | undefined;
+  locked: boolean;
+  /** The product's currencies. The ones the item already has are added to them. */
+  currencyCodes: string[];
+  testids: { price: string; currency: string; weight: string };
+  onChange: (item: T) => void;
+}): TemplateResult[] {
+  const { item, path, onChange } = params;
+  const text = (amount: number | string | undefined) =>
+    amount === undefined ? undefined : String(amount);
+  return [
+    summaryText({
+      ns: params.ns,
+      label: params.t('price_mod_label'),
+      placeholder: '0.00',
+      value: text(item.price_mod),
+      error: params.error(`${path}.price_mod`),
+      path: `${path}.price_mod`,
+      locked: params.locked,
+      testid: params.testids.price,
+      onChange: amount => onChange(withField(item, 'price_mod', amount)),
+    }),
+    ...currencyRows({
+      ns: params.ns,
+      codes: params.currencyCodes,
+      mods: item.price_mods,
+      path: `${path}.price_mods`,
+      error: params.error,
+      locked: params.locked,
+      testid: params.testids.currency,
+      label: code => params.t('price_mod_in', { currency: code }),
+      onChange: mods => onChange(withField(item, 'price_mods', mods)),
+    }),
+    summaryText({
+      ns: params.ns,
+      label: params.t('weight_mod_label'),
+      placeholder: '0',
+      value: text(item.weight_mod),
+      error: params.error(`${path}.weight_mod`),
+      path: `${path}.weight_mod`,
+      locked: params.locked,
+      testid: params.testids.weight,
+      // Kept as typed, so a decimal can be typed; Save makes it a number.
+      onChange: weight => onChange(withField(item, 'weight_mod', weight)),
+    }),
+  ];
 }
 
 /**

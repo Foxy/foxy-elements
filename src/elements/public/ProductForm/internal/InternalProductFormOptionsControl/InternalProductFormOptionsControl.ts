@@ -29,18 +29,17 @@ import {
   swipeRow,
 } from '../rows';
 import {
+  amountRows,
   amountSummary,
   editDefinition,
   enterSaves,
   errorAt,
   focusInput,
   isShown,
-  parseWeight,
   summaryText,
-  trimAmounts,
-  currencyRows,
   withField,
   withLeftField,
+  withTrimmedAmounts,
 } from '../fields';
 
 /**
@@ -912,39 +911,20 @@ export class InternalProductFormOptionsControl extends InternalControl {
           .helperText=${''}
           @keydown=${enterSaves(() => this.__valueDialog)}
         >
-          ${summaryText({
+          ${amountRows({
             ns: this.ns,
-            label: this.t('price_mod_label'),
-            placeholder: '0.00',
-            value: value.price_mod === undefined ? undefined : String(value.price_mod),
-            error: error(`${path}.price_mod`),
-            path: `${path}.price_mod`,
-            locked,
-            testid: 'value-price-mod',
-            onChange: amount => onChange(withField(value, 'price_mod', amount)),
-          })}
-          ${currencyRows({
-            ns: this.ns,
-            codes: [...new Set([...this.currencyCodes, ...Object.keys(value.price_mods ?? {})])],
-            mods: value.price_mods,
-            path: `${path}.price_mods`,
+            t: (key, options) => this.t(key, options),
+            item: value,
+            path,
             error,
             locked,
-            testid: 'value-price-mod',
-            label: code => this.t('price_mod_in', { currency: code }),
-            onChange: mods => onChange(withField(value, 'price_mods', mods)),
-          })}
-          ${summaryText({
-            ns: this.ns,
-            label: this.t('weight_mod_label'),
-            placeholder: '0',
-            value: value.weight_mod === undefined ? undefined : String(value.weight_mod),
-            error: error(`${path}.weight_mod`),
-            path: `${path}.weight_mod`,
-            locked,
-            testid: 'value-weight-mod',
-            // Kept as typed, so a decimal can be typed; Save makes it a number.
-            onChange: weight => onChange(withField(value, 'weight_mod', weight)),
+            currencyCodes: this.currencyCodes,
+            testids: {
+              price: 'value-price-mod',
+              currency: 'value-price-mod',
+              weight: 'value-weight-mod',
+            },
+            onChange,
           })}
         </foxy-internal-summary-control>
 
@@ -1294,15 +1274,7 @@ function asSaved(typed: ProductOptionValue): ProductOptionValue {
     ...(typed.label === undefined ? {} : { label: typed.label.trim() }),
     ...(typed.sku_code === undefined ? {} : { sku_code: typed.sku_code.trim() }),
   };
-  return withField(
-    withField(
-      withField(trimmed, 'price_mod', String(typed.price_mod ?? '').trim()),
-      'price_mods',
-      trimAmounts(typed.price_mods)
-    ),
-    'weight_mod',
-    parseWeight(String(typed.weight_mod ?? '').trim())
-  );
+  return withTrimmedAmounts(trimmed, typed);
 }
 
 /** `#rgb` as `#rrggbb`, which the browser's color input needs; null for anything else. */
