@@ -9,6 +9,7 @@ import {
   LIMITS,
   defaultSkuCode,
   defaultSkuPattern,
+  findValue,
   nameFromLabel,
   skuPatternError,
   validateOptions,
@@ -541,9 +542,7 @@ export class InternalProductFormOptionsControl extends InternalControl {
   private __removedValues(option: ProductOption) {
     const values = option.values ?? [];
     const saved = this.savedOptions.find(o => o.name === option.name);
-    const removed = (saved?.values ?? []).filter(
-      v => !values.some(kept => kept.value.toLowerCase() === v.value.toLowerCase())
-    );
+    const removed = (saved?.values ?? []).filter(v => !findValue(values, v.value));
     return { saved, removed };
   }
 

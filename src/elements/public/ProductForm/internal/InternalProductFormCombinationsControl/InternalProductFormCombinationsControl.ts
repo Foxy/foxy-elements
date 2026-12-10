@@ -4,7 +4,7 @@ import type { ProductForm } from '../../ProductForm';
 import type { Combination } from '../../catalog';
 
 import { InternalControl } from '../../../../internal/InternalControl/InternalControl';
-import { LIMITS, allCombinations, combinationKey } from '../../catalog';
+import { LIMITS, allCombinations, combinationKey, findValue } from '../../catalog';
 import { INLINE_ICONS, inlineIcon } from '../rows';
 import { rowStyles } from '../styles';
 import { css, html, svg } from 'lit-element';
@@ -333,9 +333,8 @@ export class InternalProductFormCombinationsControl extends InternalControl {
     return (chip: Chip) =>
       ready &&
       options.every(option => {
-        const value = chip.values[option.name].toLowerCase();
         const savedOption = saved.find(s => s.name === option.name);
-        return !!savedOption?.values.some(v => v.value.toLowerCase() === value);
+        return !!findValue(savedOption?.values, chip.values[option.name]);
       });
   }
 

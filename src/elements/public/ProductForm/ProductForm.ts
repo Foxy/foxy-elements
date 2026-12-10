@@ -25,6 +25,7 @@ import {
   MAX_IMAGE_BYTES,
   combinationKey,
   defaultSkuPattern,
+  findValue,
   mergeModifiers,
   skuForCombination,
   skuPatternError,
@@ -193,8 +194,7 @@ export class ProductForm extends Base<Data> {
       (form, host: ProductForm) => {
         if (!host.__isVariantForm(form)) return true;
         for (const option of host.__parentOptions) {
-          const value = form.option_values?.[option.name]?.toLowerCase();
-          if (!option.values.some(v => v.value.toLowerCase() === value)) {
+          if (!findValue(option.values, form.option_values?.[option.name])) {
             return `option-values:${option.name}:v8n_required`;
           }
         }
@@ -1573,8 +1573,7 @@ export class ProductForm extends Base<Data> {
 
   // Stored as declared on the parent; matched case-insensitively.
   private __getOptionValue(option: ProductOption): string | undefined {
-    const stored = this.form.option_values?.[option.name]?.toLowerCase();
-    return option.values.find(v => v.value.toLowerCase() === stored)?.value;
+    return findValue(option.values, this.form.option_values?.[option.name])?.value;
   }
 
   private __setOptionValue(option: ProductOption, value: string) {

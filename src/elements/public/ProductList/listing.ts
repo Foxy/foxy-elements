@@ -1,5 +1,6 @@
 import type { Data, ProductDefinition } from '../ProductForm/types';
 
+import { findValue } from '../ProductForm/catalog';
 import { getResourceId } from '@foxy.io/sdk/core';
 
 export type StockState = 'in_stock' | 'low_stock' | 'out_of_stock' | 'untracked';
@@ -88,7 +89,7 @@ export function variantLabel(parent: Data | null, variant: Data): string {
     .filter(name => values[name] !== undefined)
     .map(name => {
       const option = options.find(o => o.name === name);
-      const value = option?.values.find(v => v.value.toLowerCase() === values[name].toLowerCase());
+      const value = findValue(option?.values, values[name]);
       return value?.label || value?.value || values[name];
     });
   return labels.join(' / ');
@@ -144,8 +145,7 @@ export function variantPrice(parent: Data, variant: Data): number | null {
   const values = variant.option_values ?? {};
   let price = base;
   for (const option of options) {
-    const chosen = values[option.name]?.toLowerCase();
-    const value = option.values.find(v => v.value.toLowerCase() === chosen);
+    const value = findValue(option.values, values[option.name]);
     price += toNumber(value?.price_mod) ?? 0;
   }
   return price;

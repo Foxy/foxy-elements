@@ -1,7 +1,7 @@
 import type { Data, PendingCombination, ProductOption } from '../types';
 import type { Combination } from '../catalog';
 
-import { combinationKey, withOption } from '../catalog';
+import { combinationKey, findValue, withOption } from '../catalog';
 
 /** The active variants of a product that has any, with the options they were loaded for. */
 export type LoadedVariants = { options: ProductOption[]; list: Data[] };
@@ -17,8 +17,7 @@ export function declaredCombination(
 
   const declared: Combination = {};
   for (const option of options) {
-    const wanted = values[option.name]?.toLowerCase();
-    const found = option.values.find(v => v.value.toLowerCase() === wanted);
+    const found = findValue(option.values, values[option.name]);
     if (!found) return null;
     declared[option.name] = found.value;
   }
@@ -62,12 +61,12 @@ export function remadeCombinations(
       }
 
       const old = variant.option_values?.[option.name]?.toLowerCase();
-      let value = option.values.find(v => v.value.toLowerCase() === old);
+      let value = findValue(option.values, old);
 
       if (!value) {
         // Another value in the old one's place, which the option didn't have, is a rename.
         const renamed = option.values[was.values.findIndex(v => v.value.toLowerCase() === old)];
-        const isNew = !was.values.some(v => v.value.toLowerCase() === renamed?.value.toLowerCase());
+        const isNew = !findValue(was.values, renamed?.value);
         if (renamed && isNew) [value, changed] = [renamed, true];
       }
 
@@ -115,7 +114,7 @@ export function lostVariants(variants: LoadedVariants | null, edited: ProductOpt
       const value = variant.option_values?.[option.name]?.toLowerCase();
       if (value === undefined) return false;
       const kept = edited.find(o => o.name === option.name);
-      return !kept?.values.some(v => v.value.toLowerCase() === value);
+      return !findValue(kept?.values, value);
     })
   );
 }

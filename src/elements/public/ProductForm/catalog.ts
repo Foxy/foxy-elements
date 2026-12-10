@@ -346,6 +346,15 @@ export type Combination = Record<string, string>;
 /** Orders `[key, ...]` entries by their key, as plain strings compare. */
 export const byKey = ([a]: string[], [b]: string[]): number => (a < b ? -1 : a > b ? 1 : 0);
 
+/** The value that matches `wanted` whatever the case, which is how option values are compared. */
+export function findValue(
+  values: readonly ProductOptionValue[] | undefined,
+  wanted: string | undefined
+): ProductOptionValue | undefined {
+  const lowered = wanted?.toLowerCase();
+  return values?.find(v => v.value.toLowerCase() === lowered);
+}
+
 /** A stable key for a combination: names and values lowercased, sorted by name, percent-encoded. */
 export function combinationKey(values: Combination): string {
   return Object.entries(values)
