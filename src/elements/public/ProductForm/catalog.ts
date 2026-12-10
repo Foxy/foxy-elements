@@ -113,6 +113,24 @@ function checkName(name: string | undefined, path: string, errors: CatalogError[
   if (isReservedName(name)) return errors.push({ path, code: 'v8n_name_reserved' });
 }
 
+/** Checks a name, then that no other item in `seen` or `others` has it, and adds it to `seen`. */
+function checkUniqueName(
+  name: string,
+  path: string,
+  seen: Set<string>,
+  others: string[],
+  usedCode: string,
+  errors: CatalogError[]
+) {
+  const errorCount = errors.length;
+  checkName(name, path, errors);
+  if (errors.length === errorCount) {
+    if (seen.has(name)) errors.push({ path, code: 'v8n_name_duplicate' });
+    else if (others.includes(name)) errors.push({ path, code: usedCode });
+  }
+  seen.add(name);
+}
+
 function checkLabel(label: string | undefined, path: string, errors: CatalogError[]) {
   if (label && label.length > LIMITS.labelLength) errors.push({ path, code: 'v8n_label_too_long' });
 }
@@ -184,15 +202,14 @@ export function validateOptions(
   const names = new Set<string>();
   options.forEach((option, index) => {
     const path = `options.${index}`;
-    const errorCount = errors.length;
-    checkName(option.name, `${path}.name`, errors);
-    if (errors.length === errorCount) {
-      if (names.has(option.name)) errors.push({ path: `${path}.name`, code: 'v8n_name_duplicate' });
-      else if (otherNames.includes(option.name)) {
-        errors.push({ path: `${path}.name`, code: 'v8n_name_used_by_modifier' });
-      }
-    }
-    names.add(option.name);
+    checkUniqueName(
+      option.name,
+      `${path}.name`,
+      names,
+      otherNames,
+      'v8n_name_used_by_modifier',
+      errors
+    );
     checkLabel(option.label, `${path}.label`, errors);
 
     checkValues(option.values, path, errors, (value: ProductOptionValue, valuePath) => {
@@ -244,16 +261,14 @@ export function validateModifiers(
   const names = new Set<string>();
   own.forEach((modifier, index) => {
     const path = `modifiers.${index}`;
-    const errorCount = errors.length;
-    checkName(modifier.name, `${path}.name`, errors);
-    if (errors.length === errorCount) {
-      if (names.has(modifier.name)) {
-        errors.push({ path: `${path}.name`, code: 'v8n_name_duplicate' });
-      } else if (optionNames.includes(modifier.name)) {
-        errors.push({ path: `${path}.name`, code: 'v8n_name_used_by_option' });
-      }
-    }
-    names.add(modifier.name);
+    checkUniqueName(
+      modifier.name,
+      `${path}.name`,
+      names,
+      optionNames,
+      'v8n_name_used_by_option',
+      errors
+    );
     if (isRemoval(modifier)) return;
 
     checkLabel(modifier.label, `${path}.label`, errors);
