@@ -165,7 +165,7 @@ export function stockHolders(group: ProductGroup): Data[] {
 }
 
 /** Units across the group's stock holders, or `null` when none of them holds stock. */
-export function stockUnits(group: ProductGroup): number | null {
+function stockUnits(group: ProductGroup): number | null {
   const holders = stockHolders(group);
   if (!holders.length) return null;
   return holders.reduce((sum, holder) => sum + Math.max(0, holder.stock_level ?? 0), 0);

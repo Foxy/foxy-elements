@@ -131,7 +131,7 @@ export function withField<T>(item: T, key: string, value: unknown): T {
 }
 
 /** `mods` with each amount trimmed and the blank ones dropped; undefined when none is left. */
-export function trimAmounts(mods: Amounts | undefined): Amounts | undefined {
+function trimAmounts(mods: Amounts | undefined): Amounts | undefined {
   return Object.entries(mods ?? {}).reduce<Amounts | undefined>(
     (all, [code, amount]) => withAmount(all, code, String(amount).trim()),
     undefined
@@ -150,15 +150,9 @@ type WithAmounts = { price_mod?: number | string; price_mods?: Amounts; weight_m
 
 /** `item` with the price, price per currency and weight changes `typed` holds, trimmed as a save keeps them. */
 export function withTrimmedAmounts<T extends WithAmounts>(item: T, typed: WithAmounts): T {
-  return withField(
-    withField(
-      withField(item, 'price_mod', String(typed.price_mod ?? '').trim()),
-      'price_mods',
-      trimAmounts(typed.price_mods)
-    ),
-    'weight_mod',
-    parseWeight(String(typed.weight_mod ?? '').trim())
-  );
+  const withPrice = withField(item, 'price_mod', String(typed.price_mod ?? '').trim());
+  const withPrices = withField(withPrice, 'price_mods', trimAmounts(typed.price_mods));
+  return withField(withPrices, 'weight_mod', parseWeight(String(typed.weight_mod ?? '').trim()));
 }
 
 /**
@@ -205,7 +199,7 @@ export function summaryText(params: {
 }
 
 /** One price change row per currency code, such as `Price change in EUR`; blank removes the code. */
-export function currencyRows(params: {
+function currencyRows(params: {
   ns: string;
   /** The product's currencies. The ones the amounts already have are added to them. */
   codes: string[];
