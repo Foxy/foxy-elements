@@ -159,7 +159,6 @@ export class InternalProductFormStorefrontControl extends InternalControl {
                 infer="cart-link-builder"
                 host=${this.host}
                 sku=${sku}
-                .options=${[]}
                 .modifiers=${this.__modifiersOf(variant)}
               >
               </foxy-internal-product-form-cart-link-control>

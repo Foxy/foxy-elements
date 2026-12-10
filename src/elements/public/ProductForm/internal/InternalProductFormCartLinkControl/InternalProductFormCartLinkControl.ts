@@ -1,4 +1,4 @@
-import type { ProductModifier, ProductOption } from '../../types';
+import type { ProductModifier } from '../../types';
 import type { PropertyDeclarations, TemplateResult } from 'lit-element';
 import type { ComboBoxElement } from '@vaadin/vaadin-combo-box';
 import type { TextFieldElement } from '@vaadin/vaadin-text-field';
@@ -9,8 +9,8 @@ import { ifDefined } from 'lit-html/directives/if-defined';
 import { html } from 'lit-element';
 
 /**
- * Builds an add-to-cart link for a product the shopper makes choices for: a
- * parent's options, which pick the variant, and the product's modifiers.
+ * Builds an add-to-cart link for a product the shopper makes choices for: the
+ * product's modifiers.
  *
  * @element foxy-internal-product-form-cart-link-control
  */
@@ -20,7 +20,6 @@ export class InternalProductFormCartLinkControl extends InternalControl {
       ...super.properties,
       host: {},
       sku: {},
-      options: { attribute: false },
       modifiers: { attribute: false },
       __choices: { attribute: false },
     };
@@ -31,9 +30,6 @@ export class InternalProductFormCartLinkControl extends InternalControl {
 
   sku: string | null = null;
 
-  /** A parent's options, whose values pick the variant. */
-  options: ProductOption[] = [];
-
   /** The product's compiled modifiers. */
   modifiers: ProductModifier[] = [];
 
@@ -43,11 +39,6 @@ export class InternalProductFormCartLinkControl extends InternalControl {
   get link(): string | undefined {
     if (!this.host || !this.sku) return;
     const params: [string, string][] = [];
-    for (const option of this.options) {
-      const value = this.__choices[option.name];
-      if (!value) return;
-      params.push([option.name, value]);
-    }
     for (const modifier of this.modifiers) {
       const value = (this.__choices[modifier.name] ?? '').trim();
       if (!value && modifier.required) return;
@@ -70,14 +61,6 @@ export class InternalProductFormCartLinkControl extends InternalControl {
           class="grid gap-s"
           style="grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr))"
         >
-          ${this.options.map(option =>
-            this.__renderSelect(
-              option.name,
-              option.label || option.name,
-              option.values.map(v => ({ label: v.label || v.value, value: v.value })),
-              true
-            )
-          )}
           ${this.modifiers.map(modifier =>
             modifier.type === 'select'
               ? this.__renderSelect(
