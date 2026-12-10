@@ -110,7 +110,7 @@ export function collections(): {
   ];
 }
 
-export interface Server {
+interface Server {
   products: Product[];
   collections: ReturnType<typeof collections>;
   settings: { low_stock_threshold: number };

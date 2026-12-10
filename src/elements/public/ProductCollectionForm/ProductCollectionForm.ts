@@ -16,7 +16,7 @@ const Base = TranslatableMixin(InternalForm, NS);
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** What the API takes as a collection's image: an https URL. */
-export const IMAGE_PATTERN = /^https:\/\/[^\s/?#]+\S*$/i;
+const IMAGE_PATTERN = /^https:\/\/[^\s/?#]+\S*$/i;
 
 /** A slug made from a name: "Men’s iPhone Cases" becomes "mens-iphone-cases". */
 const toSlug = (name: string) =>
