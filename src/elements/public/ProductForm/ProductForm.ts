@@ -362,16 +362,12 @@ export class ProductForm extends Base<Data> {
     label: (collection && this.__collectionTrails.get(collection.path)) ?? collection?.name ?? '',
   });
 
-  /** The store's item category names by code, for a category the product inherits. */
-  private __categoryNames = new Map<string, string>();
+  /** The store's item categories by code: their names for a category the product inherits, and their weight units. */
+  private __categories = new Map<string, Resource<Rels.ItemCategory>>();
 
-  /** The weight unit of each of the store's item categories, by code. */
-  private __categoryUnits = new Map<string, string>();
-
-  private get __itemCategoriesHref(): string | undefined {
+  private __itemCategoriesOf(storeHref: string | undefined): string | undefined {
     if (this.itemCategories) return this.itemCategories;
-    const store = this.data?._links['fx:store']?.href;
-    return store ? `${store}/item_categories` : undefined;
+    return storeHref ? `${storeHref}/item_categories` : undefined;
   }
 
   // The picker works in hrefs; the product stores the category's code. The
@@ -379,7 +375,7 @@ export class ProductForm extends Base<Data> {
   // category for its name.
   private readonly __categoryGetValue = () => {
     const code = this.form.definition?.category_code;
-    const categories = this.__itemCategoriesHref;
+    const categories = this.__itemCategoriesOf(this.data?._links['fx:store']?.href);
     return code && categories ? withParams(categories, { code, limit: '1' }) : undefined;
   };
 
@@ -949,10 +945,7 @@ export class ProductForm extends Base<Data> {
               @combinations-make-variant=${this.__handleMakeVariant}
             >
             </foxy-internal-product-form-combinations-control>
-          `
-        : ''}
-      ${this.form.definition?.options?.length
-        ? html`
+
             <foxy-form-dialog
               infer="variant-dialog"
               data-testid="variant-dialog"
@@ -988,14 +981,14 @@ export class ProductForm extends Base<Data> {
         ${identifierRow(this, 'brand', inherited)}
         <foxy-internal-resource-picker-control
           layout="summary-item"
-          first=${ifDefined(this.__itemCategoriesHref)}
+          first=${ifDefined(this.__itemCategoriesOf(this.data?._links['fx:store']?.href))}
           infer="category"
           helper-text-as-tooltip
           item="foxy-item-category-card"
           placeholder=${ifDefined(
             categoryFrom
               ? this.t(`general.category.from_${categoryFrom.from}`, {
-                  category: this.__categoryNames.get(categoryFrom.code) ?? categoryFrom.code,
+                  category: this.__categories.get(categoryFrom.code)?.name ?? categoryFrom.code,
                 })
               : undefined
           )}
@@ -1293,7 +1286,7 @@ export class ProductForm extends Base<Data> {
 
     const options = this.form.definition?.options ?? [];
     const remade = new Set(this.__remadeBy(this.form).map(p => combinationKey(p.values)));
-    const lost = new Set(lostVariants(this.__variants, this.form.definition?.options ?? []));
+    const lost = new Set(lostVariants(this.__variants, options));
 
     this.__ticked = this.__ticked.flatMap(tick => {
       const values = declaredCombination(options, tick.values);
@@ -1439,7 +1432,7 @@ export class ProductForm extends Base<Data> {
   private get __weightUnit(): string | null {
     const inherited = inheritedCategory(this.form.definition, this.parentProduct, this.data);
     const code = this.form.definition?.category_code || inherited?.code || 'DEFAULT';
-    return WEIGHT_UNITS[this.__categoryUnits.get(code) ?? ''] ?? null;
+    return WEIGHT_UNITS[this.__categories.get(code)?.default_weight_unit ?? ''] ?? null;
   }
 
   /** A section of the form; `titled` false leaves out its title and description. */
@@ -1559,7 +1552,7 @@ export class ProductForm extends Base<Data> {
 
   /** The option values whose price changes the currencies control checks: a variant's own, or all of a parent's. */
   private get __pricedOptionValues(): ProductOptionValue[] {
-    if (!this.__isVariantForm(this.form)) {
+    if (!this.__isVariant) {
       return this.form.definition?.options?.flatMap(option => option.values) ?? [];
     }
     return this.__parentOptions.flatMap(option => {
@@ -1633,8 +1626,7 @@ export class ProductForm extends Base<Data> {
     const parentHref = product?._links?.['fx:parent_product']?.href;
     const storeHref = product?._links?.['fx:store']?.href;
     const collectionsHref = this.__collectionsHref;
-    const categoriesHref =
-      this.itemCategories ?? (storeHref ? `${storeHref}/item_categories` : undefined);
+    const categoriesHref = this.__itemCategoriesOf(storeHref);
     const [parent, store, collections, categories] = await Promise.all([
       parentHref ? super._fetch<Data>(parentHref).catch(() => null) : null,
       storeHref && ['standalone', 'variant', 'parent'].includes(product.product_type)
@@ -1656,11 +1648,8 @@ export class ProductForm extends Base<Data> {
     this.__store = store;
     this.__currencies = this.__currenciesOf(storeHref);
     this.__collectionTrails = new Map(collectionTree(collections).map(c => [c.path, c.trail]));
-    this.__categoryNames = new Map(
-      (categories as Resource<Rels.ItemCategory>[]).map(c => [c.code, c.name])
-    );
-    this.__categoryUnits = new Map(
-      (categories as Resource<Rels.ItemCategory>[]).map(c => [c.code, c.default_weight_unit])
+    this.__categories = new Map(
+      (categories as Resource<Rels.ItemCategory>[]).map(c => [c.code, c])
     );
     this.__variants = await this.__loadVariants(product);
 
@@ -1856,9 +1845,7 @@ export class ProductForm extends Base<Data> {
   }
 
   /** Every active variant of a product with options, to tell which ones a change deletes. */
-  private async __loadVariants(
-    product: Data
-  ): Promise<{ options: ProductOption[]; list: Data[] } | null> {
+  private async __loadVariants(product: Data): Promise<LoadedVariants | null> {
     const href = product?._links?.['fx:product_variants']?.href;
     const options = product?.definition?.options ?? [];
     const type = product?.product_type;
