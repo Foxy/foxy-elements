@@ -6,6 +6,10 @@ import type {
 import type { Graph, Resource } from '@foxy.io/sdk/core';
 import type { Rels } from '@foxy.io/sdk/backend';
 import type { Combination } from './catalog';
+import type { ProductCollection } from '../ProductCollectionForm/types';
+import type { ProductStockRules } from '../ProductStockRuleForm/types';
+import type { ProductTags } from '../ProductTagForm/types';
+import type { ProductLogs } from '../ProductLogCard/types';
 
 // =============================================================================
 // definition.* shape
@@ -18,7 +22,6 @@ export interface ProductDefinitionImage {
   height?: number;
 }
 
-/** An option's value. Only `value` is required; `label` and `sku_code` fall back to it. */
 /** A file picked for a product that isn't created yet. A save that creates the product uploads it. */
 export interface QueuedImage {
   id: number;
@@ -38,6 +41,7 @@ export interface PendingCombination {
   remade?: boolean;
 }
 
+/** An option's value. Only `value` is required; `label` and `sku_code` fall back to it. */
 export interface ProductOptionValue {
   /** What a form sends and the order records. */
   value: string;
@@ -159,7 +163,7 @@ export interface Product extends Graph {
     'fx:product_stock_rules': ProductStockRules;
     'fx:product_tags': ProductTags;
     'fx:product_logs': ProductLogs;
-    'fx:product_collection': import('../ProductCollectionForm/types').ProductCollection;
+    'fx:product_collection': ProductCollection;
     'fx:parent_product': Product;
     /** Present only when the token may upload images. */
     'fx:create_upload_url'?: any;
@@ -192,17 +196,5 @@ export interface Product extends Graph {
     date_modified: string | null;
   };
 }
-
-// =============================================================================
-// Imports forward-declared above
-// =============================================================================
-//
-// We import ProductCollection only as a type reference inside the Product `_links`
-// to avoid pulling the runtime definition. Same for ProductLogs and ProductTags
-// — they live in their own siblings' types.ts.
-
-import type { ProductStockRules } from '../ProductStockRuleForm/types';
-import type { ProductTags } from '../ProductTagForm/types';
-import type { ProductLogs } from '../ProductLogCard/types';
 
 export type Data = Resource<Product>;
