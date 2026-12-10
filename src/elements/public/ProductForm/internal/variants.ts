@@ -1,7 +1,7 @@
 import type { Data, PendingCombination, ProductOption } from '../types';
 import type { Combination } from '../catalog';
 
-import { combinationKey } from '../catalog';
+import { combinationKey, withOption } from '../catalog';
 
 /** The active variants of a product that has any, with the options they were loaded for. */
 export type LoadedVariants = { options: ProductOption[]; list: Data[] };
@@ -45,7 +45,7 @@ export function remadeCombinations(
   if (!list.length || saved.some(s => !edited.some(e => e.name === s.name))) return [];
 
   const remade = new Map<string, PendingCombination>();
-  const added = edited.some(e => !saved.some(s => s.name === e.name));
+  const added = addsOption(variants, edited);
 
   for (const variant of list) {
     if (marked.includes(variant._links.self.href)) continue;
@@ -57,9 +57,7 @@ export function remadeCombinations(
     for (const option of edited) {
       const was = saved.find(s => s.name === option.name);
       if (!was) {
-        combinations = combinations.flatMap(c =>
-          option.values.map(v => ({ ...c, [option.name]: v.value }))
-        );
+        combinations = withOption(combinations, option);
         continue;
       }
 

@@ -352,14 +352,15 @@ export function combinationKey(values: Combination): string {
     .join('&');
 }
 
+/** `combinations`, each made once per value of `option`. */
+export function withOption(combinations: Combination[], option: ProductOption): Combination[] {
+  return combinations.flatMap(combination =>
+    option.values.map(({ value }) => ({ ...combination, [option.name]: value }))
+  );
+}
+
 /** Every combination of the options' values, the first option outermost, values as declared. */
 export function allCombinations(options: ProductOption[]): Combination[] {
   if (!options.length) return [];
-  return options.reduce<Combination[]>(
-    (combinations, option) =>
-      combinations.flatMap(combination =>
-        option.values.map(({ value }) => ({ ...combination, [option.name]: value }))
-      ),
-    [{}]
-  );
+  return options.reduce<Combination[]>(withOption, [{}]);
 }
