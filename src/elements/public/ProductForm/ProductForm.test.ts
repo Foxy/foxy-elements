@@ -1280,9 +1280,9 @@ describe('ProductForm', () => {
           'foxy-internal-number-control[infer="weight"]'
         ) as LitElement & { label: string; suffix: string | null };
       expect(weight().suffix).to.be.null;
-      (element as unknown as { __categoryUnits: Map<string, string> }).__categoryUnits = new Map([
-        ['DEFAULT', 'LBS'],
-        ['beans', 'KGS'],
+      (element as unknown as { __categories: Map<string, unknown> }).__categories = new Map([
+        ['DEFAULT', { default_weight_unit: 'LBS' }],
+        ['beans', { default_weight_unit: 'KGS' }],
       ]);
       await element.requestUpdate();
       expect(weight().suffix, 'the default category').to.equal('lb');
