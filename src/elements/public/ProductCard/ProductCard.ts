@@ -5,7 +5,13 @@ import type { Data } from './types';
 import { TranslatableMixin } from '../../../mixins/translatable';
 import { ConfigurableMixin } from '../../../mixins/configurable';
 import { InternalCard } from '../../internal/InternalCard/InternalCard';
-import { StockState, currencyFormat, formatPrice, productStockState } from '../ProductList/listing';
+import {
+  DEFAULT_LOW_STOCK_THRESHOLD,
+  StockState,
+  currencyFormat,
+  formatPrice,
+  productStockState,
+} from '../ProductList/listing';
 import { html, svg } from 'lit-html';
 
 const NS = 'product-card';
@@ -44,6 +50,23 @@ function renderStockIcon(state: StockState): TemplateResult {
 
 /** How many of a parent's variants are low or out of stock; in stock is counted only when none are. */
 type VariantStock = { low: number; out: number; in: number };
+
+/** The counts to show: low and out, or the ones in stock when there are none. */
+function variantStockParts(counts: VariantStock): [string, number][] {
+  const parts: [string, number][] = [
+    ['variants_low', counts.low],
+    ['variants_out', counts.out],
+    ['variants_in', counts.low || counts.out ? 0 : counts.in],
+  ];
+  return parts.filter(([, count]) => count > 0);
+}
+
+/** The state of the variants' worst one, or `null` when none is counted. */
+function worstState(counts: VariantStock | null): StockState | null {
+  if (counts?.out) return 'out_of_stock';
+  if (counts?.low) return 'low_stock';
+  return counts?.in ? 'in_stock' : null;
+}
 
 /** By variants URL and low-stock number, so cards that come and go don't ask again. */
 const variantStockCache = new Map<string, Promise<VariantStock | null>>();
@@ -132,7 +155,7 @@ export class ProductCard extends Base<Data> {
   currencyCode: string | null = null;
 
   /** The store's low-stock number, used when the product has none of its own. */
-  lowStockThreshold = 5;
+  lowStockThreshold = DEFAULT_LOW_STOCK_THRESHOLD;
 
   /** Shows the SKU and stock columns. A list sets it from its own width. */
   wide = false;
@@ -168,13 +191,7 @@ export class ProductCard extends Base<Data> {
     // A parent has a count of its own only when its variants share it.
     const hasStock = !isTemplate && state !== 'untracked';
     const counts = isParent && !hasStock ? this.__variantStock : null;
-    const worst = counts?.out
-      ? 'out_of_stock'
-      : counts?.low
-      ? 'low_stock'
-      : counts?.in
-      ? 'in_stock'
-      : null;
+    const worst = worstState(counts);
 
     return html`
       <div class="flex items-center" style="gap: 0.75rem">
@@ -242,7 +259,14 @@ export class ProductCard extends Base<Data> {
             style="gap: 0.375rem; margin-top: 0.125rem"
           >
             ${isParent
-              ? this.__renderVariants(data.variant_count)
+              ? html`<foxy-i18n
+                  class="text-secondary"
+                  data-testid="variant-count"
+                  infer=""
+                  key="variant_count"
+                  .options=${{ count: data.variant_count }}
+                >
+                </foxy-i18n>`
               : Number.isFinite(price)
               ? html`<span class="whitespace-nowrap" data-testid="price"
                   >${this.__formatPrice(price)}</span
@@ -362,13 +386,6 @@ export class ProductCard extends Base<Data> {
 
   /** "2 low • 1 out" in the error color, or "3 in stock" in the success color when none are. */
   private __renderVariantStock(counts: VariantStock, worst: StockState): TemplateResult {
-    const parts = (
-      [
-        ['variants_low', counts.low],
-        ['variants_out', counts.out],
-        ['variants_in', counts.low || counts.out ? 0 : counts.in],
-      ] as const
-    ).filter(([, count]) => count > 0);
     return html`
       <div
         class="flex items-center whitespace-nowrap"
@@ -378,7 +395,7 @@ export class ProductCard extends Base<Data> {
         <span class="flex" style="margin-right: 0.125rem">
           ${this.__renderDot(worst, this.__variantStockLabel(counts))}
         </span>
-        ${parts.map(
+        ${variantStockParts(counts).map(
           ([key, count], index) => html`
             ${index ? html`<span aria-hidden="true">&bull;</span>` : ''}
             <foxy-i18n infer="" key=${key} .options=${{ count }}></foxy-i18n>
@@ -389,12 +406,8 @@ export class ProductCard extends Base<Data> {
   }
 
   private __variantStockLabel(counts: VariantStock): string {
-    return [
-      counts.low ? this.t('variants_low', { count: counts.low }) : '',
-      counts.out ? this.t('variants_out', { count: counts.out }) : '',
-      !counts.low && !counts.out && counts.in ? this.t('variants_in', { count: counts.in }) : '',
-    ]
-      .filter(Boolean)
+    return variantStockParts(counts)
+      .map(([key, count]) => this.t(key, { count }))
       .join(', ');
   }
 
@@ -402,19 +415,6 @@ export class ProductCard extends Base<Data> {
   private __hasInitial(data: Data): boolean {
     const initial = data.stock_level_initial;
     return typeof initial === 'number' && initial >= (data.stock_level ?? 0);
-  }
-
-  private __renderVariants(count: number): TemplateResult {
-    return html`
-      <foxy-i18n
-        class="text-secondary"
-        data-testid="variant-count"
-        infer=""
-        key="variant_count"
-        .options=${{ count }}
-      >
-      </foxy-i18n>
-    `;
   }
 
   private get __stockState(): StockState {
