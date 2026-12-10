@@ -1076,6 +1076,11 @@ export class ProductForm extends Base<Data> {
     return this.__variantsToDeleteBy(this.form);
   }
 
+  /** Whether combinations are ticked to be made or variants are marked to be deleted. */
+  private get __hasPendingVariantChanges(): boolean {
+    return this.__ticked.length > 0 || this.__marked.length > 0;
+  }
+
   /** Whether the product has changes that aren't saved, queued images, ticked combinations and marked variants included. */
   get hasChanges(): boolean {
     return (
@@ -1091,8 +1096,10 @@ export class ProductForm extends Base<Data> {
   updated(changes: Map<keyof this, unknown>): void {
     super.updated(changes);
     // A save leaves what it couldn't do pending on a clean form, and the pattern is checked with them.
-    const pending = this.__ticked.length > 0 || this.__marked.length > 0;
-    if ((pending && this.in({ idle: { snapshot: 'clean' } })) || changes.has('skuPattern')) {
+    if (
+      (this.__hasPendingVariantChanges && this.in({ idle: { snapshot: 'clean' } })) ||
+      changes.has('skuPattern')
+    ) {
       this.__syncPendingEdit();
     }
     keepFromAutofill(this.renderRoot);
@@ -1203,8 +1210,11 @@ export class ProductForm extends Base<Data> {
    * that empty edit back once nothing is pending.
    */
   private __syncPendingEdit() {
-    const pending = this.__ticked.length > 0 || this.__marked.length > 0;
-    if (!pending && this.__pendingEdit && this.in({ idle: { snapshot: 'dirty' } })) {
+    if (
+      !this.__hasPendingVariantChanges &&
+      this.__pendingEdit &&
+      this.in({ idle: { snapshot: 'dirty' } })
+    ) {
       this.__pendingEdit = false;
       super.undo();
     } else if (this.hasChanges) {
