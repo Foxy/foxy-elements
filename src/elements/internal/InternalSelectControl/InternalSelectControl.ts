@@ -18,19 +18,12 @@ export class InternalSelectControl extends InternalEditableControl {
   static get properties(): PropertyDeclarations {
     return {
       ...super.properties,
-      helperTextAsTooltip: { type: Boolean, attribute: 'helper-text-as-tooltip' },
       options: { type: Array },
       layout: {},
       theme: { type: String },
       __isErrorVisible: { attribute: false },
     };
   }
-
-  /**
-   * In the `summary-item` layout, puts the helper text behind a (?) icon at
-   * the end of the row instead of under it.
-   */
-  helperTextAsTooltip = false;
 
   /** List of radio buttons to render. */
   options: Option[] = [];
@@ -114,7 +107,7 @@ export class InternalSelectControl extends InternalEditableControl {
 
   private __renderSummaryItemLayout() {
     const selection = this.options.find(v => v.value === this._value);
-    const tooltip = this.helperTextAsTooltip && !!this.helperText;
+    const tooltip = this._hasHelpTooltip;
 
     return html`
       <div class="leading-xs">

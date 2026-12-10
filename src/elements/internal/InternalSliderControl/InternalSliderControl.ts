@@ -20,7 +20,6 @@ export class InternalSliderControl extends InternalEditableControl {
   static get properties(): PropertyDeclarations {
     return {
       ...super.properties,
-      helperTextAsTooltip: { type: Boolean, attribute: 'helper-text-as-tooltip' },
       options: { type: Array },
       __isErrorVisible: { attribute: false },
     };
@@ -102,12 +101,6 @@ export class InternalSliderControl extends InternalEditableControl {
     ];
   }
 
-  /**
-   * In the summary item row, puts the helper text behind a (?) icon at the
-   * end of the row instead of under it.
-   */
-  helperTextAsTooltip = false;
-
   /** The steps, in order from the start of the track. */
   options: Option[] = [];
 
@@ -119,7 +112,7 @@ export class InternalSliderControl extends InternalEditableControl {
   }
 
   renderControl(): TemplateResult {
-    const tooltip = this.helperTextAsTooltip && !!this.helperText;
+    const tooltip = this._hasHelpTooltip;
     const labels = this.options.map(o => ('label' in o ? this.t(o.label) : o.rawLabel));
     const index = this.options.findIndex(o => o.value === this._value);
     const last = Math.max(this.options.length - 1, 1);

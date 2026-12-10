@@ -25,7 +25,6 @@ export class InternalResourcePickerControl extends InternalEditableControl {
     return {
       ...super.properties,
       getDisplayValueOptions: { attribute: false },
-      helperTextAsTooltip: { type: Boolean, attribute: 'helper-text-as-tooltip' },
       showCopyIdButton: { type: Boolean, attribute: 'show-copy-id-button' },
       virtualHost: {},
       getItemUrl: { attribute: false },
@@ -62,12 +61,6 @@ export class InternalResourcePickerControl extends InternalEditableControl {
 
   /** Function to extend the filters applied to the dataset query without making it obvious to the user. */
   extendFilter: ((params: URLSearchParams) => void) | null = null;
-
-  /**
-   * In the `summary-item` layout, puts the helper text behind a (?) icon at
-   * the end of the row instead of under it.
-   */
-  helperTextAsTooltip = false;
 
   layout: 'summary-item' | 'standalone' | null = null;
 
@@ -152,7 +145,7 @@ export class InternalResourcePickerControl extends InternalEditableControl {
   }
 
   private __renderSummaryItemLayout() {
-    const tooltip = this.helperTextAsTooltip && !!this.helperText;
+    const tooltip = this._hasHelpTooltip;
     const resource = this.renderRoot.querySelector<NucleonElement<any>>('#value');
     const onClick = (evt: Event) => {
       if (this.disabled || this.readonly) return;
@@ -166,10 +159,9 @@ export class InternalResourcePickerControl extends InternalEditableControl {
     return html`
       <div class="leading-xs">
         <div class="flex items-center gap-xs">
-          <div class="text-m text-body whitespace-nowrap flex-1" part="label">${this.label}</div>
+          <div class="text-m text-body whitespace-nowrap flex-1">${this.label}</div>
 
           <button
-            part="value"
             aria-label=${this.t('select')}
             class=${classMap({
               'text-right min-w-0 transition-colors transition-opacity': true,

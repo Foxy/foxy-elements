@@ -18,7 +18,6 @@ export class InternalTextControl extends InternalEditableControl {
   static get properties(): PropertyDeclarations {
     return {
       ...super.properties,
-      helperTextAsTooltip: { type: Boolean, attribute: 'helper-text-as-tooltip' },
       layout: {},
       prefix: {},
       suffix: {},
@@ -40,12 +39,6 @@ export class InternalTextControl extends InternalEditableControl {
       `,
     ];
   }
-
-  /**
-   * In the `summary-item` layout, puts the helper text behind a (?) icon at
-   * the end of the row instead of under it.
-   */
-  helperTextAsTooltip = false;
 
   layout: 'summary-item' | 'standalone' | 'pill' | null = null;
 
@@ -107,7 +100,7 @@ export class InternalTextControl extends InternalEditableControl {
   }
 
   private __renderSummaryItemLayout() {
-    const tooltip = this.helperTextAsTooltip && !!this.helperText;
+    const tooltip = this._hasHelpTooltip;
 
     return html`
       <div class="leading-xs">

@@ -49,7 +49,6 @@ export class InternalColorControl extends InternalEditableControl {
   static get properties(): PropertyDeclarations {
     return {
       ...super.properties,
-      helperTextAsTooltip: { type: Boolean, attribute: 'helper-text-as-tooltip' },
       fallback: {},
       layout: { reflect: true },
       __isErrorVisible: { attribute: false },
@@ -173,12 +172,6 @@ export class InternalColorControl extends InternalEditableControl {
     ];
   }
 
-  /**
-   * In the `summary-item` layout, puts the helper text behind a (?) icon at
-   * the end of the row instead of under it.
-   */
-  helperTextAsTooltip = false;
-
   /** `#RRGGBB` or `#RRGGBBAA` in force while the value is empty: shown in the swatch and as the placeholder. */
   fallback = '';
 
@@ -198,17 +191,16 @@ export class InternalColorControl extends InternalEditableControl {
 
   renderControl(): TemplateResult {
     const value = String(this._value ?? '');
-    const label = this.label;
     const rgb = HEX_COLOR.test(value) ? value.slice(0, 7).toUpperCase() : '';
     const fallback = !value && HEX_COLOR.test(this.fallback) ? this.fallback.toUpperCase() : '';
     const shown = rgb || fallback;
-    const tooltip = this.helperTextAsTooltip && !!this.helperText;
+    const tooltip = this._hasHelpTooltip;
     const locked = this.disabled || this.readonly;
 
     return html`
       <div class="leading-xs">
         <div class="row flex items-center gap-s">
-          <label class="text-m text-body flex-1 whitespace-nowrap" for="hex">${label}</label>
+          <label class="text-m text-body flex-1 whitespace-nowrap" for="hex">${this.label}</label>
 
           <span class="box">
             <input
@@ -239,7 +231,7 @@ export class InternalColorControl extends InternalEditableControl {
                 type="color"
                 alpha
                 data-testid="picker"
-                aria-label=${this.t('color_pick', { field: label })}
+                aria-label=${this.t('color_pick', { field: this.label })}
                 ?disabled=${locked}
                 .value=${live(
                   PICKER_ALPHA ? shown || '#000000' : (shown || '#000000').slice(0, 7).toLowerCase()
@@ -260,7 +252,12 @@ export class InternalColorControl extends InternalEditableControl {
         </div>
 
         <div style="max-width: 32rem">
-          <p class="text-xs text-secondary" id="helper" part="helper-text" ?hidden=${tooltip || !this.helperText}>
+          <p
+            class="text-xs text-secondary"
+            id="helper"
+            part="helper-text"
+            ?hidden=${tooltip || !this.helperText}
+          >
             ${this.helperText}
           </p>
           <p
