@@ -60,6 +60,8 @@ function humanize(name: string): string {
  * "Stock taken by order". Neither names a source.
  */
 function entryKind(data: Data): {
+  isStock: boolean;
+  stock: ProductLogChange | undefined;
   failed: boolean;
   takenByOrder: boolean;
   typeKey: string;
@@ -88,7 +90,7 @@ function entryKind(data: Data): {
 
   const tint =
     icon === 'problem' || icon === 'deleted' ? 'error' : icon === 'created' ? 'success' : '';
-  return { failed, takenByOrder, typeKey, icon, tint };
+  return { isStock, stock, failed, takenByOrder, typeKey, icon, tint };
 }
 
 /**
@@ -117,11 +119,9 @@ export class ProductLogCard extends Base<Data> {
 
     // A stock entry says its count on the line under the title: "14 → 12", or for one that
     // failed, "2 requested, 1 left".
-    const isStock = STOCK_TYPES.includes(data.type);
-    const stock = isStock ? data.changes?.stock_level : undefined;
     const details = data.details ?? {};
     const { requested, available } = details;
-    const { failed, takenByOrder, typeKey, icon, tint } = entryKind(data);
+    const { isStock, stock, failed, takenByOrder, typeKey, icon, tint } = entryKind(data);
     const shortage = failed && requested != null && available != null;
     const sourceKey = SOURCES.includes(data.source ?? '')
       ? `source_${data.source}`
