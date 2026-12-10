@@ -10,9 +10,6 @@ import type { Product } from '../ProductForm/types';
 
 export type ProductLogType = 'created' | 'updated' | 'deleted' | 'stock_adjustment' | 'stock_reset';
 
-/** Who or what made the change, such as `mit_admin`, `mit_api`, `mit_system` or `cit_customer_portal`. */
-export type ProductLogSource = string;
-
 /** A field's value before and after the change. */
 export interface ProductLogChange {
   before: unknown;
@@ -38,7 +35,8 @@ export interface ProductLog extends Graph {
     id: number;
     transaction_id: number | null;
     type: ProductLogType;
-    source: ProductLogSource | null;
+    /** Who or what made the change, such as `mit_admin`, `mit_api`, `mit_system` or `cit_customer_portal`. */
+    source: string | null;
     /** Structured diff: `{ field: { before: val, after: val } }`. */
     changes: Record<string, ProductLogChange> | null;
     error_message: string | null;

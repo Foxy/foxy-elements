@@ -55,6 +55,43 @@ function humanize(name: string): string {
 }
 
 /**
+ * What kind of entry this is, for its title and icon. A failed stock change says only that it
+ * failed: "Stock change failed". Stock that went down for a transaction was taken by that order:
+ * "Stock taken by order". Neither names a source.
+ */
+function entryKind(data: Data): {
+  failed: boolean;
+  takenByOrder: boolean;
+  typeKey: string;
+  icon: keyof typeof ICONS;
+  tint: string;
+} {
+  const isStock = STOCK_TYPES.includes(data.type);
+  const stock = isStock ? data.changes?.stock_level : undefined;
+  const failed = isStock && !!data.error_message;
+  const takenByOrder =
+    isStock && !failed && !!data.transaction_id && Number(stock?.after) < Number(stock?.before);
+
+  let typeKey = 'type_other';
+  if (failed) typeKey = 'type_stock_failed';
+  else if (takenByOrder) typeKey = 'type_stock_taken_by_order';
+  else if (TYPES.includes(data.type)) typeKey = `type_${data.type}`;
+
+  let icon: keyof typeof ICONS = 'other';
+  if (failed || data.details?.oversold) icon = 'problem';
+  else if (takenByOrder) icon = 'order';
+  else if (data.type === 'stock_adjustment') icon = 'stock';
+  else if (data.type === 'stock_reset') icon = 'reset';
+  else if (data.type === 'created' || data.type === 'updated' || data.type === 'deleted') {
+    icon = data.type;
+  }
+
+  const tint =
+    icon === 'problem' || icon === 'deleted' ? 'error' : icon === 'created' ? 'success' : '';
+  return { failed, takenByOrder, typeKey, icon, tint };
+}
+
+/**
  * Card element for an entry in a product's log (`fx:product_log`): what
  * happened and when, who or what did it, and a short line in plain words
  * about what changed.
@@ -84,38 +121,12 @@ export class ProductLogCard extends Base<Data> {
     const stock = isStock ? data.changes?.stock_level : undefined;
     const details = data.details ?? {};
     const { requested, available } = details;
-    // A failed stock change says only that it failed: "Stock change failed". Stock that went
-    // down for a transaction was taken by that order: "Stock taken by order". Neither names a source.
-    const failed = isStock && !!data.error_message;
+    const { failed, takenByOrder, typeKey, icon, tint } = entryKind(data);
     const shortage = failed && requested != null && available != null;
-    const takenByOrder =
-      isStock && !failed && !!data.transaction_id && Number(stock?.after) < Number(stock?.before);
-    const typeKey = failed
-      ? 'type_stock_failed'
-      : takenByOrder
-      ? 'type_stock_taken_by_order'
-      : TYPES.includes(data.type)
-      ? `type_${data.type}`
-      : 'type_other';
     const sourceKey = SOURCES.includes(data.source ?? '')
       ? `source_${data.source}`
       : 'source_other';
     const reason = String(details.reason ?? '');
-    const icon: keyof typeof ICONS =
-      failed || details.oversold
-        ? 'problem'
-        : takenByOrder
-        ? 'order'
-        : data.type === 'stock_adjustment'
-        ? 'stock'
-        : data.type === 'stock_reset'
-        ? 'reset'
-        : data.type === 'created' || data.type === 'updated' || data.type === 'deleted'
-        ? data.type
-        : 'other';
-    const tint =
-      icon === 'problem' || icon === 'deleted' ? 'error' : icon === 'created' ? 'success' : '';
-
     const summary = [
       shortage
         ? html`
@@ -158,7 +169,6 @@ export class ProductLogCard extends Base<Data> {
         ${this.__renderAvatar(icon, tint)}
         <div class="grid gap-xs text-body text-m font-lumo leading-s flex-1 min-w-0">
           <div class="flex justify-between items-center" style="gap: 0.75rem">
-            <!-- One line: what happened, then who or what did it ("Edited by Foxy"). -->
             <span class="font-medium truncate" data-testid="title">
               <foxy-i18n data-testid="type" infer="" key=${typeKey} .options=${{ type: data.type }}>
               </foxy-i18n>
