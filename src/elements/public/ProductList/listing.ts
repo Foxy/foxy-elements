@@ -196,7 +196,9 @@ export function stockSummary(group: ProductGroup, threshold: number): StockSumma
 
 export type SortColumn = 'name' | 'sku' | 'type' | 'collection' | 'template' | 'price' | 'stock';
 
-export type TypeFilter = 'all' | 'standalone' | 'parent' | 'template';
+export const TYPE_FILTERS = ['all', 'standalone', 'parent', 'template'] as const;
+
+export type TypeFilter = (typeof TYPE_FILTERS)[number];
 
 /** What the Type column says: a product with variants is a parent whatever the API calls it. */
 export function groupType(group: ProductGroup): Exclude<TypeFilter, 'all'> {

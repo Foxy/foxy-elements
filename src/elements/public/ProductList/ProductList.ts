@@ -20,6 +20,7 @@ import { html } from 'lit-html';
 import {
   DEFAULT_LOW_STOCK_THRESHOLD,
   STOCK_COLORS,
+  TYPE_FILTERS,
   collectionTree,
   compiledOrOwn,
   formatPriceRange,
@@ -451,7 +452,7 @@ export class ProductList extends Base<Data> {
                 typeFilter: (evt.currentTarget as HTMLSelectElement).value as TypeFilter,
               })}
           >
-            ${(['all', 'standalone', 'parent', 'template'] as const).map(
+            ${TYPE_FILTERS.map(
               type => html`
                 <option value=${type} ?selected=${type === this.typeFilter}>
                   ${this.t(`type_filter_${type}`)}
