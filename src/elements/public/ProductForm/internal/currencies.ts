@@ -78,8 +78,6 @@ export class TemplateSetCurrencies {
 
   done = false;
 
-  loading = false;
-
   error = false;
 
   private __helper: { values?: Record<string, string> } | null = null;
@@ -107,7 +105,6 @@ export class TemplateSetCurrencies {
   }
 
   private async __load(): Promise<void> {
-    this.loading = true;
     this.error = false;
 
     try {
@@ -138,7 +135,6 @@ export class TemplateSetCurrencies {
     } catch {
       this.error = true;
     } finally {
-      this.loading = false;
       this.__pending = null;
       this.__params.onChange?.();
     }
@@ -148,11 +144,6 @@ export class TemplateSetCurrencies {
   async findOther(): Promise<boolean> {
     while (!this.codes.length && !this.done && !this.error) await this.next();
     return this.codes.length > 0;
-  }
-
-  /** Loads pages until the end or an error. */
-  async loadAll(): Promise<void> {
-    while (!this.done && !this.error) await this.next();
   }
 
   /** Clears the error and loads the next page. */

@@ -96,9 +96,13 @@ describe('currencies', () => {
       return { currencies, pages };
     }
 
+    async function loadAll(currencies: TemplateSetCurrencies) {
+      while (!currencies.done && !currencies.error) await currencies.next();
+    }
+
     it('skips the store currency and duplicates', async () => {
       const { currencies, pages } = setup();
-      await currencies.loadAll();
+      await loadAll(currencies);
       expect(currencies.codes).to.deep.equal(['EUR', 'GBP']);
       expect(currencies.labels.get('EUR'), 'the label without its currency').to.equal(
         'English, Ireland'
@@ -113,7 +117,6 @@ describe('currencies', () => {
       const second = currencies.next();
       await Promise.all([first, second]);
       expect(pages).to.have.length(1);
-      expect(currencies.loading).to.equal(false);
       expect(currencies.codes).to.deep.equal(['EUR']);
     });
 
@@ -135,7 +138,7 @@ describe('currencies', () => {
 
     it('treats a set without a locale as the store currency', async () => {
       const { currencies } = setup([undefined]);
-      await currencies.loadAll();
+      await loadAll(currencies);
       expect(currencies.codes).to.deep.equal([]);
     });
   });
