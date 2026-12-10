@@ -173,9 +173,8 @@ export function stockHolders(group: ProductGroup): Data[] {
   );
 }
 
-/** Units across the group's stock holders, or `null` when none of them holds stock. */
-function stockUnits(group: ProductGroup): number | null {
-  const holders = stockHolders(group);
+/** Units across stock holders, or `null` when there are none. */
+function unitsOf(holders: Data[]): number | null {
   if (!holders.length) return null;
   return holders.reduce((sum, holder) => sum + Math.max(0, holder.stock_level ?? 0), 0);
 }
@@ -183,7 +182,7 @@ function stockUnits(group: ProductGroup): number | null {
 export function stockSummary(group: ProductGroup, threshold: number): StockSummary {
   const holders = stockHolders(group);
   const states = holders.map(holder => productStockState(holder, threshold));
-  const units = stockUnits(group) ?? 0;
+  const units = unitsOf(holders) ?? 0;
   const out = states.filter(state => state === 'out_of_stock').length;
   const low = states.filter(state => state === 'low_stock').length;
 
@@ -225,7 +224,7 @@ export function sortGroups(
   };
   const amount = (group: ProductGroup): number | null => {
     if (column === 'price') return priceRange(group)?.[0] ?? null;
-    return stockUnits(group);
+    return unitsOf(stockHolders(group));
   };
   const sign = descending ? -1 : 1;
 
