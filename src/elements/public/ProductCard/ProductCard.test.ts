@@ -363,7 +363,7 @@ describe('ProductCard', () => {
     }
 
     async function waitForStock(element: ProductCard) {
-      await waitUntil(() => element.renderRoot.querySelector('[data-testid="variant-stock"]'));
+      await waitUntil(() => !!element.renderRoot.querySelector('[data-testid="variant-stock"]'));
       return (await getByTestId(element, 'variant-stock'))!;
     }
 
@@ -424,7 +424,7 @@ describe('ProductCard', () => {
     it('shows a dot for the worst state when narrow', async () => {
       const stub = stubVariants({ low: 0, out: 2, in: 1 });
       const element = await renderWith(parent(nextUrl()), {}, stub.onFetch);
-      await waitUntil(() => element.renderRoot.querySelector('[data-testid="stock-dot"]'));
+      await waitUntil(() => !!element.renderRoot.querySelector('[data-testid="stock-dot"]'));
       expect(await getByTestId(element, 'stock-dot')).to.have.attribute(
         'data-state',
         'out_of_stock'
