@@ -15,16 +15,23 @@ const require = createRequire(import.meta.url);
 const tailwindConfig = require('./tailwind.config.cjs');
 const tailwindInJs = require('./.build/rollup-plugin-tailwind-in-js.cjs');
 
-export default {
-  input: ['src/elements/public/*/index.ts'],
+// The storefront elements build apart, into a folder of their own: their
+// `foxy-product-form` has the same name as the admin product form's file.
+const builds = [
+  { input: 'src/elements/public', output: 'dist/cdn', copyTranslations: true },
+  { input: 'src/elements/storefront', output: 'dist/cdn/storefront', copyTranslations: false },
+];
+
+export default builds.map(build => ({
+  input: [`${build.input}/*/index.ts`],
   output: {
-    dir: 'dist/cdn',
+    dir: build.output,
     format: 'esm',
     chunkFileNames: 'shared-[hash].js',
   },
   plugins: [
     multiInput({
-      relative: 'src/elements/public',
+      relative: build.input,
       transformOutputPath: output => `foxy-${paramCase(path.dirname(output))}.js`,
     }),
 
@@ -39,7 +46,7 @@ export default {
 
     nodeResolve({ browser: true }),
     tailwindInJs({ config: tailwindConfig, extensions: ['.ts'] }),
-    typescript({ outDir: 'dist/cdn' }),
+    typescript({ outDir: build.output }),
     commonjs(),
 
     babel({
@@ -86,6 +93,7 @@ export default {
     }),
 
     terser(),
-    copy({ targets: [{ src: 'src/static/translations/*', dest: 'dist/cdn/translations' }] }),
-  ],
-};
+    build.copyTranslations &&
+      copy({ targets: [{ src: 'src/static/translations/*', dest: 'dist/cdn/translations' }] }),
+  ].filter(Boolean),
+}));

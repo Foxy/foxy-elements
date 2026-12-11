@@ -764,6 +764,34 @@ export const groups = [
     files: './src/elements/public/WebhookStatusCard/**/*.test.ts',
   },
   {
+    name: 'storefront-product-collection',
+    files: './src/elements/storefront/ProductCollection/**/*.test.ts',
+  },
+  {
+    name: 'storefront-product-form',
+    files: './src/elements/storefront/ProductForm/**/*.test.ts',
+  },
+  {
+    name: 'storefront-product-link',
+    files: './src/elements/storefront/ProductLink/**/*.test.ts',
+  },
+  {
+    name: 'storefront-product-page',
+    files: './src/elements/storefront/ProductPage/**/*.test.ts',
+  },
+  {
+    name: 'storefront-product-tile',
+    files: './src/elements/storefront/ProductTile/**/*.test.ts',
+  },
+  {
+    name: 'storefront-products',
+    files: './src/elements/storefront/Products/**/*.test.ts',
+  },
+  {
+    name: 'storefront-lib',
+    files: './src/elements/storefront/lib/**/*.test.ts',
+  },
+  {
     name: 'server',
     files: './src/server/**/*.test.ts',
   },
