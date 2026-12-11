@@ -172,6 +172,10 @@ export class ProductPage extends PurchaseElement {
       })
     );
     this.__resizes.observe(this);
+    // A move (2.0's sidecart wraps the page content) disconnects and
+    // reconnects without a render, so the block removed on disconnect comes
+    // back here.
+    this.__updateJsonLd();
   }
 
   disconnectedCallback(): void {
