@@ -3,6 +3,7 @@ import { stub as sinonStub } from 'sinon';
 import type { SinonStub } from 'sinon';
 import {
   clearFoxy2,
+  expectTokens,
   listenLikeFoxy2,
   mountHtml,
   recordSubmits,
@@ -365,6 +366,78 @@ describe("foxy-product-tile's analytics", () => {
             quantity: 1,
           },
         ],
+      },
+    ]);
+  });
+});
+
+describe("foxy-product-tile's part tokens", () => {
+  it('restyles the card, the button and the price', async () => {
+    const element = await mount(`sku="MUG-ENM-WHT" href="/shop/{sku}"`);
+    const card = '.foxy-product-tile';
+    expectTokens(element, root(element), [
+      {
+        token: '--lumo-card-background',
+        value: 'rgb(10, 20, 30)',
+        selector: card,
+        property: 'backgroundColor',
+        expected: 'rgb(10, 20, 30)',
+      },
+      {
+        token: '--lumo-card-border',
+        value: '4px solid rgb(1, 2, 3)',
+        selector: card,
+        property: 'borderTopWidth',
+        expected: '4px',
+      },
+      {
+        token: '--lumo-card-border-radius',
+        value: '17px',
+        selector: card,
+        property: 'borderTopLeftRadius',
+        expected: '17px',
+      },
+      {
+        token: '--lumo-card-box-shadow',
+        value: '0 4px 5px rgb(1, 2, 3)',
+        selector: card,
+        property: 'boxShadow',
+        expected: /rgb\(1, 2, 3\)/,
+      },
+      {
+        token: '--lumo-card-accent-bar',
+        value: 'linear-gradient(rgb(1, 2, 3), rgb(1, 2, 3))',
+        selector: card,
+        property: 'backgroundImage',
+        expected: /linear-gradient/,
+      },
+      {
+        token: '--lumo-price-text-color',
+        value: 'rgb(1, 2, 3)',
+        selector: '.foxy-product-tile-price',
+        property: 'color',
+        expected: 'rgb(1, 2, 3)',
+      },
+      {
+        token: '--lumo-list-price-text-color',
+        value: 'rgb(4, 5, 6)',
+        selector: '.foxy-product-list-price',
+        property: 'color',
+        expected: 'rgb(4, 5, 6)',
+      },
+      {
+        token: '--lumo-button-text-transform',
+        value: 'uppercase',
+        selector: 'a.foxy-product-button',
+        property: 'textTransform',
+        expected: 'uppercase',
+      },
+      {
+        token: '--lumo-button-border',
+        value: '3px dashed rgb(1, 2, 3)',
+        selector: 'a.foxy-product-button',
+        property: 'borderTopWidth',
+        expected: '3px',
       },
     ]);
   });

@@ -4,6 +4,7 @@ import type { SinonStub } from 'sinon';
 import {
   clearFoxy2,
   computedColor,
+  expectTokens,
   listenLikeFoxy2,
   mountHtml,
   recordSubmits,
@@ -964,5 +965,60 @@ describe("foxy-product-link's analytics", () => {
     recorder.stop();
     expect(heard).to.have.lengthOf(1);
     expect(window.dataLayer).to.be.undefined;
+  });
+});
+
+describe("foxy-product-link's part tokens", () => {
+  it('restyles the button, which has no card', async () => {
+    stub = stubCatalog();
+    const element = await mount(
+      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" currency="USD"></foxy-product-link>`
+    );
+    const selector = 'a.foxy-product-button';
+    expectTokens(element, element.shadowRoot!, [
+      {
+        token: '--lumo-button-border',
+        value: '3px dashed rgb(1, 2, 3)',
+        selector,
+        property: 'borderTopWidth',
+        expected: '3px',
+      },
+      {
+        token: '--lumo-button-font-family',
+        value: 'Georgia, serif',
+        selector,
+        property: 'fontFamily',
+        expected: /Georgia/,
+      },
+      {
+        token: '--lumo-button-font-weight',
+        value: '700',
+        selector,
+        property: 'fontWeight',
+        expected: '700',
+      },
+      {
+        token: '--lumo-button-letter-spacing',
+        value: '2px',
+        selector,
+        property: 'letterSpacing',
+        expected: '2px',
+      },
+      {
+        token: '--lumo-button-text-transform',
+        value: 'uppercase',
+        selector,
+        property: 'textTransform',
+        expected: 'uppercase',
+      },
+      {
+        token: '--lumo-button-size',
+        value: '60px',
+        selector,
+        property: 'minHeight',
+        expected: '60px',
+      },
+    ]);
+    expect(element.shadowRoot!.querySelector('.foxy-product-card')).to.be.null;
   });
 });

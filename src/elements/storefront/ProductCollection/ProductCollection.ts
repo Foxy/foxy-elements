@@ -11,7 +11,13 @@ import { resolveCurrency, resolveLocale } from '../lib/price';
 import { followLook, StorefrontBase } from '../lib/ProductElement';
 import { Translate } from '../lib/render';
 import { whenParsed } from '../lib/session';
-import { baseStyles, BUTTON_SECONDARY, collectionStyles, INPUT } from '../lib/styles';
+import {
+  backdropStyles,
+  baseStyles,
+  BUTTON_SECONDARY,
+  collectionStyles,
+  INPUT,
+} from '../lib/styles';
 import { themes } from '../lib/themes';
 import type { CatalogProduct } from '../lib/types';
 
@@ -92,7 +98,7 @@ export class ProductCollection extends StorefrontBase {
   }
 
   static get styles(): CSSResultArray {
-    return [...super.styles, baseStyles, collectionStyles];
+    return [...super.styles, baseStyles, backdropStyles, collectionStyles];
   }
 
   private __products: CatalogProduct[] = [];

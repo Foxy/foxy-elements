@@ -59,11 +59,11 @@ export class ProductForm extends PurchaseElement {
     const { brand, name, price, note } = this.summary(product, {
       name: 'text-header font-medium text-xl leading-xs',
       brand: 'text-s text-secondary',
-      price: 'text-header text-l',
+      price: 'text-price text-l',
       note: 'text-s',
     });
     return html`<div
-      class=${`foxy-product-form flex flex-col gap-m p-l max-w-modal ${CARD}`}
+      class=${`foxy-product-form flex flex-col gap-m p-card max-w-modal ${CARD}`}
       part="form"
     >
       <div class="foxy-product-summary flex flex-col gap-xs">

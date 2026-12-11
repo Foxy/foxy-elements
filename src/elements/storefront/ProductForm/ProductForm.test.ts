@@ -6,6 +6,7 @@ import {
   clearFoxy2,
   commit,
   computedColor,
+  expectTokens,
   listenLikeFoxy2,
   mountHtml,
   recordSubmits,
@@ -722,5 +723,373 @@ describe("foxy-product-form's options", () => {
         radio => radio.value
       )
     ).to.deep.equal(legacyParent._embedded!.variants!.map(variant => variant.sku));
+  });
+});
+
+describe("foxy-product-form's part tokens", () => {
+  const SHADOW = '0 4px 5px rgb(1, 2, 3)';
+
+  it('restyles the add button, the disabled one included', async () => {
+    const element = await mount(`sku="TEE-ORG"`);
+    expect(addButton(element).disabled).to.be.true;
+    expectTokens(element, root(element), [
+      {
+        token: '--lumo-button-border',
+        value: '3px dashed rgb(1, 2, 3)',
+        selector: 'button[type=submit]',
+        property: 'borderTopWidth',
+        expected: '3px',
+      },
+      {
+        token: '--lumo-button-font-family',
+        value: 'Georgia, serif',
+        selector: 'button[type=submit]',
+        property: 'fontFamily',
+        expected: /Georgia/,
+      },
+      {
+        token: '--lumo-button-font-weight',
+        value: '700',
+        selector: 'button[type=submit]',
+        property: 'fontWeight',
+        expected: '700',
+      },
+      {
+        token: '--lumo-button-letter-spacing',
+        value: '2px',
+        selector: 'button[type=submit]',
+        property: 'letterSpacing',
+        expected: '2px',
+      },
+      {
+        token: '--lumo-button-text-transform',
+        value: 'uppercase',
+        selector: 'button[type=submit]',
+        property: 'textTransform',
+        expected: 'uppercase',
+      },
+      {
+        token: '--lumo-button-size',
+        value: '60px',
+        selector: 'button[type=submit]',
+        property: 'minHeight',
+        expected: '60px',
+      },
+      {
+        token: '--lumo-button-disabled-background',
+        value: 'rgb(9, 8, 7)',
+        selector: 'button[type=submit]',
+        property: 'backgroundColor',
+        expected: 'rgb(9, 8, 7)',
+      },
+      {
+        token: '--lumo-button-disabled-opacity',
+        value: '0.4',
+        selector: 'button[type=submit]',
+        property: 'opacity',
+        expected: '0.4',
+      },
+    ]);
+  });
+
+  it('restyles the card', async () => {
+    const element = await mount(`sku="TEE-ORG"`);
+    expectTokens(element, root(element), [
+      {
+        token: '--lumo-card-background',
+        value: 'rgb(10, 20, 30)',
+        selector: '.foxy-product-form',
+        property: 'backgroundColor',
+        expected: 'rgb(10, 20, 30)',
+      },
+      {
+        token: '--lumo-card-border',
+        value: '4px solid rgb(1, 2, 3)',
+        selector: '.foxy-product-form',
+        property: 'borderTopWidth',
+        expected: '4px',
+      },
+      {
+        token: '--lumo-card-border-radius',
+        value: '17px',
+        selector: '.foxy-product-form',
+        property: 'borderTopLeftRadius',
+        expected: '17px',
+      },
+      {
+        token: '--lumo-card-box-shadow',
+        value: SHADOW,
+        selector: '.foxy-product-form',
+        property: 'boxShadow',
+        expected: /rgb\(1, 2, 3\)/,
+      },
+      {
+        token: '--lumo-card-padding',
+        value: '33px',
+        selector: '.foxy-product-form',
+        property: 'paddingTop',
+        expected: '33px',
+      },
+      {
+        token: '--lumo-card-accent-bar',
+        value: 'linear-gradient(rgb(1, 2, 3), rgb(1, 2, 3))',
+        selector: '.foxy-product-form',
+        property: 'backgroundImage',
+        expected: /linear-gradient/,
+      },
+    ]);
+  });
+
+  it('takes a token from a wrapper, as a page sets it', async () => {
+    const element = await mount(`sku="TEE-ORG"`);
+    expectTokens(element.parentElement!, root(element), [
+      {
+        token: '--lumo-card-border-radius',
+        value: '17px',
+        selector: '.foxy-product-form',
+        property: 'borderTopLeftRadius',
+        expected: '17px',
+      },
+      {
+        token: '--lumo-button-text-transform',
+        value: 'uppercase',
+        selector: 'button[type=submit]',
+        property: 'textTransform',
+        expected: 'uppercase',
+      },
+    ]);
+  });
+
+  it('restyles the fields, the drop-down chevron and the quantity stepper', async () => {
+    const element = await mount(`sku="TEE-ORG" show-quantity`);
+    expectTokens(element, root(element), [
+      {
+        token: '--lumo-field-background',
+        value: 'rgb(10, 20, 30)',
+        selector: 'select.foxy-product-input',
+        property: 'backgroundColor',
+        expected: 'rgb(10, 20, 30)',
+      },
+      {
+        token: '--lumo-field-background',
+        value: 'rgb(10, 20, 30)',
+        selector: '.foxy-product-stepper input',
+        property: 'backgroundColor',
+        expected: 'rgb(10, 20, 30)',
+      },
+      {
+        token: '--lumo-field-border-color',
+        value: 'rgb(1, 2, 3)',
+        selector: 'select.foxy-product-input',
+        property: 'borderTopColor',
+        expected: 'rgb(1, 2, 3)',
+      },
+      {
+        token: '--lumo-field-border-radius',
+        value: '9px',
+        selector: 'select.foxy-product-input',
+        property: 'borderTopLeftRadius',
+        expected: '9px',
+      },
+      {
+        token: '--lumo-field-border-radius',
+        value: '9px',
+        selector: '.foxy-product-stepper',
+        property: 'borderTopLeftRadius',
+        expected: '9px',
+      },
+      {
+        token: '--lumo-field-chevron-color',
+        value: 'rgb(7, 8, 9)',
+        selector: 'select.foxy-product-input',
+        property: 'backgroundImage',
+        expected: /rgb\(7, 8, 9\)/,
+      },
+      {
+        token: '--lumo-text-field-size',
+        value: '50px',
+        selector: 'select.foxy-product-input',
+        property: 'height',
+        expected: '50px',
+      },
+      {
+        token: '--lumo-text-field-size',
+        value: '50px',
+        selector: '.foxy-product-stepper button',
+        property: 'height',
+        expected: '50px',
+      },
+    ]);
+  });
+
+  it('restyles option pills: their border, and the selected one', async () => {
+    const element = await mount(`sku="TEE-ORG" option-style="buttons"`);
+    // Colours are swatches, so the pills are the sizes.
+    root(element)
+      .querySelector<HTMLInputElement>(
+        'input.foxy-product-radio:not(:disabled) + .foxy-product-pill'
+      )!
+      .click();
+    await element.updateComplete;
+    const selected = 'input.foxy-product-radio:checked + .foxy-product-pill';
+    expectTokens(element, root(element), [
+      {
+        token: '--lumo-option-border-color',
+        value: 'rgb(1, 2, 3)',
+        selector: 'input.foxy-product-radio:not(:checked) + .foxy-product-pill',
+        property: 'borderTopColor',
+        expected: 'rgb(1, 2, 3)',
+      },
+      {
+        token: '--lumo-option-selected-color',
+        value: 'rgb(4, 5, 6)',
+        selector: selected,
+        property: 'backgroundColor',
+        expected: 'rgb(4, 5, 6)',
+      },
+      {
+        token: '--lumo-option-selected-color',
+        value: 'rgb(4, 5, 6)',
+        selector: selected,
+        property: 'borderTopColor',
+        expected: 'rgb(4, 5, 6)',
+      },
+      {
+        token: '--lumo-option-selected-text-color',
+        value: 'rgb(7, 8, 9)',
+        selector: selected,
+        property: 'color',
+        expected: 'rgb(7, 8, 9)',
+      },
+    ]);
+  });
+
+  it('restyles the radio of an option row', async () => {
+    const element = await mount(`sku="SOCK-WOOL" option-style="rows"`);
+    root(element).querySelector<HTMLInputElement>('input.foxy-product-radio')!.click();
+    await element.updateComplete;
+    expectTokens(element, root(element), [
+      {
+        token: '--lumo-option-border-color',
+        value: 'rgb(1, 2, 3)',
+        selector: 'input.foxy-product-radio:not(:checked) + .foxy-product-row',
+        pseudo: '::before',
+        property: 'borderTopColor',
+        expected: 'rgb(1, 2, 3)',
+      },
+      {
+        token: '--lumo-option-selected-color',
+        value: 'rgb(4, 5, 6)',
+        selector: 'input.foxy-product-radio:checked + .foxy-product-row',
+        pseudo: '::before',
+        property: 'borderTopColor',
+        expected: 'rgb(4, 5, 6)',
+      },
+    ]);
+  });
+
+  it('restyles the price and the list price', async () => {
+    const element = await mount(`sku="MUG-ENM-WHT"`);
+    expectTokens(element, root(element), [
+      {
+        token: '--lumo-price-text-color',
+        value: 'rgb(1, 2, 3)',
+        selector: '.foxy-product-summary .foxy-product-price',
+        property: 'color',
+        expected: 'rgb(1, 2, 3)',
+      },
+      {
+        token: '--lumo-list-price-text-color',
+        value: 'rgb(4, 5, 6)',
+        selector: '.foxy-product-list-price',
+        property: 'color',
+        expected: 'rgb(4, 5, 6)',
+      },
+    ]);
+  });
+
+  it('follows the core tokens when no part token is set', async () => {
+    const element = await mount(`sku="TEE-ORG" show-quantity`);
+    const style = (selector: string) => getComputedStyle(root(element).querySelector(selector)!);
+    expect(style('.foxy-product-form').backgroundColor).to.equal(
+      computedColor(themes.light['--lumo-base-color'])
+    );
+    expect(style('button[type=submit]').fontWeight).to.equal('500');
+    expect(style('button[type=submit]').textTransform).to.equal('none');
+    expect(style('button[type=submit]').opacity).to.equal('1');
+    expect(style('.foxy-product-form').borderTopStyle).to.equal('solid');
+    expect(style('.foxy-product-form').boxShadow).to.equal('none');
+    expectTokens(element, root(element), [
+      {
+        token: '--lumo-base-color',
+        value: 'rgb(10, 20, 30)',
+        selector: '.foxy-product-form',
+        property: 'backgroundColor',
+        expected: 'rgb(10, 20, 30)',
+      },
+      {
+        token: '--lumo-base-color',
+        value: 'rgb(10, 20, 30)',
+        selector: 'select.foxy-product-input',
+        property: 'backgroundColor',
+        expected: 'rgb(10, 20, 30)',
+      },
+      {
+        token: '--lumo-contrast-20pct',
+        value: 'rgb(1, 2, 3)',
+        selector: 'select.foxy-product-input',
+        property: 'borderTopColor',
+        expected: 'rgb(1, 2, 3)',
+      },
+      {
+        token: '--lumo-contrast-10pct',
+        value: 'rgb(4, 5, 6)',
+        selector: '.foxy-product-form',
+        property: 'borderTopColor',
+        expected: 'rgb(4, 5, 6)',
+      },
+      {
+        token: '--lumo-contrast-5pct',
+        value: 'rgb(7, 8, 9)',
+        selector: 'button[type=submit]',
+        property: 'backgroundColor',
+        expected: 'rgb(7, 8, 9)',
+      },
+      {
+        token: '--lumo-border-radius-s',
+        value: '11px',
+        selector: 'select.foxy-product-input',
+        property: 'borderTopLeftRadius',
+        expected: '11px',
+      },
+      {
+        token: '--lumo-border-radius-l',
+        value: '19px',
+        selector: '.foxy-product-form',
+        property: 'borderTopLeftRadius',
+        expected: '19px',
+      },
+      {
+        token: '--lumo-space-l',
+        value: '31px',
+        selector: '.foxy-product-form',
+        property: 'paddingTop',
+        expected: '31px',
+      },
+      {
+        token: '--lumo-size-m',
+        value: '55px',
+        selector: 'button[type=submit]',
+        property: 'minHeight',
+        expected: '55px',
+      },
+      {
+        token: '--lumo-font-family',
+        value: 'Georgia, serif',
+        selector: 'button[type=submit]',
+        property: 'fontFamily',
+        expected: /Georgia/,
+      },
+    ]);
   });
 });

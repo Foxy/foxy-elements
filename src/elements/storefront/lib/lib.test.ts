@@ -484,7 +484,7 @@ describe("the store's look", () => {
 });
 
 describe('themes', () => {
-  const tokens = [
+  const core = [
     '--lumo-base-color',
     '--lumo-header-text-color',
     '--lumo-body-text-color',
@@ -508,16 +508,74 @@ describe('themes', () => {
     '--lumo-size-m',
     '--lumo-space-m',
   ];
+  const parts = [
+    '--lumo-button-border',
+    '--lumo-button-font-family',
+    '--lumo-button-font-weight',
+    '--lumo-button-letter-spacing',
+    '--lumo-button-text-transform',
+    '--lumo-button-size',
+    '--lumo-button-disabled-background',
+    '--lumo-button-disabled-opacity',
+    '--lumo-card-background',
+    '--lumo-card-border',
+    '--lumo-card-border-radius',
+    '--lumo-card-box-shadow',
+    '--lumo-card-padding',
+    '--lumo-card-accent-bar',
+    '--lumo-field-background',
+    '--lumo-field-border-color',
+    '--lumo-field-border-radius',
+    '--lumo-field-chevron-color',
+    '--lumo-text-field-size',
+    '--lumo-option-border-color',
+    '--lumo-option-selected-color',
+    '--lumo-option-selected-text-color',
+    '--lumo-panel-background',
+    '--lumo-panel-header-background',
+    '--lumo-panel-divider-color',
+    '--lumo-description-text-color',
+    '--lumo-price-text-color',
+    '--lumo-list-price-text-color',
+    '--lumo-backdrop-background',
+    '--lumo-backdrop-padding',
+    '--lumo-backdrop-border-radius',
+  ];
 
-  it('are light and dark, each with a value for every editable token and nothing else', () => {
+  it('are light and dark, each with a value for every editable token (22 core, 31 parts) and nothing else', () => {
+    expect(core).to.have.lengthOf(22);
+    expect(parts).to.have.lengthOf(31);
     expect(Object.keys(themes)).to.deep.equal(['light', 'dark']);
     for (const theme of Object.values(themes)) {
-      expect(Object.keys(theme).sort()).to.deep.equal([...tokens].sort());
+      expect(Object.keys(theme).sort()).to.deep.equal([...core, ...parts].sort());
       Object.values(theme).forEach(value => expect(value).to.be.a('string').and.not.be.empty);
     }
     expect(themes.light['--lumo-base-color']).to.equal('#FFF');
     expect(themes.dark['--lumo-base-color']).to.equal('hsl(214, 35%, 21%)');
     expect(themes.dark['--lumo-primary-text-color']).to.equal('hsl(214, 100%, 70%)');
+  });
+
+  it('write the defaults of parts as references to core tokens, or as fixed values', () => {
+    expect(themes.light['--lumo-card-background']).to.equal('var(--lumo-base-color)');
+    expect(themes.light['--lumo-card-border']).to.equal('1px solid var(--lumo-contrast-10pct)');
+    expect(themes.light['--lumo-card-box-shadow']).to.equal('none');
+    expect(themes.light['--lumo-button-font-weight']).to.equal('500');
+    expect(themes.light['--lumo-backdrop-background']).to.equal('transparent');
+  });
+
+  it('differ only in core tokens: parts follow them', () => {
+    const differing = Object.keys(themes.light).filter(
+      name =>
+        themes.light[name as keyof typeof themes.light] !==
+        themes.dark[name as keyof typeof themes.dark]
+    );
+    expect(differing.length).to.be.greaterThan(0);
+    differing.forEach(name => expect(core, name).to.include(name));
+    parts.forEach(name =>
+      expect(themes.dark[name as keyof typeof themes.dark], name).to.equal(
+        themes.light[name as keyof typeof themes.light]
+      )
+    );
   });
 });
 

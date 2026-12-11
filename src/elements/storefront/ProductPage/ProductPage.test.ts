@@ -4,6 +4,7 @@ import type { SinonStub } from 'sinon';
 import {
   clearFoxy2,
   computedColor,
+  expectTokens,
   listenLikeFoxy2,
   mountHtml,
   recordSubmits,
@@ -1105,5 +1106,257 @@ describe("foxy-product-page's Product JSON-LD", () => {
     wrapper.append(element);
     await settle(100);
     expect(jsonLdBlocks()).to.have.lengthOf(1);
+  });
+});
+
+describe("foxy-product-page's part tokens", () => {
+  const SECTIONED = [
+    'Steel with a glossy enamel coat.',
+    '## Size',
+    'Holds 12 oz.',
+    '## Care',
+    '- Hand wash',
+    '## Delivery',
+    'Ships in 2 days.',
+    '| A | B |\n| - | - |\n| 1 | 2 |',
+  ].join('\n\n');
+
+  async function page(attributes: string): Promise<ProductPage> {
+    stub = stubCatalog([
+      { ...plainMug, definition: { ...plainMug.definition, description: SECTIONED } },
+    ]);
+    const element = await mountHtml<ProductPage>(
+      `<div style="width: 1100px"><foxy-product-page store="${FIXTURE_STORE}" lang="en-US" sku="MUG-ENM-WHT" ${attributes}></foxy-product-page></div>`,
+      'foxy-product-page'
+    );
+    await until(() => root(element).querySelector('.foxy-product-controls') !== null);
+    return element;
+  }
+
+  it('puts the page on a backdrop', async () => {
+    const element = await page('');
+    expectTokens(element.parentElement!, element.parentElement!, [
+      {
+        token: '--lumo-backdrop-background',
+        value: 'rgb(10, 20, 30)',
+        selector: 'foxy-product-page',
+        property: 'backgroundColor',
+        expected: 'rgb(10, 20, 30)',
+      },
+      {
+        token: '--lumo-backdrop-padding',
+        value: '21px',
+        selector: 'foxy-product-page',
+        property: 'paddingTop',
+        expected: '21px',
+      },
+      {
+        token: '--lumo-backdrop-border-radius',
+        value: '13px',
+        selector: 'foxy-product-page',
+        property: 'borderTopLeftRadius',
+        expected: '13px',
+      },
+    ]);
+    // No backdrop is the default: nothing behind the page.
+    expect(getComputedStyle(element).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(element).paddingTop).to.equal('0px');
+  });
+
+  it('restyles the cards of the page, whatever their size', async () => {
+    const element = await page('description-layout="none"');
+    for (const selector of [
+      '.foxy-product-main',
+      '.foxy-product-description',
+      '.foxy-product-details',
+    ]) {
+      expectTokens(element, root(element), [
+        {
+          token: '--lumo-card-background',
+          value: 'rgb(10, 20, 30)',
+          selector,
+          property: 'backgroundColor',
+          expected: 'rgb(10, 20, 30)',
+        },
+        {
+          token: '--lumo-card-border',
+          value: '4px solid rgb(1, 2, 3)',
+          selector,
+          property: 'borderTopWidth',
+          expected: '4px',
+        },
+        {
+          token: '--lumo-card-border-radius',
+          value: '17px',
+          selector,
+          property: 'borderTopLeftRadius',
+          expected: '17px',
+        },
+        {
+          token: '--lumo-card-box-shadow',
+          value: '0 4px 5px rgb(1, 2, 3)',
+          selector,
+          property: 'boxShadow',
+          expected: /rgb\(1, 2, 3\)/,
+        },
+        {
+          token: '--lumo-card-padding',
+          value: '33px',
+          selector,
+          property: 'paddingTop',
+          expected: '33px',
+        },
+        {
+          token: '--lumo-card-accent-bar',
+          value: 'linear-gradient(rgb(1, 2, 3), rgb(1, 2, 3))',
+          selector,
+          property: 'backgroundImage',
+          expected: /linear-gradient/,
+        },
+      ]);
+    }
+  });
+
+  it('restyles the description, the details list and the tables in them', async () => {
+    const element = await page('description-layout="none"');
+    expectTokens(element, root(element), [
+      {
+        token: '--lumo-description-text-color',
+        value: 'rgb(1, 2, 3)',
+        selector: '.foxy-product-description',
+        property: 'color',
+        expected: 'rgb(1, 2, 3)',
+      },
+      {
+        token: '--lumo-panel-background',
+        value: 'rgb(4, 5, 6)',
+        selector: '.foxy-product-detail-list > div:nth-child(odd)',
+        property: 'backgroundColor',
+        expected: 'rgb(4, 5, 6)',
+      },
+      {
+        token: '--lumo-panel-background',
+        value: 'rgb(4, 5, 6)',
+        selector: '.foxy-product-description thead tr',
+        property: 'backgroundColor',
+        expected: 'rgb(4, 5, 6)',
+      },
+      {
+        token: '--lumo-panel-divider-color',
+        value: 'rgb(7, 8, 9)',
+        selector: '.foxy-product-description tbody tr',
+        property: 'borderTopColor',
+        expected: 'rgb(7, 8, 9)',
+      },
+    ]);
+  });
+
+  it('restyles the options panel', async () => {
+    const element = await mount(`sku="TEE-ORG"`);
+    expectTokens(element, root(element), [
+      {
+        token: '--lumo-panel-background',
+        value: 'rgb(4, 5, 6)',
+        selector: '.foxy-product-choices',
+        property: 'backgroundColor',
+        expected: 'rgb(4, 5, 6)',
+      },
+    ]);
+  });
+
+  it('restyles tabs', async () => {
+    const element = await page('description-layout="tabs"');
+    expectTokens(element, root(element), [
+      {
+        token: '--lumo-panel-header-background',
+        value: 'rgb(4, 5, 6)',
+        selector: '.foxy-product-tablist',
+        property: 'backgroundColor',
+        expected: 'rgb(4, 5, 6)',
+      },
+      {
+        token: '--lumo-panel-divider-color',
+        value: 'rgb(7, 8, 9)',
+        selector: '.foxy-product-tablist',
+        property: 'borderBottomColor',
+        expected: 'rgb(7, 8, 9)',
+      },
+      {
+        token: '--lumo-description-text-color',
+        value: 'rgb(1, 2, 3)',
+        selector: '.foxy-product-sections',
+        property: 'color',
+        expected: 'rgb(1, 2, 3)',
+      },
+      {
+        token: '--lumo-card-padding',
+        value: '33px',
+        selector: '.foxy-product-sections',
+        property: 'paddingLeft',
+        expected: '33px',
+      },
+    ]);
+  });
+
+  it('restyles an accordion', async () => {
+    const element = await page('description-layout="accordion"');
+    expectTokens(element, root(element), [
+      {
+        token: '--lumo-panel-header-background',
+        value: 'rgb(4, 5, 6)',
+        selector: '.foxy-product-section summary',
+        property: 'backgroundColor',
+        expected: 'rgb(4, 5, 6)',
+      },
+      {
+        token: '--lumo-panel-divider-color',
+        value: 'rgb(7, 8, 9)',
+        selector: '.foxy-product-section + .foxy-product-section',
+        property: 'borderTopColor',
+        expected: 'rgb(7, 8, 9)',
+      },
+      {
+        token: '--lumo-field-chevron-color',
+        value: 'rgb(1, 2, 3)',
+        selector: '.foxy-product-section summary',
+        pseudo: '::after',
+        property: 'backgroundColor',
+        expected: 'rgb(1, 2, 3)',
+      },
+    ]);
+  });
+
+  it('follows the core tokens when no part token is set', async () => {
+    const element = await page('description-layout="tabs"');
+    expectTokens(element, root(element), [
+      {
+        token: '--lumo-base-color',
+        value: 'rgb(10, 20, 30)',
+        selector: '.foxy-product-main',
+        property: 'backgroundColor',
+        expected: 'rgb(10, 20, 30)',
+      },
+      {
+        token: '--lumo-contrast-10pct',
+        value: 'rgb(7, 8, 9)',
+        selector: '.foxy-product-tablist',
+        property: 'borderBottomColor',
+        expected: 'rgb(7, 8, 9)',
+      },
+      {
+        token: '--lumo-body-text-color',
+        value: 'rgb(1, 2, 3)',
+        selector: '.foxy-product-sections',
+        property: 'color',
+        expected: 'rgb(1, 2, 3)',
+      },
+      {
+        token: '--lumo-header-text-color',
+        value: 'rgb(4, 5, 6)',
+        selector: '.foxy-product-summary .foxy-product-price',
+        property: 'color',
+        expected: 'rgb(4, 5, 6)',
+      },
+    ]);
   });
 });

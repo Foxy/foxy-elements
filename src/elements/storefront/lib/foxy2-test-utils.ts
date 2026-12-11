@@ -1,3 +1,4 @@
+import { expect } from '@open-wc/testing';
 import type { Foxy2Global } from './catalog';
 
 /**
@@ -172,4 +173,38 @@ export function computedColor(value: string): string {
   const color = getComputedStyle(probe).color;
   probe.remove();
   return color;
+}
+
+/** One part token: what to set it to, the part it restyles, and the computed style that must follow. */
+export interface TokenCase {
+  token: string;
+  value: string;
+  /** A selector in the root being searched. */
+  selector: string;
+  /** A property of the computed style, such as `borderTopLeftRadius`. */
+  property: string;
+  /** What the property computes to; a pattern when the value is a longer string. */
+  expected: string | RegExp;
+  pseudo?: string;
+}
+
+/**
+ * Sets each case's token on `on` (the element itself, or a wrapper to check
+ * that it is inherited), and checks the part's computed style changes to what
+ * the case expects. The token is removed again, so cases do not affect each other.
+ */
+export function expectTokens(on: HTMLElement, root: ParentNode, cases: TokenCase[]): void {
+  for (const { token, value, selector, property, expected, pseudo } of cases) {
+    const target = root.querySelector(selector);
+    expect(target, `${token}: ${selector}`).to.exist;
+    const read = () =>
+      (getComputedStyle(target!, pseudo) as unknown as Record<string, string>)[property];
+    const before = read();
+    on.style.setProperty(token, value);
+    const after = read();
+    on.style.removeProperty(token);
+    expect(after, `${token} changes ${selector}`).to.not.equal(before);
+    if (expected instanceof RegExp) expect(after, token).to.match(expected);
+    else expect(after, token).to.equal(expected);
+  }
 }

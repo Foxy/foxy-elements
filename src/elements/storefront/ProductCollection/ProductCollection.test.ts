@@ -1,7 +1,14 @@
 import { expect } from '@open-wc/testing';
 import { stub as sinonStub } from 'sinon';
 import type { SinonStub } from 'sinon';
-import { computedColor, mountHtml, settle, unmount, until } from '../lib/foxy2-test-utils';
+import {
+  computedColor,
+  expectTokens,
+  mountHtml,
+  settle,
+  unmount,
+  until,
+} from '../lib/foxy2-test-utils';
 import { themes } from '../lib/themes';
 import { FIXTURE_STORE, stubCatalog } from '../lib/fixtures';
 import type { CatalogStub } from '../lib/fixtures';
@@ -448,5 +455,89 @@ describe("foxy-product-collection's fallback content", () => {
     await mount(`<foxy-product-collection><p>No store</p></foxy-product-collection>`);
     await settle();
     expect(warn.calledWithMatch('needs a store attribute')).to.be.true;
+  });
+});
+
+describe("foxy-product-collection's part tokens", () => {
+  async function collection(): Promise<ProductCollection> {
+    stub = stubCatalog();
+    const element = await mount(
+      `<foxy-product-collection store="${FIXTURE_STORE}" tag="mugs" currency="USD" show-sort></foxy-product-collection>`
+    );
+    await until(() => names(element).length === 2);
+    await settle();
+    return element;
+  }
+
+  it('stands on a backdrop', async () => {
+    const element = await collection();
+    expectTokens(element.parentElement!, element.parentElement!, [
+      {
+        token: '--lumo-backdrop-background',
+        value: 'rgb(10, 20, 30)',
+        selector: 'foxy-product-collection',
+        property: 'backgroundColor',
+        expected: 'rgb(10, 20, 30)',
+      },
+      {
+        token: '--lumo-backdrop-padding',
+        value: '21px',
+        selector: 'foxy-product-collection',
+        property: 'paddingTop',
+        expected: '21px',
+      },
+      {
+        token: '--lumo-backdrop-border-radius',
+        value: '13px',
+        selector: 'foxy-product-collection',
+        property: 'borderTopLeftRadius',
+        expected: '13px',
+      },
+    ]);
+    expect(getComputedStyle(element).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(element).paddingTop).to.equal('0px');
+  });
+
+  it('passes the card, the field and the button tokens to its tiles and controls', async () => {
+    const element = await collection();
+    expectTokens(element, tiles(element)[0].shadowRoot!, [
+      {
+        token: '--lumo-card-border-radius',
+        value: '17px',
+        selector: '.foxy-product-tile',
+        property: 'borderTopLeftRadius',
+        expected: '17px',
+      },
+      {
+        token: '--lumo-card-background',
+        value: 'rgb(10, 20, 30)',
+        selector: '.foxy-product-tile',
+        property: 'backgroundColor',
+        expected: 'rgb(10, 20, 30)',
+      },
+    ]);
+    expectTokens(element, root(element), [
+      {
+        token: '--lumo-field-border-radius',
+        value: '9px',
+        selector: '.foxy-product-sort select',
+        property: 'borderTopLeftRadius',
+        expected: '9px',
+      },
+      {
+        token: '--lumo-field-chevron-color',
+        value: 'rgb(7, 8, 9)',
+        selector: '.foxy-product-sort select',
+        property: 'backgroundImage',
+        expected: /rgb\(7, 8, 9\)/,
+      },
+      {
+        token: '--lumo-button-text-transform',
+        value: 'uppercase',
+        selector: '.foxy-product-more button',
+        property: 'textTransform',
+        expected: 'uppercase',
+      },
+    ]);
   });
 });

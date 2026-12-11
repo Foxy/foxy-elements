@@ -22,7 +22,7 @@ export function priceParts(
   return html`${formatPrice(price, currency, locale)}${was === null
     ? ''
     : html` <s
-        class="foxy-product-list-price ml-s text-s font-normal text-secondary"
+        class="foxy-product-list-price ml-s text-s font-normal text-list-price"
         part="list-price"
         aria-label=${t('price_was', { price: was })}
         >${was}</s

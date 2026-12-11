@@ -33,17 +33,17 @@ import type { CatalogProduct, OptionValue, ProductModifier } from './types';
 
 let instances = 0;
 
-const ROWS = 'foxy-product-rows flex flex-col overflow-hidden rounded-s border border-contrast-20';
+const ROWS = 'foxy-product-rows flex flex-col overflow-hidden rounded-field border border-option';
 const ROW =
   'foxy-product-row flex items-center gap-s box-border px-m py-s bg-base text-header text-m cursor-pointer';
 const PILL_VALUES = 'foxy-product-values flex flex-wrap gap-s';
 const SWATCH_VALUES = 'foxy-product-values flex flex-wrap gap-m';
 const PILL =
-  'foxy-product-pill inline-flex items-center justify-center box-border h-m px-m rounded-s border border-contrast-20 bg-base text-body text-m cursor-pointer';
+  'foxy-product-pill inline-flex items-center justify-center box-border h-m px-m rounded-s border border-option bg-base text-body text-m cursor-pointer';
 const SWATCH =
   'foxy-product-swatch flex flex-col items-center gap-xs text-xs text-secondary cursor-pointer';
 const STEP =
-  'w-m h-m bg-contrast-5 text-secondary text-l leading-none cursor-pointer hover-bg-contrast-10 disabled-opacity-50 disabled-cursor-not-allowed';
+  'w-m h-field bg-contrast-5 text-secondary text-l leading-none cursor-pointer hover-bg-contrast-10 disabled-opacity-50 disabled-cursor-not-allowed';
 
 type OptionStyle = 'buttons' | 'rows' | 'select';
 
@@ -528,7 +528,7 @@ export abstract class PurchaseElement extends ProductElement {
             ? null
             : productImage(value.image, true, '', 'block w-full h-full object-cover');
           label = html`<span
-              class="foxy-product-swatch-ring block box-border w-l h-l p-xs rounded-full border-2 border-contrast-20 bg-base"
+              class="foxy-product-swatch-ring block box-border w-l h-l p-xs rounded-full border-2 border-option bg-base"
               aria-hidden="true"
               ><span
                 class="foxy-product-swatch-dot block w-full h-full overflow-hidden rounded-full"
@@ -782,7 +782,7 @@ export abstract class PurchaseElement extends ProductElement {
       this.__changed();
     };
     const stepper = html`<div
-      class="foxy-product-stepper flex items-stretch self-start overflow-hidden rounded-s border border-contrast-20"
+      class="foxy-product-stepper flex items-stretch self-start overflow-hidden rounded-field border border-field"
       part="stepper"
     >
       <button
@@ -796,7 +796,7 @@ export abstract class PurchaseElement extends ProductElement {
         −
       </button>
       <input
-        class="box-border w-xl bg-base text-body text-m text-center"
+        class="box-border w-xl bg-field text-body text-m text-center"
         id=${id}
         inputmode="numeric"
         .value=${String(quantity)}

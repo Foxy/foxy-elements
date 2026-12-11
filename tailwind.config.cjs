@@ -96,43 +96,73 @@ const colorsMap = {
 };
 
 const spacingMap = {
-  0: '0',
-  xs: cssVar('space-xs', '0.25rem'),
-  s: cssVar('space-s', '0.5rem'),
-  m: cssVar('space-m', '1rem'),
-  l: cssVar('space-l', '1.5rem'),
-  xl: cssVar('space-xl', '2.5rem'),
-  DEFAULT: cssVar('space-m', '1rem'),
+  '0': '0',
+  'xs': cssVar('space-xs', '0.25rem'),
+  's': cssVar('space-s', '0.5rem'),
+  'm': cssVar('space-m', '1rem'),
+  'l': cssVar('space-l', '1.5rem'),
+  'xl': cssVar('space-xl', '2.5rem'),
+  'DEFAULT': cssVar('space-m', '1rem'),
+  // Part tokens: each falls back to the core Lumo value it refines, so nothing has to define them.
+  'card': cssVar('card-padding', cssVar('space-l', '1.5rem')),
+  'card-xl': cssVar('card-padding', cssVar('space-xl', '2.5rem')),
 };
 
 const textColorMap = Object.assign({}, colorsMap, {
-  header: cssVar('header-text-color', 'hsl(214, 35%, 15%)'),
-  body: cssVar('body-text-color', 'hsla(214, 40%, 16%, 0.94)'),
-  disabled: cssVar('disabled-text-color', 'hsla(214, 50%, 22%, 0.26)'),
-  secondary: cssVar('secondary-text-color', 'hsla(214, 42%, 18%, 0.72)'),
-  tertiary: cssVar('tertiary-text-color', 'hsla(214, 45%, 20%, 0.5)'),
-  primary: Object.assign({}, colorsMap.primary, {
+  'header': cssVar('header-text-color', 'hsl(214, 35%, 15%)'),
+  'body': cssVar('body-text-color', 'hsla(214, 40%, 16%, 0.94)'),
+  'disabled': cssVar('disabled-text-color', 'hsla(214, 50%, 22%, 0.26)'),
+  'secondary': cssVar('secondary-text-color', 'hsla(214, 42%, 18%, 0.72)'),
+  'tertiary': cssVar('tertiary-text-color', 'hsla(214, 45%, 20%, 0.5)'),
+  'primary': Object.assign({}, colorsMap.primary, {
     DEFAULT: cssVar('primary-text-color', 'hsl(214, 90%, 45.5%)'),
   }),
-  success: Object.assign({}, colorsMap.success, {
+  'success': Object.assign({}, colorsMap.success, {
     DEFAULT: cssVar('success-text-color', 'hsl(145, 100%, 24%)'),
   }),
-  error: Object.assign({}, colorsMap.error, {
+  'error': Object.assign({}, colorsMap.error, {
     DEFAULT: cssVar('error-text-color', 'hsl(3, 92%, 42.5%)'),
   }),
+  'description': cssVar(
+    'description-text-color',
+    cssVar('body-text-color', 'hsla(214, 40%, 16%, 0.94)')
+  ),
+  'price': cssVar('price-text-color', cssVar('header-text-color', 'hsl(214, 35%, 15%)')),
+  'list-price': cssVar(
+    'list-price-text-color',
+    cssVar('secondary-text-color', 'hsla(214, 42%, 18%, 0.72)')
+  ),
 });
+
+// Background and border colours of the parts. They are kept out of `colors` so a
+// part's background and its border colour can share a name (`field`).
+const backgroundColorMap = {
+  'card': cssVar('card-background', colorsMap.base),
+  'panel': cssVar('panel-background', colorsMap.contrast[5]),
+  'panel-header': cssVar('panel-header-background', 'transparent'),
+  'field': cssVar('field-background', colorsMap.base),
+};
+
+const borderColorMap = {
+  'field': cssVar('field-border-color', colorsMap.contrast[20]),
+  'option': cssVar('option-border-color', colorsMap.contrast[20]),
+  'panel-divider': cssVar('panel-divider-color', colorsMap.contrast[10]),
+};
 
 const borderRadiusMap = {
   none: '0',
   s: cssVar('border-radius-s', '0.25em'),
   m: cssVar('border-radius', '0.5em'),
   l: cssVar('border-radius-l', '0.75em'),
+  card: cssVar('card-border-radius', cssVar('border-radius-l', '0.75em')),
+  field: cssVar('field-border-radius', cssVar('border-radius-s', '0.25em')),
   full: '100%',
   DEFAULT: cssVar('border-radius', '0.5em'),
 };
 
 const boxShadowMap = {
   'none': 'none',
+  'card': cssVar('card-box-shadow', 'none'),
   'xxxs': cssVar(
     'box-shadow-xxxs',
     '0 2px 2px 0 rgba(0, 0, 0, 0.14), 0 1px 5px 0 rgba(0, 0, 0, 0.12), 0 3px 1px -2px rgba(0, 0, 0, 0.2)'
@@ -172,6 +202,14 @@ const boxShadowMap = {
 };
 
 const fontFamilyMap = {
+  // `font-button` also sets the weight, as `fontWeight.button` shares its name.
+  button: cssVar(
+    'button-font-family',
+    cssVar(
+      'font-family',
+      '-apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"'
+    )
+  ),
   display: cssVar(
     'display-font-family',
     cssVar(
@@ -214,6 +252,7 @@ const sizeMap = {
   'xs': cssVar('size-xs', '1.625rem'),
   's': cssVar('size-s', '1.875rem'),
   'm': cssVar('size-m', '2.25rem'),
+  'field': cssVar('text-field-size', cssVar('size-m', '2.25rem')),
   'l': cssVar('size-l', '2.75rem'),
   'xl': cssVar('size-xl', '3.5rem'),
   '1-3': '33.333333%',
@@ -257,6 +296,13 @@ module.exports = {
     screens: {},
     width: { ...sizeMap, screen: '100vw' },
     height: { ...sizeMap, screen: '100vh' },
+    extend: {
+      backgroundColor: backgroundColorMap,
+      borderColor: borderColorMap,
+      fontWeight: { button: cssVar('button-font-weight', '500') },
+      letterSpacing: { button: cssVar('button-letter-spacing', 'normal') },
+      minHeight: { button: cssVar('button-size', cssVar('size-m', '2.25rem')) },
+    },
   },
   plugins: [
     plugin(({ addVariant, e }) => {

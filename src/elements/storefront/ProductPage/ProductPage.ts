@@ -8,7 +8,14 @@ import { PurchaseElement } from '../lib/PurchaseElement';
 import { productImage } from '../lib/render';
 import { splitSections, Section } from '../lib/sections';
 import { productJsonLd } from '../lib/structured-data';
-import { baseStyles, CARD, controlStyles, pageStyles, PHOTO_MAX_HEIGHT } from '../lib/styles';
+import {
+  backdropStyles,
+  baseStyles,
+  CARD,
+  controlStyles,
+  pageStyles,
+  PHOTO_MAX_HEIGHT,
+} from '../lib/styles';
 import type { CatalogProduct, ProductImage } from '../lib/types';
 
 const NS = 'storefront-product-page';
@@ -43,14 +50,14 @@ let instances = 0;
 /** The width from which the page has two columns (the `md` breakpoint), and its sections are tabs. */
 const WIDE = 768;
 
-const SECTIONS = `w-full box-border min-w-0 px-l md-px-xl pt-s pb-l md-pb-xl text-body text-m leading-m ${CARD}`;
+const SECTIONS = `w-full box-border min-w-0 px-card md-px-card-xl pt-s pb-card md-pb-card-xl text-description text-m leading-m ${CARD}`;
 
 const TITLE = 'foxy-product-section-title text-header text-l font-medium';
 
 const CHIP =
   'foxy-product-chip inline-block px-s border border-contrast-20 bg-contrast-5 text-secondary text-xs leading-m no-underline';
 
-const PANEL = `flex flex-col gap-m box-border min-w-0 p-l md-p-xl ${CARD}`;
+const PANEL = `flex flex-col gap-m box-border min-w-0 p-card md-p-card-xl ${CARD}`;
 
 /**
  * A whole product page: photos, brand, name, live price and stock, option
@@ -86,7 +93,7 @@ export class ProductPage extends PurchaseElement {
   }
 
   static get styles(): CSSResultArray {
-    return [...super.styles, baseStyles, controlStyles, pageStyles];
+    return [...super.styles, baseStyles, backdropStyles, controlStyles, pageStyles];
   }
 
   private __sectionsId = `foxy-product-sections-${++instances}`;
@@ -209,7 +216,7 @@ export class ProductPage extends PurchaseElement {
     const { brand, name, price, note } = this.summary(product, {
       name: 'text-header font-medium text-xxl md-text-xxxl leading-xs',
       brand: 'text-m font-medium text-primary',
-      price: 'text-header text-xl',
+      price: 'text-price text-xl',
       note: 'text-m',
     });
     const description = this.__describe(product, locale);
@@ -256,7 +263,7 @@ export class ProductPage extends PurchaseElement {
     } else {
       below = html`${description.text.trim()
         ? html`<section
-            class=${`foxy-product-description overflow-x-auto text-body text-m leading-m ${PANEL}`}
+            class=${`foxy-product-description overflow-x-auto text-description text-m leading-m ${PANEL}`}
             part="description"
           >
             ${description.nodes}
@@ -266,7 +273,7 @@ export class ProductPage extends PurchaseElement {
 
     return html`<div class="foxy-product-page flex flex-col gap-l">
       <article
-        class=${`foxy-product-main grid grid-cols-1 md-grid-cols-2 items-start gap-l md-gap-xl p-l md-p-xl ${CARD}`}
+        class=${`foxy-product-main grid grid-cols-1 md-grid-cols-2 items-start gap-l md-gap-xl p-card md-p-card-xl ${CARD}`}
         part="main"
       >
         ${this.__gallery()}
@@ -278,7 +285,7 @@ export class ProductPage extends PurchaseElement {
             </div>
             ${split && description.lead ? description.lead : ''}
           </div>
-          ${this.controls('p-m rounded-l bg-contrast-5')}
+          ${this.controls('p-m rounded-l bg-panel')}
         </div>
       </article>
       <div class="foxy-product-below flex flex-wrap gap-l">${below}</div>
@@ -335,7 +342,7 @@ export class ProductPage extends PurchaseElement {
 
     const split = wanted && parts.length >= 2;
     if (split && lead instanceof HTMLElement)
-      lead.className = 'foxy-product-lead mt-s text-body text-m leading-m';
+      lead.className = 'foxy-product-lead mt-s text-description text-m leading-m';
     this.__description = {
       key,
       text,
@@ -392,7 +399,9 @@ export class ProductPage extends PurchaseElement {
               if ((event.target as HTMLDetailsElement).open) this.__section.selected = index;
             }}
           >
-            <summary class="flex items-center justify-between gap-m py-m cursor-pointer">
+            <summary
+              class="flex items-center justify-between gap-m py-m bg-panel-header cursor-pointer"
+            >
               <h2 class=${TITLE}>${part.label}</h2>
             </summary>
             <div class="foxy-product-panel flex flex-col gap-m overflow-x-auto">
@@ -434,7 +443,7 @@ export class ProductPage extends PurchaseElement {
       data-layout="tabs"
     >
       <div
-        class="foxy-product-tablist flex gap-xs mb-l overflow-x-auto border-b border-contrast-10"
+        class="foxy-product-tablist flex gap-xs mb-l overflow-x-auto border-b border-panel-divider bg-panel-header"
         role="tablist"
         @keydown=${onKeyDown}
       >

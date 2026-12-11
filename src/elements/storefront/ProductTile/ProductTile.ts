@@ -156,7 +156,7 @@ export class ProductTile extends ProductElement {
             </p>`
           : ''}
         ${this.__swatches(product, t)}
-        <p class="foxy-product-tile-price text-header text-m">
+        <p class="foxy-product-tile-price text-price text-m">
           <span class="foxy-product-price" part="price"
             >${priceContent(product, this.requestedCurrency, locale, t)}</span
           >
