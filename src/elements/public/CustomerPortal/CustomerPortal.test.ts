@@ -222,3 +222,34 @@ describe('CustomerPortal', () => {
     localStorage.clear();
   });
 });
+
+describe('CustomerPortal part tokens', () => {
+  async function render(tokens = '') {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div style=${tokens}>
+        <foxy-customer-portal base="https://demo.api/portal/"></foxy-customer-portal>
+      </div>
+    `);
+
+    const portal = wrapper.firstElementChild as CustomerPortal;
+    await portal.updateComplete;
+    return getComputedStyle(portal);
+  }
+
+  it('has a transparent square backdrop by default', async () => {
+    const style = await render();
+    expect(style.backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    expect(style.paddingTop).to.equal('0px');
+    expect(style.borderTopLeftRadius).to.equal('0px');
+  });
+
+  for (const [token, value, prop] of [
+    ['--lumo-backdrop-background', 'rgb(1, 2, 3)', 'backgroundColor'],
+    ['--lumo-backdrop-padding', '17px', 'paddingTop'],
+    ['--lumo-backdrop-border-radius', '9px', 'borderTopLeftRadius'],
+  ] as const) {
+    it(`${token} styles the host`, async () => {
+      expect((await render(`${token}: ${value}`))[prop]).to.equal(value);
+    });
+  }
+});

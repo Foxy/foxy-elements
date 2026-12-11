@@ -7,6 +7,7 @@ import { ScopedElementsMixin } from '@open-wc/scoped-elements';
 import { registerStyles } from '@vaadin/vaadin-themable-mixin/register-styles';
 
 import '@vaadin/vaadin-lumo-styles/color.js';
+import './lumoPartStyles';
 
 type Base = Constructor<LitElement> & { styles?: CSSResult | CSSResultArray | CSSStyleSheet };
 

@@ -1,4 +1,4 @@
-import { PropertyDeclarations, TemplateResult, html } from 'lit-element';
+import { CSSResultArray, PropertyDeclarations, TemplateResult, html } from 'lit-element';
 
 import { API } from '@foxy.io/sdk/customer';
 import { CustomerApi } from '../CustomerApi/CustomerApi';
@@ -7,6 +7,7 @@ import { TranslatableMixin } from '../../../mixins/translatable';
 import { TransactionsTable } from '../TransactionsTable/TransactionsTable';
 import { UpdateEvent } from '../NucleonElement/UpdateEvent';
 import { ifDefined } from 'lit-html/directives/if-defined';
+import { backdropStyles } from '../../../utils/lumo-part-styles';
 
 export class CustomerPortal extends TranslatableMixin(
   ThemeableMixin(CustomerApi),
@@ -15,6 +16,10 @@ export class CustomerPortal extends TranslatableMixin(
   static readonly PasswordResetEvent = class extends CustomEvent<{
     result: 'skipped' | 'completed';
   }> {};
+
+  static get styles(): CSSResultArray {
+    return [super.styles, backdropStyles];
+  }
 
   static get properties(): PropertyDeclarations {
     return {

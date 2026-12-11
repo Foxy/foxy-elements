@@ -331,3 +331,71 @@ describe('Choice', () => {
     });
   });
 });
+
+describe('Choice part tokens', () => {
+  const core = [
+    '--lumo-primary-color: rgb(0, 0, 255)',
+    '--lumo-tint: rgb(250, 250, 250)',
+    '--lumo-body-text-color: rgb(40, 40, 40)',
+    '--lumo-contrast-10pct: rgb(10, 10, 10)',
+  ].join(';');
+
+  async function render(value: string | readonly string[], tokens = '') {
+    const wrapper = await fixture<HTMLDivElement>(`
+      <div style="${core}; ${tokens}"><x-choice></x-choice></div>
+    `);
+
+    const choice = wrapper.querySelector('x-choice') as TestChoice;
+    choice.items = ['foo', 'bar'];
+    choice.value = typeof value === 'string' ? value : [...value];
+    await choice.whenReady;
+    return choice.shadowRoot!;
+  }
+
+  const style = (root: ParentNode, selector: string, pseudo?: string) =>
+    getComputedStyle(root.querySelector(selector)!, pseudo);
+
+  for (const [kind, value, box, mark] of [
+    ['radio', 'foo', '.radio', '.dot'],
+    ['checkbox', ['foo'], '.check', 'iron-icon'],
+  ] as const) {
+    describe(kind, () => {
+      const selected = (root: ParentNode) => root.querySelectorAll(box)[0];
+      const unselected = (root: ParentNode) => root.querySelectorAll(box)[1];
+      const markColor = (root: ParentNode) =>
+        kind === 'radio'
+          ? getComputedStyle(selected(root).querySelector(mark)!).backgroundColor
+          : getComputedStyle(selected(root).querySelector(mark)!).color;
+
+      it('looks as before without tokens', async () => {
+        const root = await render(value);
+        expect(getComputedStyle(selected(root)).backgroundColor).to.equal('rgb(0, 0, 255)');
+        expect(markColor(root)).to.equal('rgb(250, 250, 250)');
+        expect(getComputedStyle(unselected(root)).borderTopColor).to.equal('rgba(0, 0, 0, 0)');
+        expect(style(root, '.choice-label').color).to.equal('rgb(40, 40, 40)');
+        expect(style(root, '.border-t:not(.hidden)').borderTopColor).to.equal('rgb(10, 10, 10)');
+      });
+
+      it('uses --lumo-option-selected-color for the selected box', async () => {
+        const root = await render(value, '--lumo-option-selected-color: rgb(1, 2, 3)');
+        expect(getComputedStyle(selected(root)).backgroundColor).to.equal('rgb(1, 2, 3)');
+      });
+
+      it('uses --lumo-option-selected-text-color for the mark', async () => {
+        const root = await render(value, '--lumo-option-selected-text-color: rgb(4, 5, 6)');
+        expect(markColor(root)).to.equal('rgb(4, 5, 6)');
+      });
+
+      it('uses --lumo-option-border-color for the unselected box only', async () => {
+        const root = await render(value, '--lumo-option-border-color: rgb(7, 8, 9)');
+        expect(getComputedStyle(unselected(root)).borderTopColor).to.equal('rgb(7, 8, 9)');
+        expect(getComputedStyle(selected(root)).borderTopColor).to.equal('rgba(0, 0, 0, 0)');
+      });
+
+      it('uses --lumo-panel-divider-color between rows', async () => {
+        const root = await render(value, '--lumo-panel-divider-color: rgb(9, 9, 9)');
+        expect(style(root, '.border-t:not(.hidden)').borderTopColor).to.equal('rgb(9, 9, 9)');
+      });
+    });
+  }
+});

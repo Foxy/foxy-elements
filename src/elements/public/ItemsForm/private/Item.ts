@@ -66,6 +66,25 @@ export class Item extends SignableFields {
           width: var(--quantity-width);
         }
 
+        .item-description,
+        .child-description {
+          color: var(
+            --lumo-description-text-color,
+            var(--lumo-secondary-text-color, hsla(214, 42%, 18%, 0.72))
+          );
+        }
+
+        .price {
+          color: var(--lumo-price-text-color, currentcolor);
+        }
+
+        .price-total {
+          color: var(
+            --lumo-price-text-color,
+            var(--lumo-secondary-text-color, hsla(214, 42%, 18%, 0.72))
+          );
+        }
+
         .w-preview {
           width: var(--preview-size);
         }
@@ -386,7 +405,7 @@ export class Item extends SignableFields {
         >
           <div class="description flex-1">
             <h1 class="text-header font-medium">${this.name}</h1>
-            <section class="description text-secondary">
+            <section class="description child-description">
               <slot></slot>
             </section>
           </div>
@@ -427,7 +446,7 @@ export class Item extends SignableFields {
               ${this.name}
             </h1>
 
-            <div class="item-description text-secondary mr-quantity mb-s">
+            <div class="item-description mr-quantity mb-s">
               <slot></slot>
             </div>
 
@@ -456,7 +475,7 @@ export class Item extends SignableFields {
                     .ns=${this.ns}
                     .lang=${this.lang}
                     .opts=${{ amount: totalPrice }}
-                    class="price-total text-secondary text-xs text-center block mt-xs"
+                    class="price-total text-xs text-center block mt-xs"
                     key="price.total"
                   >
                   </x-i18n>

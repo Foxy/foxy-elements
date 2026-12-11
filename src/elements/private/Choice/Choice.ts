@@ -25,12 +25,12 @@ function radio(
   attrs: (part: AttributePart) => void,
   label: TemplateResult
 ) {
-  const enabledBg = checked ? 'bg-primary' : 'bg-contrast-20 group-hover-bg-contrast-30';
+  const enabledBg = checked ? 'option-on' : 'bg-contrast-20 group-hover-bg-contrast-30 option-off';
   const disabledBg = checked ? 'bg-primary-50' : 'bg-contrast-10';
   const scale = checked ? 'scale-100' : 'scale-0';
-  const color = disabled ? 'text-disabled' : readonly ? 'text-secondary' : 'text-body';
+  const color = disabled ? 'text-disabled' : readonly ? 'text-secondary' : 'choice-label';
   const ease = 'transition ease-in-out duration-200';
-  const dotBg = readonly ? 'bg-contrast-70' : 'bg-tint';
+  const dotBg = readonly ? 'bg-contrast-70' : 'option-dot';
   const dot = `${ease} ${disabled || readonly ? '' : 'shadow-xs'} transform ${scale} ${dotBg}`;
   const bg = readonly ? '' : disabled ? disabledBg : enabledBg;
   const border = `border ${readonly ? 'border-dashed border-contrast-30' : 'border-transparent'}`;
@@ -55,12 +55,12 @@ function check(
   attrs: (part: AttributePart) => void,
   label: TemplateResult
 ) {
-  const enabledBg = checked ? 'bg-primary' : 'bg-contrast-20 group-hover-bg-contrast-30';
+  const enabledBg = checked ? 'option-on' : 'bg-contrast-20 group-hover-bg-contrast-30 option-off';
   const disabledBg = checked ? 'bg-primary-50' : 'bg-contrast-10';
   const scale = checked ? 'scale-100' : 'scale-0';
-  const color = disabled ? 'text-disabled' : readonly ? 'text-secondary' : 'text-body';
+  const color = disabled ? 'text-disabled' : readonly ? 'text-secondary' : 'choice-label';
   const ease = 'transition ease-in-out duration-200';
-  const dot = `${ease} transform ${scale} ${readonly ? 'text-contrast-70' : 'text-tint'}`;
+  const dot = `${ease} transform ${scale} ${readonly ? 'text-contrast-70' : 'option-mark'}`;
   const bg = readonly ? '' : disabled ? disabledBg : enabledBg;
   const border = `border ${readonly ? 'border-dashed border-contrast-30' : 'border-transparent'}`;
 
@@ -115,6 +115,27 @@ export class Choice extends Translatable {
         .dot {
           height: 0.5rem;
           width: 0.5rem;
+        }
+        .option-on {
+          background-color: var(
+            --lumo-option-selected-color,
+            var(--lumo-primary-color, hsl(214, 90%, 45.5%))
+          );
+        }
+        .option-off {
+          border-color: var(--lumo-option-border-color, transparent);
+        }
+        .option-dot {
+          background-color: var(--lumo-option-selected-text-color, var(--lumo-tint, #fff));
+        }
+        .option-mark {
+          color: var(--lumo-option-selected-text-color, var(--lumo-tint, #fff));
+        }
+        .choice-label {
+          color: var(
+            --x-choice-label-color,
+            var(--lumo-body-text-color, hsla(214, 40%, 16%, 0.94))
+          );
         }
       `,
     ];
@@ -262,7 +283,7 @@ export class Choice extends Translatable {
           </div>
         `;
         return html`
-          <div class="ml-xxl border-t border-contrast-10 ${index ? '' : 'hidden'}"></div>
+          <div class="ml-xxl border-t border-panel-divider ${index ? '' : 'hidden'}"></div>
           ${multiple
             ? check(this.readonly, disabled, checked, attributes, label)
             : radio(this.readonly, disabled, checked, attributes, label)}

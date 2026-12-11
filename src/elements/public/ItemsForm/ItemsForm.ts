@@ -1,5 +1,6 @@
 import '../../internal/InternalButton/index';
-import { html, PropertyDeclarations, TemplateResult } from 'lit-element';
+import { CSSResultArray, html, PropertyDeclarations, TemplateResult } from 'lit-element';
+import { backdropStyles } from '../../../utils/lumo-part-styles';
 import { parseDuration } from '../../../utils/parse-duration';
 import { Dropdown, ErrorScreen } from '../../private/index';
 import { ItemsFormChangeEvent, ItemsFormSubmitEvent } from './events';
@@ -22,6 +23,11 @@ export { Item };
  *
  */
 export class ItemsForm extends SignableFields {
+  /** @readonly */
+  public static get styles(): CSSResultArray {
+    return [super.styles, backdropStyles];
+  }
+
   /** @readonly */
   public static get scopedElements(): Record<string, unknown> {
     return {

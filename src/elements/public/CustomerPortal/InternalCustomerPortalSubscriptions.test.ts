@@ -799,3 +799,89 @@ describe('InternalCustomerPortalSubscriptions', () => {
     });
   });
 });
+
+describe('InternalCustomerPortalSubscriptions part tokens', () => {
+  const OriginalResizeObserver = window.ResizeObserver;
+
+  // @ts-expect-error disabling ResizeObserver because it errors in test env
+  before(() => (window.ResizeObserver = undefined));
+  after(() => (window.ResizeObserver = OriginalResizeObserver));
+
+  const cardCases = [
+    {
+      token: '--lumo-card-border',
+      value: '3px dashed rgb(1, 2, 3)',
+      prop: 'borderTopWidth',
+      initial: '1px',
+      expected: '3px',
+    },
+    {
+      token: '--lumo-card-border',
+      value: '3px dashed rgb(1, 2, 3)',
+      prop: 'borderTopStyle',
+      initial: 'solid',
+      expected: 'dashed',
+    },
+    {
+      token: '--lumo-card-border-radius',
+      value: '5px',
+      prop: 'borderTopLeftRadius',
+      initial: '12px',
+      expected: '5px',
+    },
+    {
+      token: '--lumo-card-background',
+      value: 'rgb(4, 5, 6)',
+      prop: 'backgroundColor',
+      initial: 'rgba(0, 0, 0, 0)',
+      expected: 'rgb(4, 5, 6)',
+    },
+    {
+      token: '--lumo-card-box-shadow',
+      value: 'rgb(7, 8, 9) 0px 2px 4px 0px',
+      prop: 'boxShadow',
+      initial: 'none',
+      expected: 'rgb(7, 8, 9) 0px 2px 4px 0px',
+    },
+  ] as const;
+
+  const cardCore = '--lumo-contrast-10pct: rgb(10, 10, 10); --lumo-border-radius-l: 12px';
+
+  async function renderCard(tokens = '') {
+    const customer = await getTestData('./hapi/customers/0');
+    const settings = await getTestData('./portal/customer_portal_settings');
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div style="${cardCore}; ${tokens}">
+        <foxy-internal-customer-portal-subscriptions
+          .customer=${customer}
+          .settings=${settings}
+          @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
+        >
+        </foxy-internal-customer-portal-subscriptions>
+      </div>
+    `);
+
+    const element = wrapper.firstElementChild!;
+    const subscriptions = (await getByTestId(element, 'subscriptions'))!;
+    const pages = (await getByTag(subscriptions, 'foxy-collection-pages'))!;
+    await waitUntil(async () => (pages as CollectionPages<any>).in('idle'), undefined, {
+      timeout: 5000,
+    });
+
+    await waitUntil(
+      async () => (await getByTag(pages, 'foxy-subscription-card', true)).length > 0,
+      undefined,
+      { timeout: 5000 }
+    );
+
+    const [card] = await getByTag(pages, 'foxy-subscription-card', true);
+    return getComputedStyle(card.parentElement!);
+  }
+
+  for (const { token, value, prop, initial, expected } of cardCases) {
+    it(`${token} sets ${prop} of a subscription box, ${initial} by default`, async () => {
+      expect((await renderCard())[prop]).to.equal(initial);
+      expect((await renderCard(`${token}: ${value}`))[prop]).to.equal(expected);
+    });
+  }
+});

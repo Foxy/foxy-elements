@@ -826,3 +826,34 @@ function valuesFromField(formData: FormData, name: string): FormDataEntryValue[]
   });
   return values;
 }
+
+describe('ItemsForm part tokens', () => {
+  async function render(tokens = '') {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div style=${tokens}>
+        <test-items-form currency="usd" store="test.foxycart.com"></test-items-form>
+      </div>
+    `);
+
+    const form = wrapper.querySelector('test-items-form') as ItemsForm;
+    await form.updateComplete;
+    return getComputedStyle(form);
+  }
+
+  it('has a transparent square backdrop by default', async () => {
+    const style = await render();
+    expect(style.backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    expect(style.paddingTop).to.equal('0px');
+    expect(style.borderTopLeftRadius).to.equal('0px');
+  });
+
+  for (const [token, value, prop] of [
+    ['--lumo-backdrop-background', 'rgb(1, 2, 3)', 'backgroundColor'],
+    ['--lumo-backdrop-padding', '17px', 'paddingTop'],
+    ['--lumo-backdrop-border-radius', '9px', 'borderTopLeftRadius'],
+  ] as const) {
+    it(`${token} styles the host`, async () => {
+      expect((await render(`${token}: ${value}`))[prop]).to.equal(value);
+    });
+  }
+});

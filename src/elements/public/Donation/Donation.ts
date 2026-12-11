@@ -1,9 +1,10 @@
 import { ScopedElementsMap } from '@open-wc/scoped-elements';
 import '../../internal/InternalButton/index';
 import '@vaadin/vaadin-text-field/vaadin-text-area';
-import { PropertyDeclarations } from 'lit-element';
+import { CSSResultArray, PropertyDeclarations } from 'lit-element';
 import { html, TemplateResult } from 'lit-html';
 import { Translatable } from '../../../mixins/translatable';
+import { backdropStyles } from '../../../utils/lumo-part-styles';
 import { parseDuration } from '../../../utils/parse-duration';
 import { CheckboxChangeEvent, ChoiceChangeEvent, DropdownChangeEvent } from '../../private/events';
 import { Checkbox, Choice, Dropdown, ErrorScreen, Group, I18N } from '../../private/index';
@@ -40,6 +41,11 @@ interface DonationEventsMap {
  * @since 0.3.0
  */
 export class Donation extends Translatable {
+  /** @readonly */
+  public static get styles(): CSSResultArray {
+    return [super.styles, backdropStyles];
+  }
+
   /** @readonly */
   public static get scopedElements(): ScopedElementsMap {
     return {
@@ -299,6 +305,7 @@ export class Donation extends Translatable {
                   min="1"
                   ns=${this.ns}
                   data-testid="amount"
+                  style="--x-choice-label-color: var(--lumo-price-text-color, var(--lumo-body-text-color, hsla(214, 40%, 16%, 0.94)))"
                   @change=${(evt: ChoiceChangeEvent) => {
                     const value = parseFloat(evt.detail as string);
                     this.amount = isNaN(value) ? /* istanbul ignore next */ 1 : value;
