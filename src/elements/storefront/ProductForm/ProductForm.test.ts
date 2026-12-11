@@ -5,6 +5,7 @@ import {
   choose,
   clearFoxy2,
   commit,
+  computedColor,
   listenLikeFoxy2,
   mountHtml,
   recordSubmits,
@@ -16,6 +17,7 @@ import {
 } from '../lib/foxy2-test-utils';
 import { FIXTURE_STORE, legacyParent, stubCatalog, teeParent } from '../lib/fixtures';
 import type { CatalogStub } from '../lib/fixtures';
+import { themes } from '../lib/themes';
 import type { ProductForm } from './ProductForm';
 import './index';
 
@@ -534,7 +536,9 @@ describe('foxy-product-form', () => {
     expect(style.borderRadius).to.equal('2px');
     expect(getComputedStyle(element).fontFamily).to.contain('Georgia');
     expect(getComputedStyle(name!).color).to.equal('rgb(122, 31, 31)');
-    expect(getComputedStyle(card!).backgroundColor).to.equal('rgb(17, 24, 39)');
+    expect(getComputedStyle(card!).backgroundColor).to.equal(
+      computedColor(themes.dark['--lumo-base-color'])
+    );
     expect(buttonText(element)).to.equal('Add to bag · $24.95');
     expect(root(element).querySelectorAll('.foxy-product-swatch')).to.have.lengthOf(3);
     // The store's new threshold says so of the 17 left.
@@ -650,23 +654,21 @@ describe('foxy-product-form', () => {
     document.body.removeEventListener('foxy-product:view-item', viewed);
   });
 
-  it('lets one rule restyle the price and the list price', async () => {
+  it('lets one rule restyle the price and the list price through Lumo variables', async () => {
     styles = document.createElement('style');
     styles.textContent =
-      'foxy-product-form { --foxy-product-price-color: rgb(180, 83, 9); --foxy-product-price-size: 28px; --foxy-product-list-price-color: rgb(20, 20, 200); --foxy-product-list-price-size: 12px; }';
+      'foxy-product-form { --lumo-header-text-color: rgb(180, 83, 9); --lumo-secondary-text-color: rgb(20, 20, 200); }';
     document.head.append(styles);
     const element = await mount(`sku="MUG-ENM-WHT"`);
     const shown = root(element).querySelector('.foxy-product-summary .foxy-product-price')!;
     const was = shown.querySelector('.foxy-product-list-price')!;
     expect(getComputedStyle(shown).color).to.equal('rgb(180, 83, 9)');
-    expect(getComputedStyle(shown).fontSize).to.equal('28px');
     expect(getComputedStyle(was).color).to.equal('rgb(20, 20, 200)');
-    expect(getComputedStyle(was).fontSize).to.equal('12px');
   });
 
   it('can be restyled through its variables', async () => {
     const element = await mount(`sku="MUG-ENM-WHT"`);
-    element.style.setProperty('--foxy-product-button-text-color', 'rgb(250, 240, 200)');
+    element.style.setProperty('--lumo-primary-contrast-color', 'rgb(250, 240, 200)');
     expect(getComputedStyle(addButton(element)).color).to.equal('rgb(250, 240, 200)');
   });
 

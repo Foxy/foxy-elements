@@ -3,6 +3,7 @@ import { stub as sinonStub } from 'sinon';
 import type { SinonStub } from 'sinon';
 import {
   clearFoxy2,
+  computedColor,
   listenLikeFoxy2,
   mountHtml,
   recordSubmits,
@@ -13,6 +14,7 @@ import {
 } from '../lib/foxy2-test-utils';
 import { FIXTURE_STORE, plainMug, stubCatalog, teeParent } from '../lib/fixtures';
 import type { CatalogStub } from '../lib/fixtures';
+import { themes } from '../lib/themes';
 import type { CatalogProduct } from '../lib/types';
 import type { ProductPage } from './ProductPage';
 import './index';
@@ -198,7 +200,7 @@ describe('foxy-product-page', () => {
       'Natural (undyed)',
       'Moss (sold out)',
     ]);
-    expect(values(element, 'Colour')[0].className).to.equal('foxy-product-swatch');
+    expect(values(element, 'Colour')[0].classList.contains('foxy-product-swatch')).to.be.true;
     expect((values(element, 'Colour')[2].control as HTMLInputElement).disabled).to.be.true;
     expect(buttonText(element)).to.equal('Choose a colour');
     expect(addButton(element).disabled).to.be.true;
@@ -421,18 +423,41 @@ describe('foxy-product-page', () => {
     expect(text(element, 'h1')).to.equal('Enamel Camp Mug, White');
   });
 
-  it('is dark by itself with theme="dark": its own backdrop, dark panels and light text', async () => {
+  it('is dark by itself with theme="dark": dark panels and light text, and by the store\'s theme without one', async () => {
     const element = await mount(`sku="TEE-ORG" theme="dark"`);
-    expect(getComputedStyle(element).backgroundColor).to.equal('rgb(3, 7, 18)');
-    expect(getComputedStyle(element).paddingTop).to.equal('24px');
-    expect(
-      getComputedStyle(root(element).querySelector('.foxy-product-main')!).backgroundColor
-    ).to.equal('rgb(17, 24, 39)');
-    expect(getComputedStyle(root(element).querySelector('.foxy-product-name')!).color).to.equal(
-      'rgb(249, 250, 251)'
+    const main = () => root(element).querySelector('.foxy-product-main')!;
+    const name = () => root(element).querySelector('.foxy-product-name')!;
+    const details = () => root(element).querySelector('.foxy-product-details')!;
+    expect(getComputedStyle(main()).backgroundColor).to.equal(
+      computedColor(themes.dark['--lumo-base-color'])
     );
-    expect(getComputedStyle(root(element).querySelector('.foxy-product-details')!).color).to.equal(
-      'rgb(229, 231, 235)'
+    expect(getComputedStyle(name()).color).to.equal(
+      computedColor(themes.dark['--lumo-header-text-color'])
+    );
+    expect(getComputedStyle(details()).color).to.equal(
+      computedColor(themes.dark['--lumo-body-text-color'])
+    );
+
+    // Light, or any other value, is the default look.
+    element.setAttribute('theme', 'light');
+    expect(getComputedStyle(main()).backgroundColor).to.equal(
+      computedColor('var(--lumo-base-color)')
+    );
+    element.setAttribute('theme', 'market');
+    expect(getComputedStyle(main()).backgroundColor).to.equal(
+      computedColor('var(--lumo-base-color)')
+    );
+
+    // With no theme of its own, the store's.
+    element.removeAttribute('theme');
+    window.dispatchEvent(
+      new CustomEvent('foxy-product-settings', {
+        detail: { store: FIXTURE_STORE, settings: { theme: 'dark' } },
+      })
+    );
+    await element.updateComplete;
+    expect(getComputedStyle(main()).backgroundColor).to.equal(
+      computedColor(themes.dark['--lumo-base-color'])
     );
   });
 
@@ -515,6 +540,7 @@ describe('foxy-product-page', () => {
       (box('.foxy-product-gallery').width + box('.foxy-product-info').width);
 
     // Wide: about three fifths for the photos, and the photo no taller than its cap.
+    await until(() => element.hasAttribute('lg'));
     expect(box('.foxy-product-info').left).to.be.greaterThan(box('.foxy-product-gallery').right);
     expect(share()).to.be.closeTo(0.6, 0.05);
     expect(box('.foxy-product-hero').height).to.be.at.most(640);
@@ -524,11 +550,14 @@ describe('foxy-product-page', () => {
 
     // Medium: half each.
     frame.style.width = '800px';
+    // The breakpoints are the element's attributes, which follow its width.
+    await until(() => !element.hasAttribute('lg') && element.hasAttribute('md'));
     expect(box('.foxy-product-info').left).to.be.greaterThan(box('.foxy-product-gallery').right);
     expect(share()).to.be.closeTo(0.5, 0.05);
 
     // Narrow: one column, whatever the window's width.
     frame.style.width = '560px';
+    await until(() => !element.hasAttribute('md'));
     expect(box('.foxy-product-info').top).to.be.greaterThan(box('.foxy-product-gallery').bottom);
     expect(box('.foxy-product-info').width).to.equal(box('.foxy-product-gallery').width);
     expect(getComputedStyle(root(element).querySelector('.foxy-product-info')!).position).to.equal(
@@ -586,14 +615,16 @@ describe('foxy-product-page', () => {
       const term = row.querySelector('dt')!.getBoundingClientRect();
       const value = row.querySelector('dd')!.getBoundingClientRect();
       expect(value.top).to.equal(term.top);
-      expect(value.left - term.right).to.equal(20);
+      expect(value.left - term.right).to.equal(16);
       // "Material", the longest label, sets the column.
       expect(term.width).to.be.lessThan(80);
     }
     expect(
       new Set(rows.map(row => row.querySelector('dd')!.getBoundingClientRect().left)).size
     ).to.equal(1);
-    expect(getComputedStyle(rows[0]).backgroundColor).to.equal('rgb(243, 244, 246)');
+    expect(getComputedStyle(rows[0]).backgroundColor).to.equal(
+      computedColor('var(--lumo-contrast-5pct)')
+    );
     expect(getComputedStyle(rows[1]).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
   });
 
@@ -650,7 +681,7 @@ describe('foxy-product-page', () => {
     expect(
       getComputedStyle(root(element).querySelector('.foxy-product-gallery')!).display
     ).to.equal('none');
-    expect(info.left - main.left).to.be.lessThan(40);
+    expect(info.left - main.left).to.be.lessThan(48);
     expect(info.width).to.equal(560);
   });
 
@@ -666,7 +697,7 @@ describe('foxy-product-page', () => {
     ]);
     const element = await mount(`sku="TEE-ORG"`);
     const order = Array.from(root(element).querySelector('.foxy-product-summary')!.children).map(
-      child => child.className
+      child => child.classList[0]
     );
     expect(order).to.deep.equal([
       'foxy-product-chips',

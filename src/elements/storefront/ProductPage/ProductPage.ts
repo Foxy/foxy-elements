@@ -8,7 +8,7 @@ import { PurchaseElement } from '../lib/PurchaseElement';
 import { productImage } from '../lib/render';
 import { splitSections, Section } from '../lib/sections';
 import { productJsonLd } from '../lib/structured-data';
-import { baseStyles, controlStyles, pageStyles, PHOTO_MAX_HEIGHT } from '../lib/styles';
+import { baseStyles, CARD, controlStyles, pageStyles, PHOTO_MAX_HEIGHT } from '../lib/styles';
 import type { CatalogProduct, ProductImage } from '../lib/types';
 
 const NS = 'storefront-product-page';
@@ -39,6 +39,18 @@ interface Description {
 }
 
 let instances = 0;
+
+/** The width from which the page has two columns (the `md` breakpoint), and its sections are tabs. */
+const WIDE = 768;
+
+const SECTIONS = `w-full box-border min-w-0 px-l md-px-xl pt-s pb-l md-pb-xl text-body text-m leading-m ${CARD}`;
+
+const TITLE = 'foxy-product-section-title text-header text-l font-medium';
+
+const CHIP =
+  'foxy-product-chip inline-block px-s border border-contrast-20 bg-contrast-5 text-secondary text-xs leading-m no-underline';
+
+const PANEL = `flex flex-col gap-m box-border min-w-0 p-l md-p-xl ${CARD}`;
 
 /**
  * A whole product page: photos, brand, name, live price and stock, option
@@ -74,7 +86,7 @@ export class ProductPage extends PurchaseElement {
   }
 
   static get styles(): CSSResultArray {
-    return [baseStyles, controlStyles, pageStyles];
+    return [...super.styles, baseStyles, controlStyles, pageStyles];
   }
 
   private __sectionsId = `foxy-product-sections-${++instances}`;
@@ -165,7 +177,7 @@ export class ProductPage extends PurchaseElement {
     // reporting would make it report again in the same frame.
     this.__resizes = new ResizeObserver(() =>
       requestAnimationFrame(() => {
-        const wide = this.getBoundingClientRect().width >= 720;
+        const wide = this.getBoundingClientRect().width >= WIDE;
         if (wide === this.__wide) return;
         this.__wide = wide;
         if (this.descriptionLayout === 'auto') this.requestUpdate();
@@ -194,7 +206,12 @@ export class ProductPage extends PurchaseElement {
     const locale = this.locale;
     const t = this.tr;
     const chosen = this.chosen;
-    const { brand, name, price, note } = this.summary(product);
+    const { brand, name, price, note } = this.summary(product, {
+      name: 'text-header font-medium text-xxl md-text-xxxl leading-xs',
+      brand: 'text-m font-medium text-primary',
+      price: 'text-header text-xl',
+      note: 'text-m',
+    });
     const description = this.__describe(product, locale);
     const split = description.parts.length > 0;
 
@@ -213,8 +230,8 @@ export class ProductPage extends PurchaseElement {
     const definition = product.definition;
     const row = (term: string, value: string) =>
       html`<div>
-        <dt>${term}</dt>
-        <dd>${value}</dd>
+        <dt class="text-secondary">${term}</dt>
+        <dd class="text-body break-words">${value}</dd>
       </div>`;
     const list = html`<dl class="foxy-product-detail-list">
       ${definition.brand ? row(t('brand'), definition.brand) : ''}
@@ -226,8 +243,8 @@ export class ProductPage extends PurchaseElement {
         return row(property, Array.isArray(value) ? value.join(', ') : String(value));
       })}
     </dl>`;
-    const details = html`<section class="foxy-product-details" part="details">
-      <h2>${t('details')}</h2>
+    const details = html`<section class=${`foxy-product-details ${PANEL}`} part="details">
+      <h2 class="text-header text-xl font-medium">${t('details')}</h2>
       ${list}
     </section>`;
 
@@ -238,25 +255,33 @@ export class ProductPage extends PurchaseElement {
         : details}`;
     } else {
       below = html`${description.text.trim()
-        ? html`<section class="foxy-product-description" part="description">
+        ? html`<section
+            class=${`foxy-product-description overflow-x-auto text-body text-m leading-m ${PANEL}`}
+            part="description"
+          >
             ${description.nodes}
           </section>`
         : ''}${details}`;
     }
 
-    return html`<div class="foxy-product-page">
-      <article class="foxy-product-main" part="main">
+    return html`<div class="foxy-product-page flex flex-col gap-l">
+      <article
+        class=${`foxy-product-main grid grid-cols-1 md-grid-cols-2 items-start gap-l md-gap-xl p-l md-p-xl ${CARD}`}
+        part="main"
+      >
         ${this.__gallery()}
-        <div class="foxy-product-info">
-          <div class="foxy-product-summary">
+        <div class="foxy-product-info flex flex-col gap-m min-w-0 md-sticky md-top-m">
+          <div class="foxy-product-summary flex flex-col gap-xs">
             ${this.__chips(product)}${name}${brand ?? ''}
-            <div class="foxy-product-price-row">${price}${note}</div>
+            <div class="foxy-product-price-row flex flex-wrap items-baseline gap-m mt-s">
+              ${price}${note}
+            </div>
             ${split && description.lead ? description.lead : ''}
           </div>
-          ${this.controls()}
+          ${this.controls('p-m rounded-l bg-contrast-5')}
         </div>
       </article>
-      <div class="foxy-product-below">${below}</div>
+      <div class="foxy-product-below flex flex-wrap gap-l">${below}</div>
     </div>`;
   }
 
@@ -309,7 +334,8 @@ export class ProductPage extends PurchaseElement {
     }
 
     const split = wanted && parts.length >= 2;
-    if (split && lead instanceof HTMLElement) lead.className = 'foxy-product-lead';
+    if (split && lead instanceof HTMLElement)
+      lead.className = 'foxy-product-lead mt-s text-body text-m leading-m';
     this.__description = {
       key,
       text,
@@ -328,7 +354,7 @@ export class ProductPage extends PurchaseElement {
     list: TemplateResult
   ): TemplateResult {
     const layout = this.descriptionLayout;
-    if (layout === 'auto') this.__wide = this.getBoundingClientRect().width >= 720;
+    if (layout === 'auto') this.__wide = this.getBoundingClientRect().width >= WIDE;
     const kind =
       layout === 'auto'
         ? this.__wide
@@ -353,7 +379,11 @@ export class ProductPage extends PurchaseElement {
     const content = (part: Part) => html`${part.nodes}${part.details ? list : ''}`;
 
     if (kind === 'accordion') {
-      return html`<div class="foxy-product-sections" part="sections" data-layout="accordion">
+      return html`<div
+        class=${`foxy-product-sections ${SECTIONS}`}
+        part="sections"
+        data-layout="accordion"
+      >
         ${parts.map(
           (part, index) => html`<details
             class="foxy-product-section"
@@ -362,8 +392,12 @@ export class ProductPage extends PurchaseElement {
               if ((event.target as HTMLDetailsElement).open) this.__section.selected = index;
             }}
           >
-            <summary><h2 class="foxy-product-section-title">${part.label}</h2></summary>
-            <div class="foxy-product-panel">${content(part)}</div>
+            <summary class="flex items-center justify-between gap-m py-m cursor-pointer">
+              <h2 class=${TITLE}>${part.label}</h2>
+            </summary>
+            <div class="foxy-product-panel flex flex-col gap-m overflow-x-auto">
+              ${content(part)}
+            </div>
           </details>`
         )}
       </div>`;
@@ -394,12 +428,20 @@ export class ProductPage extends PurchaseElement {
 
     // A panel that isn't shown is `hidden="until-found"`, so the browser's
     // find still reaches its text, and shows it with its tab.
-    return html`<div class="foxy-product-sections" part="sections" data-layout="tabs">
-      <div class="foxy-product-tablist" role="tablist" @keydown=${onKeyDown}>
+    return html`<div
+      class=${`foxy-product-sections ${SECTIONS}`}
+      part="sections"
+      data-layout="tabs"
+    >
+      <div
+        class="foxy-product-tablist flex gap-xs mb-l overflow-x-auto border-b border-contrast-10"
+        role="tablist"
+        @keydown=${onKeyDown}
+      >
         ${parts.map(
           (part, index) => html`<button
             type="button"
-            class="foxy-product-tab"
+            class="foxy-product-tab flex-none px-m py-m border-b-2 border-transparent bg-transparent text-secondary text-m font-medium cursor-pointer hover-text-header"
             part="tab"
             role="tab"
             id=${`${this.__sectionsId}-tab-${index}`}
@@ -415,7 +457,7 @@ export class ProductPage extends PurchaseElement {
       </div>
       ${parts.map(
         (part, index) => html`<div
-          class="foxy-product-panel"
+          class="foxy-product-panel flex flex-col gap-m overflow-x-auto"
           part="panel"
           role="tabpanel"
           id=${`${this.__sectionsId}-panel-${index}`}
@@ -435,16 +477,16 @@ export class ProductPage extends PurchaseElement {
     const collections = (product.collections ?? []).filter(collection => collection?.name);
     if (!collections.length) return '';
     const pattern = this.collectionHref.trim();
-    return html`<ul class="foxy-product-chips">
+    return html`<ul class="foxy-product-chips flex flex-wrap gap-xs mb-s">
       ${collections.map(
         ({ id, name }) => html`<li>
           ${pattern
             ? html`<a
-                class="foxy-product-chip"
+                class=${CHIP}
                 href=${pattern.split('{id}').join(encodeURIComponent(String(id)))}
                 >${name}</a
               >`
-            : html`<span class="foxy-product-chip">${name}</span>`}
+            : html`<span class=${CHIP}>${name}</span>`}
         </li>`
       )}
     </ul>`;
@@ -467,8 +509,9 @@ export class ProductPage extends PurchaseElement {
       ? {
           aspectRatio: `${size[0]} / ${size[1]}`,
           width: `min(100%, ${PHOTO_MAX_HEIGHT} * ${size[0] / size[1]})`,
+          maxHeight: PHOTO_MAX_HEIGHT,
         }
-      : {};
+      : { maxHeight: PHOTO_MAX_HEIGHT };
     // `load` doesn't bubble, so the frame listens for its photo's in the capture phase.
     const onLoad = (event: Event) => {
       const image = event.target as HTMLImageElement;
@@ -479,18 +522,23 @@ export class ProductPage extends PurchaseElement {
       this.requestUpdate();
     };
 
-    return html`<div class="foxy-product-gallery" part="gallery" ?hidden=${!images.length}>
+    return html`<div
+      class="foxy-product-gallery flex flex-col gap-s min-w-0"
+      part="gallery"
+      ?hidden=${!images.length}
+    >
       <div
-        class="foxy-product-hero"
+        class="foxy-product-hero w-full mx-auto overflow-hidden rounded-l"
         style=${styleMap(shape)}
         @load=${{ handleEvent: onLoad, capture: true }}
       >
-        ${productImage(images[index], false) ?? ''}
+        ${productImage(images[index], false, null, 'block w-full h-full object-contain') ?? ''}
       </div>
       ${images.length > 1
         ? html`<div class="foxy-product-thumbs">
             ${images.map(
               (image, at) => html`<button
+                class="p-0 overflow-hidden rounded-s border-2 border-contrast-10 bg-contrast-5 cursor-pointer"
                 type="button"
                 aria-label=${this.tr('show_photo', { number: at + 1 })}
                 aria-current=${String(at === index)}
@@ -500,7 +548,7 @@ export class ProductPage extends PurchaseElement {
               >
                 ${
                   // The button's label says which photo; the photo's own text would repeat the hero's.
-                  productImage(image, true, '') ?? ''
+                  productImage(image, true, '', 'block w-full h-full object-cover') ?? ''
                 }
               </button>`
             )}

@@ -9,7 +9,7 @@ import { isOneClick, parseChoices } from '../lib/options';
 import { productPrice } from '../lib/price';
 import { ProductElement } from '../lib/ProductElement';
 import { buttonText, chooseLabel, priceContent, priceParts } from '../lib/render';
-import { baseStyles, linkStyles } from '../lib/styles';
+import { BUTTON, baseStyles, linkStyles } from '../lib/styles';
 
 const NS = 'storefront-product-link';
 
@@ -53,7 +53,7 @@ export class ProductLink extends ProductElement {
   }
 
   static get styles(): CSSResultArray {
-    return [baseStyles, linkStyles];
+    return [...super.styles, baseStyles, linkStyles];
   }
 
   constructor() {
@@ -139,7 +139,10 @@ export class ProductLink extends ProductElement {
       return html`<slot></slot>`;
     }
 
-    const className = this.appearance === 'text' ? 'foxy-product-text-link' : 'foxy-product-button';
+    const className =
+      this.appearance === 'text'
+        ? 'foxy-product-text-link text-primary text-m underline rounded-s'
+        : BUTTON;
     const modifiers = product ? presetModifiers(product, parseChoices(this.value)) : {};
 
     if (product && !isOneClick(product, modifiers)) {

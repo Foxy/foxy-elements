@@ -163,3 +163,13 @@ export async function until(condition: () => boolean, timeout = 2000): Promise<v
     await new Promise(resolve => setTimeout(resolve, 10));
   }
 }
+
+/** What a CSS colour (or a `var()` of one) computes to on the page, as `rgb(…)`. */
+export function computedColor(value: string): string {
+  const probe = document.createElement('i');
+  probe.style.color = value;
+  document.body.append(probe);
+  const color = getComputedStyle(probe).color;
+  probe.remove();
+  return color;
+}

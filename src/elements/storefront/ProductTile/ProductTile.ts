@@ -9,7 +9,7 @@ import { productName } from '../lib/price';
 import { ProductElement } from '../lib/ProductElement';
 import { heading } from '../lib/PurchaseElement';
 import { priceContent, productImage, stockNote, Translate } from '../lib/render';
-import { baseStyles, tileStyles } from '../lib/styles';
+import { BUTTON, baseStyles, CARD, NOTE_TONES, tileStyles } from '../lib/styles';
 import type { CatalogProduct } from '../lib/types';
 
 const NS = 'storefront-product-tile';
@@ -47,7 +47,7 @@ export class ProductTile extends ProductElement {
   }
 
   static get styles(): CSSResultArray {
-    return [baseStyles, tileStyles];
+    return [...super.styles, baseStyles, tileStyles];
   }
 
   constructor() {
@@ -110,13 +110,21 @@ export class ProductTile extends ProductElement {
     const name = productName(product, locale);
     const pageHref = productPageHref(this.href.trim() || this.look.productUrl || '', product);
     const stock = stockNote(product, this.look.lowStockThreshold, t);
-    const image = productImage(product.definition.images?.[0], true);
+    const image = productImage(
+      product.definition.images?.[0],
+      true,
+      null,
+      'block w-full h-full object-cover'
+    );
     const select = () => this.track('select_item', this.__detail(product, false));
 
     // The name link says the same as the photo's; one tab stop is enough.
+    const mediaClass = image
+      ? 'foxy-product-tile-media block overflow-hidden bg-contrast-5'
+      : 'foxy-product-tile-media foxy-product-tile-no-photo block overflow-hidden bg-contrast-5';
     const media = pageHref
       ? html`<a
-          class="foxy-product-tile-media"
+          class=${mediaClass}
           part="media"
           href=${pageHref}
           tabindex="-1"
@@ -124,28 +132,47 @@ export class ProductTile extends ProductElement {
           @click=${select}
           >${image ?? ''}</a
         >`
-      : html`<div class="foxy-product-tile-media" part="media">${image ?? ''}</div>`;
+      : html`<div class=${mediaClass} part="media">${image ?? ''}</div>`;
 
-    const title = pageHref ? html`<a href=${pageHref} @click=${select}>${name}</a>` : name;
+    const title = pageHref
+      ? html`<a class="no-underline hover-underline" href=${pageHref} @click=${select}>${name}</a>`
+      : name;
     const action = this.__action(product, store, pageHref, t);
 
-    return html`<article class="foxy-product-tile" part="tile">
+    return html`<article
+      class=${`foxy-product-tile flex flex-col h-full overflow-hidden ${CARD}`}
+      part="tile"
+    >
       ${media}
-      <div class="foxy-product-tile-body">
-        ${heading(this.headingLevel, 'foxy-product-name', title)}
+      <div class="foxy-product-tile-body flex flex-col flex-grow gap-xs p-m">
+        ${heading(
+          this.headingLevel,
+          'foxy-product-name text-header font-medium text-m leading-xs',
+          title
+        )}
         ${product.definition.brand
-          ? html`<p class="foxy-product-brand" part="brand">${product.definition.brand}</p>`
+          ? html`<p class="foxy-product-brand text-s text-secondary" part="brand">
+              ${product.definition.brand}
+            </p>`
           : ''}
         ${this.__swatches(product, t)}
-        <p class="foxy-product-tile-price">
+        <p class="foxy-product-tile-price text-header text-m">
           <span class="foxy-product-price" part="price"
             >${priceContent(product, this.requestedCurrency, locale, t)}</span
           >
         </p>
         ${stock
-          ? html`<p class="foxy-product-note" part="note" data-tone=${stock.tone}>${stock.text}</p>`
+          ? html`<p
+              class=${`foxy-product-note text-xs ${NOTE_TONES[stock.tone]}`}
+              part="note"
+              data-tone=${stock.tone}
+            >
+              ${stock.text}
+            </p>`
           : ''}
-        ${action ? html`<div class="foxy-product-tile-action">${action}</div>` : ''}
+        ${action
+          ? html`<div class="foxy-product-tile-action flex mt-auto pt-s">${action}</div>`
+          : ''}
       </div>
     </article>`;
   }
@@ -169,7 +196,10 @@ export class ProductTile extends ProductElement {
     const colored = option?.values.filter(({ color }) => color) ?? [];
     if (!option || colored.length < 2) return '';
     const count = colored.length - 5;
-    return html`<ul class="foxy-product-tile-swatches" aria-label=${option.label}>
+    return html`<ul
+      class="foxy-product-tile-swatches flex flex-wrap items-center gap-xs"
+      aria-label=${option.label}
+    >
       ${colored
         .slice(0, 5)
         .map(
@@ -179,13 +209,13 @@ export class ProductTile extends ProductElement {
               aria-hidden="true"
               style=${styleMap({ backgroundColor: value.color! })}
             ></span
-            ><span class="foxy-product-sr">${value.label}</span>
+            ><span class="foxy-product-sr sr-only">${value.label}</span>
           </li>`
         )}
       ${count > 0
-        ? html`<li class="foxy-product-tile-more">
+        ? html`<li class="foxy-product-tile-more text-xs text-secondary">
             <span aria-hidden="true">${t('more_values', { count })}</span
-            ><span class="foxy-product-sr">${t('more_values_label', { count })}</span>
+            ><span class="foxy-product-sr sr-only">${t('more_values_label', { count })}</span>
           </li>`
         : ''}
     </ul>`;
@@ -214,7 +244,7 @@ export class ProductTile extends ProductElement {
       }
     };
     return html`<a
-      class="foxy-product-button"
+      class=${`${BUTTON} flex-1`}
       part="button"
       href=${addToCartHref(store, product.sku)}
       rel="nofollow"

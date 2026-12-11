@@ -1,7 +1,8 @@
 import { expect } from '@open-wc/testing';
 import { stub as sinonStub } from 'sinon';
 import type { SinonStub } from 'sinon';
-import { mountHtml, settle, unmount, until } from '../lib/foxy2-test-utils';
+import { computedColor, mountHtml, settle, unmount, until } from '../lib/foxy2-test-utils';
+import { themes } from '../lib/themes';
 import { FIXTURE_STORE, stubCatalog } from '../lib/fixtures';
 import type { CatalogStub } from '../lib/fixtures';
 import type { ProductCollection } from './ProductCollection';
@@ -176,32 +177,54 @@ describe('foxy-product-collection', () => {
 
   it("gives its tiles the store's product page when it has no product-href, and its own theme", async () => {
     stub = stubCatalog();
-    stub.look = { product_url: '/products/{sku}', theme: 'soft' };
+    stub.look = { product_url: '/products/{sku}', theme: 'dark' };
     const element = await mount(
-      `<foxy-product-collection store="${FIXTURE_STORE}" theme="dark"></foxy-product-collection>`
+      `<foxy-product-collection store="${FIXTURE_STORE}" theme="light"></foxy-product-collection>`
     );
     const nameLink = () =>
       tiles(element)[0]?.shadowRoot?.querySelector('.foxy-product-name a')?.getAttribute('href');
     await until(() => nameLink() === '/products/TEE-ORG');
     const tileCard = (tile: ProductTile) => tile.shadowRoot!.querySelector('.foxy-product-tile')!;
-    // Dark by itself: its own backdrop, dark cards and light names, whatever the page and the store's theme.
-    expect(getComputedStyle(element).backgroundColor).to.equal('rgb(3, 7, 18)');
-    expect(getComputedStyle(tileCard(tiles(element)[0])).backgroundColor).to.equal(
-      'rgb(17, 24, 39)'
-    );
-    expect(
-      getComputedStyle(tiles(element)[0].shadowRoot!.querySelector('.foxy-product-name')!).color
-    ).to.equal('rgb(249, 250, 251)');
+    const cardColor = () => getComputedStyle(tileCard(tiles(element)[0])).backgroundColor;
+    const nameColor = () =>
+      getComputedStyle(tiles(element)[0].shadowRoot!.querySelector('.foxy-product-name')!).color;
+    // Light by itself, whatever the store's theme.
+    expect(cardColor()).to.equal(computedColor('var(--lumo-base-color)'));
+    expect(nameColor()).to.equal(computedColor('var(--lumo-header-text-color)'));
 
-    // Without a theme of its own, the store's.
+    // Without a theme of its own, the store's: the tiles are not replaced.
     const before = tiles(element);
     element.removeAttribute('theme');
     await element.updateComplete;
     await settle();
-    expect(getComputedStyle(element).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
-    expect(getComputedStyle(tileCard(tiles(element)[0])).borderRadius).to.equal('18px');
+    expect(cardColor()).to.equal(computedColor(themes.dark['--lumo-base-color']));
+    expect(nameColor()).to.equal(computedColor(themes.dark['--lumo-header-text-color']));
     expect(tiles(element)).to.deep.equal(before);
     expect(stub.requests).to.have.lengthOf(1);
+  });
+
+  it("grows its columns with its own width, not the window's", async () => {
+    stub = stubCatalog();
+    const element = await mountHtml<ProductCollection>(
+      `<div id="frame" style="width: 500px"><foxy-product-collection store="${FIXTURE_STORE}" limit="4"></foxy-product-collection></div>`,
+      'foxy-product-collection'
+    );
+    await until(() => names(element).length === 4);
+    const frame = document.getElementById('frame')!;
+    const columns = () =>
+      getComputedStyle(root(element).querySelector('.foxy-product-grid')!)
+        .gridTemplateColumns.split(' ')
+        .filter(Boolean).length;
+    // The columns follow the breakpoint attributes the element sets on itself.
+    for (const [width, count] of [
+      [500, 1],
+      [700, 2],
+      [800, 3],
+      [1100, 4],
+    ] as const) {
+      frame.style.width = `${width}px`;
+      await until(() => columns() === count);
+    }
   });
 
   it('passes its tiles quick-add and heading-level', async () => {

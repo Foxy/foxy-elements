@@ -28,11 +28,32 @@ import {
 import { formatPrice, productName, productPrice } from './price';
 import { ProductElement } from './ProductElement';
 import { buttonText, priceContent, priceParts, productImage, stockNote } from './render';
+import { BUTTON, INPUT, NOTE_TONES } from './styles';
 import type { CatalogProduct, OptionValue, ProductModifier } from './types';
 
 let instances = 0;
 
+const ROWS = 'foxy-product-rows flex flex-col overflow-hidden rounded-s border border-contrast-20';
+const ROW =
+  'foxy-product-row flex items-center gap-s box-border px-m py-s bg-base text-header text-m cursor-pointer';
+const PILL_VALUES = 'foxy-product-values flex flex-wrap gap-s';
+const SWATCH_VALUES = 'foxy-product-values flex flex-wrap gap-m';
+const PILL =
+  'foxy-product-pill inline-flex items-center justify-center box-border h-m px-m rounded-s border border-contrast-20 bg-base text-body text-m cursor-pointer';
+const SWATCH =
+  'foxy-product-swatch flex flex-col items-center gap-xs text-xs text-secondary cursor-pointer';
+const STEP =
+  'w-m h-m bg-contrast-5 text-secondary text-l leading-none cursor-pointer hover-bg-contrast-10 disabled-opacity-50 disabled-cursor-not-allowed';
+
 type OptionStyle = 'buttons' | 'rows' | 'select';
+
+/** The classes of the parts of a product's summary, which differ by element. */
+export interface SummaryClasses {
+  name: string;
+  brand: string;
+  price: string;
+  note: string;
+}
 
 interface RadioItem {
   value: string;
@@ -194,7 +215,10 @@ export abstract class PurchaseElement extends ProductElement {
   }
 
   /** Brand, name, and the price and stock that follow the shopper's choices. */
-  protected summary(product: CatalogProduct): {
+  protected summary(
+    product: CatalogProduct,
+    classes: SummaryClasses
+  ): {
     brand: TemplateResult | null;
     name: TemplateResult;
     price: TemplateResult;
@@ -202,13 +226,22 @@ export abstract class PurchaseElement extends ProductElement {
   } {
     const t = this.tr;
     const locale = this.locale;
+    const brandClass = `foxy-product-brand ${classes.brand}`;
     const brand = product.definition.brand
-      ? html`<p class="foxy-product-brand" part="brand">${product.definition.brand}</p>`
+      ? html`<p class=${brandClass} part="brand">${product.definition.brand}</p>`
       : null;
-    const name = heading(this.headingLevel, 'foxy-product-name', productName(product, locale));
+    const name = heading(
+      this.headingLevel,
+      `foxy-product-name ${classes.name}`,
+      productName(product, locale)
+    );
 
     const live = this.livePrice;
-    const price = html`<p class="foxy-product-price" part="price" aria-live="polite">
+    const price = html`<p
+      class=${`foxy-product-price ${classes.price}`}
+      part="price"
+      aria-live="polite"
+    >
       ${live
         ? priceParts(live.price, live.listPrice, live.currency, locale, t)
         : priceContent(product, this.requestedCurrency, locale, t)}
@@ -222,7 +255,9 @@ export abstract class PurchaseElement extends ProductElement {
         ? stock ?? (this.saysInStock ? { text: t('in_stock'), tone: 'success' as const } : null)
         : null;
     const note = html`<p
-      class="foxy-product-note"
+      class=${`foxy-product-note ${classes.note} ${
+        said?.tone === 'notice' ? NOTE_TONES.notice : NOTE_TONES.success
+      }`}
       part="note"
       data-tone=${ifDefined(said?.tone)}
       ?hidden=${!said}
@@ -233,7 +268,7 @@ export abstract class PurchaseElement extends ProductElement {
   }
 
   /** The shopper's choices and the add button, in a form of their own. */
-  protected controls(): TemplateResult {
+  protected controls(choicesClass = ''): TemplateResult {
     const product = this.purchased!;
     const children: TemplateResult[] = [];
 
@@ -262,14 +297,19 @@ export abstract class PurchaseElement extends ProductElement {
     }
 
     return html`<form
-      class="foxy-product-controls"
+      class="foxy-product-controls flex flex-col gap-m"
       part="controls"
       novalidate
       @submit=${this.__submit}
     >
       ${children.length
         ? // What there is to choose sits together, so a page can set it apart.
-          html`<div class="foxy-product-choices" part="choices">${children}</div>`
+          html`<div
+            class=${`foxy-product-choices flex flex-col gap-m ${choicesClass}`}
+            part="choices"
+          >
+            ${children}
+          </div>`
         : ''}
       ${this.__quantity()} ${this.__button()}
     </form>`;
@@ -370,14 +410,14 @@ export abstract class PurchaseElement extends ProductElement {
     items: RadioItem[],
     swatches = false
   ): TemplateResult {
-    return html`<fieldset class="foxy-product-option" part="option">
-      <legend>${legend}</legend>
+    return html`<fieldset class="foxy-product-option flex flex-col min-w-0" part="option">
+      <legend class="mb-s text-s font-medium text-body">${legend}</legend>
       <div class=${groupClass} ?data-swatches=${swatches}>
         ${items.map((item, index) => {
           const id = `${this.__id}-${name}-${index}`;
           // No field of this name reaches the cart: the cart form is built apart.
           return html`<input
-              class="foxy-product-radio"
+              class="foxy-product-radio sr-only"
               type="radio"
               name=${`${this.__id}-${name}`}
               id=${id}
@@ -397,19 +437,21 @@ export abstract class PurchaseElement extends ProductElement {
     media: { image?: OptionValue['image']; color?: string },
     price: string
   ): TemplateResult {
-    const image = productImage(media.image, true, '');
+    const image = productImage(media.image, true, '', 'block w-full h-full object-cover');
     // Set as a style property, so a value that isn't a colour is ignored.
     const swatch =
       image || media.color
         ? html`<span
-            class="foxy-product-row-media"
+            class="foxy-product-row-media flex-none w-l h-l overflow-hidden rounded-s"
             aria-hidden="true"
             style=${styleMap(image ? {} : { backgroundColor: media.color! })}
             >${image ?? ''}</span
           >`
         : '';
-    return html`${swatch}<span class="foxy-product-row-label">${text}</span>${price
-        ? html`<span class="foxy-product-row-price">${price}</span>`
+    return html`${swatch}<span class="foxy-product-row-label flex-1 min-w-0">${text}</span>${price
+        ? html`<span class="foxy-product-row-price flex-none font-medium text-header tabular-nums"
+            >${price}</span
+          >`
         : ''}`;
   }
 
@@ -421,13 +463,13 @@ export abstract class PurchaseElement extends ProductElement {
     return this.__radios(
       option.name,
       option.label,
-      'foxy-product-rows',
+      ROWS,
       values.map((value, at) => ({
         value: value.value,
         checked: value.value === this.state.choices[option.name],
         disabled: value.soldOut,
         choose: () => this.__choose(option.name, value.value),
-        labelClass: 'foxy-product-row',
+        labelClass: ROW,
         label: this.__row(
           value.soldOut ? t('value_sold_out', { label: value.label }) : value.label,
           value,
@@ -442,7 +484,7 @@ export abstract class PurchaseElement extends ProductElement {
     return this.__radios(
       'variant',
       t('variant'),
-      'foxy-product-rows',
+      ROWS,
       variants.map(variant => {
         const name = variant.definition.name ?? variant.display_name ?? variant.sku;
         const { price, currency } = productPrice(variant, this.requestedCurrency);
@@ -454,7 +496,7 @@ export abstract class PurchaseElement extends ProductElement {
             this.state.variantSku = variant.sku;
             this.__changed(true);
           },
-          labelClass: 'foxy-product-row',
+          labelClass: ROW,
           label: this.__row(
             variant.is_in_stock ? name : t('value_sold_out', { label: name }),
             {},
@@ -471,21 +513,25 @@ export abstract class PurchaseElement extends ProductElement {
     const chosen = values.find(({ value }) => value === this.state.choices[option.name]);
     const swatches = values.some(({ color, image }) => color || image);
     const legend = html`${option.label}
-      <span class="foxy-product-hint">${chosen?.label ?? ''}</span>`;
+      <span class="foxy-product-hint font-normal text-secondary">${chosen?.label ?? ''}</span>`;
 
     return this.__radios(
       option.name,
       legend,
-      'foxy-product-values',
+      swatches ? SWATCH_VALUES : PILL_VALUES,
       values.map(value => {
         const text = value.soldOut ? t('value_sold_out', { label: value.label }) : value.label;
         let label: TemplateResult | string = text;
         if (swatches) {
           // A colour says more than a photo at this size, so it comes first.
-          const image = value.color ? null : productImage(value.image, true, '');
-          label = html`<span class="foxy-product-swatch-ring" aria-hidden="true"
+          const image = value.color
+            ? null
+            : productImage(value.image, true, '', 'block w-full h-full object-cover');
+          label = html`<span
+              class="foxy-product-swatch-ring block box-border w-l h-l p-xs rounded-full border-2 border-contrast-20 bg-base"
+              aria-hidden="true"
               ><span
-                class="foxy-product-swatch-dot"
+                class="foxy-product-swatch-dot block w-full h-full overflow-hidden rounded-full"
                 style=${styleMap(value.color ? { backgroundColor: value.color } : {})}
                 >${image ?? ''}</span
               ></span
@@ -496,7 +542,7 @@ export abstract class PurchaseElement extends ProductElement {
           checked: value === chosen,
           disabled: value.soldOut,
           choose: () => this.__choose(option.name, value.value),
-          labelClass: swatches ? 'foxy-product-swatch' : 'foxy-product-pill',
+          labelClass: swatches ? SWATCH : PILL,
           label,
         };
       }),
@@ -510,10 +556,14 @@ export abstract class PurchaseElement extends ProductElement {
     control: TemplateResult,
     hint?: { text: string; tone?: 'notice' }
   ): TemplateResult {
-    return html`<div class="foxy-product-field" part="field">
-      <label class="foxy-product-field-label" part="label" for=${id}
+    return html`<div class="foxy-product-field flex flex-col gap-xs" part="field">
+      <label class="foxy-product-field-label text-s font-medium text-body" part="label" for=${id}
         >${label}${hint
-          ? html` <span class="foxy-product-hint" data-tone=${ifDefined(hint.tone)}
+          ? html` <span
+              class=${`foxy-product-hint font-normal ${
+                hint.tone ? NOTE_TONES.notice : 'text-secondary'
+              }`}
+              data-tone=${ifDefined(hint.tone)}
               >${hint.text}</span
             >`
           : ''}</label
@@ -539,7 +589,7 @@ export abstract class PurchaseElement extends ProductElement {
 
     // The empty first item matches no value, so choosing it clears the choice.
     const select = html`<select
-      class="foxy-product-input"
+      class=${`${INPUT} w-full`}
       part="input"
       id=${id}
       @change=${(event: Event) =>
@@ -584,7 +634,7 @@ export abstract class PurchaseElement extends ProductElement {
     const t = this.tr;
     const id = `${this.__id}-variant`;
     const select = html`<select
-      class="foxy-product-input"
+      class=${`${INPUT} w-full`}
       part="input"
       id=${id}
       @change=${(event: Event) => {
@@ -633,7 +683,12 @@ export abstract class PurchaseElement extends ProductElement {
   private __error(modifier: ProductModifier, id: string): TemplateResult {
     const t = this.tr;
     const problem = this.__problem(modifier);
-    return html`<p class="foxy-product-error" part="error" id=${`${id}-error`} ?hidden=${!problem}>
+    return html`<p
+      class="foxy-product-error text-s text-error"
+      part="error"
+      id=${`${id}-error`}
+      ?hidden=${!problem}
+    >
       ${problem === 'required'
         ? t('required')
         : problem === 'too-long'
@@ -650,7 +705,7 @@ export abstract class PurchaseElement extends ProductElement {
     const value = this.state.modifiers[modifier.name] ?? '';
     const problem = this.__problem(modifier);
     const control = html`<input
-        class="foxy-product-input"
+        class=${`${INPUT} w-full`}
         part="input"
         id=${id}
         type="text"
@@ -665,7 +720,9 @@ export abstract class PurchaseElement extends ProductElement {
           this.__changed();
         }}
       />${modifier.max_length
-        ? html`<p class="foxy-product-counter">${t('counter', { count: value.length, max })}</p>`
+        ? html`<p class="foxy-product-counter text-xs text-secondary text-right">
+            ${t('counter', { count: value.length, max })}
+          </p>`
         : ''}${this.__error(modifier, id)}`;
     return this.__field(
       id,
@@ -683,7 +740,7 @@ export abstract class PurchaseElement extends ProductElement {
     // Only a required choice starts empty; an optional one has no "none"
     // unless the merchant declared one.
     const control = html`<select
-        class="foxy-product-input"
+        class=${`${INPUT} w-full`}
         part="input"
         id=${id}
         ?required=${Boolean(modifier.required)}
@@ -724,8 +781,12 @@ export abstract class PurchaseElement extends ProductElement {
       this.state.quantity = Math.min(max, Math.max(min, Math.round(value) || min));
       this.__changed();
     };
-    const stepper = html`<div class="foxy-product-stepper" part="stepper">
+    const stepper = html`<div
+      class="foxy-product-stepper flex items-stretch self-start overflow-hidden rounded-s border border-contrast-20"
+      part="stepper"
+    >
       <button
+        class=${STEP}
         type="button"
         id=${`${id}-fewer`}
         aria-label=${t('quantity_decrease')}
@@ -735,12 +796,14 @@ export abstract class PurchaseElement extends ProductElement {
         −
       </button>
       <input
+        class="box-border w-xl bg-base text-body text-m text-center"
         id=${id}
         inputmode="numeric"
         .value=${String(quantity)}
         @change=${(event: Event) => set(Number((event.target as HTMLInputElement).value))}
       />
       <button
+        class=${STEP}
         type="button"
         id=${`${id}-more`}
         aria-label=${t('quantity_increase')}
@@ -775,7 +838,7 @@ export abstract class PurchaseElement extends ProductElement {
     }
 
     return html`<button
-      class="foxy-product-button foxy-product-add"
+      class=${`${BUTTON} foxy-product-add w-full`}
       part="button"
       type="submit"
       id=${`${this.__id}-add`}

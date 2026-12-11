@@ -5,5 +5,5 @@ export { ProductForm } from '../ProductForm/index';
 export { ProductLink } from '../ProductLink/index';
 export { ProductPage } from '../ProductPage/index';
 export { ProductTile } from '../ProductTile/index';
-// The CSS variables each theme sets, for building a theme of one's own.
+// The Lumo variables each theme sets, for building a theme of one's own.
 export { themes } from '../lib/themes';

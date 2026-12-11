@@ -8,10 +8,10 @@ import { CatalogQuery, fetchProducts, resolveStoreDomain } from '../lib/catalog'
 import { LOOK_ATTRIBUTES, syncLookAttributes } from '../lib/look';
 import { MessageKey, registerMessages } from '../lib/messages';
 import { resolveCurrency, resolveLocale } from '../lib/price';
-import { customCssNode, followLook, StorefrontBase } from '../lib/ProductElement';
+import { followLook, StorefrontBase } from '../lib/ProductElement';
 import { Translate } from '../lib/render';
 import { whenParsed } from '../lib/session';
-import { baseStyles, collectionStyles } from '../lib/styles';
+import { baseStyles, BUTTON_SECONDARY, collectionStyles, INPUT } from '../lib/styles';
 import { themes } from '../lib/themes';
 import type { CatalogProduct } from '../lib/types';
 
@@ -77,7 +77,7 @@ const TILE_PARTS = ['tile', 'media', 'name', 'brand', 'price', 'note', 'button']
  * @csspart more - The "Load more" button.
  */
 export class ProductCollection extends StorefrontBase {
-  /** The CSS variables each theme sets, as on the other product elements. */
+  /** The Lumo variables each theme sets, as on the other product elements. */
   static readonly themes = themes;
 
   static get observedAttributes(): string[] {
@@ -86,13 +86,13 @@ export class ProductCollection extends StorefrontBase {
         ...super.observedAttributes,
         ...QUERY_ATTRIBUTES,
         ...TILE_ATTRIBUTES,
-        ...Object.keys(LOOK_ATTRIBUTES),
+        ...LOOK_ATTRIBUTES,
       ])
     );
   }
 
   static get styles(): CSSResultArray {
-    return [baseStyles, collectionStyles];
+    return [...super.styles, baseStyles, collectionStyles];
   }
 
   private __products: CatalogProduct[] = [];
@@ -102,8 +102,6 @@ export class ProductCollection extends StorefrontBase {
   private __lookStore = '';
 
   private __unfollowLook: (() => void) | null = null;
-
-  private __customCss: HTMLStyleElement | null = null;
 
   private __next: string | null = null;
 
@@ -242,7 +240,7 @@ export class ProductCollection extends StorefrontBase {
 
   attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
     super.attributeChangedCallback(name, oldValue, value);
-    if (Object.prototype.hasOwnProperty.call(LOOK_ATTRIBUTES, name)) {
+    if (LOOK_ATTRIBUTES.includes(name)) {
       syncLookAttributes(this);
       return;
     }
@@ -263,42 +261,54 @@ export class ProductCollection extends StorefrontBase {
       this.__next && !this.__loading
         ? html`<button
               type="button"
-              class="foxy-product-button foxy-product-button-secondary"
+              class=${BUTTON_SECONDARY}
               part="more"
               @click=${() => void this.__loadPage(this.__next)}
             >
               ${t('load_more')}
             </button>
-            <p class="foxy-product-showing">
+            <p class="foxy-product-showing text-xs text-secondary">
               ${t('showing', { shown: this.__products.length, total: this.__total })}
             </p>`
         : '';
-    const statusAndMore = html`<p class="foxy-product-status" part="status" role="status">
+    const statusAndMore = html`<p
+        class="foxy-product-status text-s text-secondary"
+        part="status"
+        role="status"
+      >
         ${status}
       </p>
-      <div class="foxy-product-more">${more}</div>`;
+      <div class="foxy-product-more flex flex-col items-center gap-s mt-l">${more}</div>`;
 
     // Whatever the merchant wrote inside the tag shows until the first page has loaded.
     const hasFallback = Array.from(this.childNodes).some(
       node => node instanceof Element || Boolean(node.textContent?.trim())
     );
     if (this.__loading && !this.__products.length && hasFallback) {
-      return html`<slot></slot>${statusAndMore}${this.__customCss ?? ''}`;
+      return html`<slot></slot>${statusAndMore}`;
     }
 
-    return html`<div class="foxy-product-toolbar" part="toolbar">
+    return html`<div
+        class="foxy-product-toolbar flex flex-wrap items-center justify-between gap-m mb-l"
+        part="toolbar"
+      >
         ${this.showCount && loaded
-          ? html`<p class="foxy-product-count">${t('count', { count: this.__total })}</p>`
+          ? html`<p class="foxy-product-count text-s text-secondary">
+              ${t('count', { count: this.__total })}
+            </p>`
           : ''}${this.showSort ? this.__sortControl(t) : ''}
       </div>
-      <ul class="foxy-product-grid" part="grid">
+      <ul
+        class="foxy-product-grid grid grid-cols-1 sm-grid-cols-2 md-grid-cols-3 lg-grid-cols-4 gap-l"
+        part="grid"
+      >
         ${repeat(
           this.__products,
           product => product.sku,
           product => this.__tile(product)
         )}
       </ul>
-      ${statusAndMore}${this.__customCss ?? ''}`;
+      ${statusAndMore}`;
   }
 
   updated(changes: PropertyValues): void {
@@ -348,9 +358,10 @@ export class ProductCollection extends StorefrontBase {
 
   private __sortControl(t: Translate): TemplateResult {
     const current = this.sort || '-date_created';
-    return html`<label class="foxy-product-sort"
+    return html`<label
+      class="foxy-product-sort flex items-center gap-s ml-auto text-s text-secondary"
       >${t('sort_by')}<select
-        class="foxy-product-input"
+        class=${INPUT}
         @change=${(event: Event) => (this.sort = (event.target as HTMLSelectElement).value)}
       >
         ${SORTS.map(
@@ -390,10 +401,7 @@ export class ProductCollection extends StorefrontBase {
     this.__lookStore = store;
     this.__unfollowLook?.();
     // The tiles inherit the variables; the look's text is theirs to read.
-    this.__unfollowLook = followLook(this, store, look => {
-      this.__customCss = customCssNode(look.customCss);
-      this.requestUpdate();
-    });
+    this.__unfollowLook = followLook(this, store, () => undefined);
   }
 
   private async __loadPage(next: string | null): Promise<void> {

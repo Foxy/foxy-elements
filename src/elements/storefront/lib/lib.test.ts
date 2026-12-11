@@ -18,7 +18,15 @@ import {
   offeredModifiers,
   quantityBounds,
 } from './choices';
-import { fetchLook, parseLook, productPageHref } from './look';
+import {
+  applyCustomCss,
+  applyLook,
+  DEFAULT_LOOK,
+  fetchLook,
+  parseLook,
+  productPageHref,
+} from './look';
+import { themes } from './themes';
 import { renderMarkdown } from './markdown';
 import {
   hasOptionControls,
@@ -418,7 +426,7 @@ describe("the store's look", () => {
         button_text: ' Add to bag ',
         font: 'system',
         custom_css: 'foxy-product-form h2 { letter-spacing: 0.02em; }',
-        theme: 'market',
+        theme: 'dark',
         product_url: 'https://shop.example.com/p?sku={sku}',
         analytics: true,
       })
@@ -431,7 +439,7 @@ describe("the store's look", () => {
       buttonText: 'Add to bag',
       font: 'system',
       customCss: 'foxy-product-form h2 { letter-spacing: 0.02em; }',
-      theme: 'market',
+      theme: 'dark',
       productUrl: 'https://shop.example.com/p?sku={sku}',
       analytics: true,
     });
@@ -472,6 +480,133 @@ describe("the store's look", () => {
     expect(a).to.equal(b);
     expect(a.buttonText).to.equal('Add to bag');
     expect(a.lowStockThreshold).to.equal(2);
+  });
+});
+
+describe('themes', () => {
+  const tokens = [
+    '--lumo-base-color',
+    '--lumo-header-text-color',
+    '--lumo-body-text-color',
+    '--lumo-secondary-text-color',
+    '--lumo-tertiary-text-color',
+    '--lumo-disabled-text-color',
+    '--lumo-primary-color',
+    '--lumo-primary-color-50pct',
+    '--lumo-primary-color-10pct',
+    '--lumo-primary-contrast-color',
+    '--lumo-primary-text-color',
+    '--lumo-contrast-5pct',
+    '--lumo-contrast-10pct',
+    '--lumo-contrast-20pct',
+    '--lumo-error-text-color',
+    '--lumo-success-text-color',
+    '--lumo-border-radius-s',
+    '--lumo-border-radius',
+    '--lumo-border-radius-l',
+    '--lumo-font-family',
+    '--lumo-size-m',
+    '--lumo-space-m',
+  ];
+
+  it('are light and dark, each with a value for every editable token and nothing else', () => {
+    expect(Object.keys(themes)).to.deep.equal(['light', 'dark']);
+    for (const theme of Object.values(themes)) {
+      expect(Object.keys(theme).sort()).to.deep.equal([...tokens].sort());
+      Object.values(theme).forEach(value => expect(value).to.be.a('string').and.not.be.empty);
+    }
+    expect(themes.light['--lumo-base-color']).to.equal('#FFF');
+    expect(themes.dark['--lumo-base-color']).to.equal('hsl(214, 35%, 21%)');
+    expect(themes.dark['--lumo-primary-text-color']).to.equal('hsl(214, 100%, 70%)');
+  });
+});
+
+describe('applyLook', () => {
+  const element = document.createElement('div');
+  const variable = (name: string) => element.style.getPropertyValue(name);
+  afterEach(() => {
+    applyLook(element, FIXTURE_STORE, DEFAULT_LOOK);
+    expect(element.getAttribute('style') ?? '').to.equal('');
+  });
+
+  it('sets nothing for a store with nothing saved', () => {
+    applyLook(element, FIXTURE_STORE, DEFAULT_LOOK);
+    expect(element.getAttribute('style') ?? '').to.equal('');
+    expect(element.dataset.foxyStoreTheme).to.be.undefined;
+  });
+
+  it('maps the text colour to the header and body text colours', () => {
+    applyLook(element, FIXTURE_STORE, { ...DEFAULT_LOOK, textColor: '#1a2737' });
+    expect(variable('--lumo-header-text-color')).to.equal('#1a2737');
+    expect(variable('--lumo-body-text-color')).to.equal('#1a2737');
+  });
+
+  it('maps a hex button colour to the primary colour, its tints and the accent text', () => {
+    applyLook(element, FIXTURE_STORE, { ...DEFAULT_LOOK, buttonColor: '#C9A66B' });
+    expect(variable('--lumo-primary-color')).to.equal('#C9A66B');
+    expect(variable('--lumo-primary-color-50pct')).to.equal('rgba(201, 166, 107, 0.5)');
+    expect(variable('--lumo-primary-color-10pct')).to.equal('rgba(201, 166, 107, 0.1)');
+    expect(variable('--lumo-primary-text-color')).to.equal('#C9A66B');
+  });
+
+  it("doesn't derive tints from a colour with an alpha channel", () => {
+    applyLook(element, FIXTURE_STORE, { ...DEFAULT_LOOK, buttonColor: '#C9A66B80' });
+    expect(variable('--lumo-primary-color')).to.equal('#C9A66B80');
+    expect(variable('--lumo-primary-color-50pct')).to.equal('');
+    expect(variable('--lumo-primary-color-10pct')).to.equal('');
+  });
+
+  it('maps the button text colour, radius and font', () => {
+    applyLook(element, FIXTURE_STORE, {
+      ...DEFAULT_LOOK,
+      buttonTextColor: '#102030',
+      buttonRadius: 6,
+      font: 'serif',
+    });
+    expect(variable('--lumo-primary-contrast-color')).to.equal('#102030');
+    expect(variable('--lumo-border-radius')).to.equal('6px');
+    expect(variable('--lumo-font-family')).to.contain('Georgia');
+    expect(element.dataset.foxyStoreFont).to.be.undefined;
+  });
+
+  it("leaves the page's font to the stylesheet", () => {
+    applyLook(element, FIXTURE_STORE, { ...DEFAULT_LOOK, font: 'inherit' });
+    expect(variable('--lumo-font-family')).to.equal('');
+    expect(element.dataset.foxyStoreFont).to.equal('inherit');
+  });
+
+  it('marks only a dark theme, and takes the mark back', () => {
+    applyLook(element, FIXTURE_STORE, { ...DEFAULT_LOOK, theme: 'dark' });
+    expect(element.dataset.foxyStoreTheme).to.equal('dark');
+    applyLook(element, FIXTURE_STORE, { ...DEFAULT_LOOK, theme: 'light' });
+    expect(element.dataset.foxyStoreTheme).to.be.undefined;
+    applyLook(element, FIXTURE_STORE, { ...DEFAULT_LOOK, theme: 'dark' });
+    applyLook(element, FIXTURE_STORE, DEFAULT_LOOK);
+    expect(element.dataset.foxyStoreTheme).to.be.undefined;
+  });
+
+  it('is replaced, not added to, by the next look', () => {
+    applyLook(element, FIXTURE_STORE, { ...DEFAULT_LOOK, buttonColor: '#C9A66B', buttonRadius: 4 });
+    applyLook(element, FIXTURE_STORE, { ...DEFAULT_LOOK, buttonRadius: 8 });
+    expect(variable('--lumo-primary-color')).to.equal('');
+    expect(variable('--lumo-border-radius')).to.equal('8px');
+  });
+
+  it("is kept under the element's own look attributes", () => {
+    element.setAttribute('button-color', '#0b5d3b');
+    applyLook(element, FIXTURE_STORE, { ...DEFAULT_LOOK, buttonColor: '#C9A66B' });
+    expect(variable('--lumo-primary-color')).to.equal('#0b5d3b');
+    element.removeAttribute('button-color');
+    applyLook(element, FIXTURE_STORE, { ...DEFAULT_LOOK, buttonColor: '#C9A66B' });
+    expect(variable('--lumo-primary-color')).to.equal('#C9A66B');
+  });
+
+  it("puts the store's CSS in the head once, and takes it out with the look", () => {
+    applyLook(element, FIXTURE_STORE, { ...DEFAULT_LOOK, customCss: 'p { color: red; }' });
+    applyLook(element, FIXTURE_STORE, { ...DEFAULT_LOOK, customCss: 'p { color: red; }' });
+    expect(document.head.querySelectorAll('style[data-foxy-store-css]')).to.have.length(1);
+    applyCustomCss(FIXTURE_STORE, null);
+    expect(document.head.querySelectorAll('style[data-foxy-store-css]')).to.have.length(0);
   });
 });
 

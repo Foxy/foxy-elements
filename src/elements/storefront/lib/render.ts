@@ -22,7 +22,7 @@ export function priceParts(
   return html`${formatPrice(price, currency, locale)}${was === null
     ? ''
     : html` <s
-        class="foxy-product-list-price"
+        class="foxy-product-list-price ml-s text-s font-normal text-secondary"
         part="list-price"
         aria-label=${t('price_was', { price: was })}
         >${was}</s
@@ -55,9 +55,10 @@ export function priceContent(
 
 /** A button's text, `Add to cart · $24.95`, with the price in its own part that gives way when space is short. */
 export function buttonText(label: string, price?: TemplateResult | string): TemplateResult {
-  return html`<span class="foxy-product-button-text"
+  return html`<span
+    class="foxy-product-button-text flex flex-wrap items-start justify-center gap-x-xs min-w-0 overflow-hidden pointer-events-none"
     ><span class="foxy-product-label">${label}</span>${price
-      ? html`<span class="foxy-product-button-price"> · ${price}</span>`
+      ? html`<span class="foxy-product-button-price h-0"> · ${price}</span>`
       : ''}</span
   >`;
 }
@@ -104,14 +105,16 @@ export function chooseLabel(
   return t('choose_options');
 }
 
-/** An `<img>` for a catalog image; nothing unless its address is `https`. */
+/** An `<img>` for a catalog image, with `className` on it; nothing unless its address is `https`. */
 export function productImage(
   image: ProductImage | undefined,
   lazy: boolean,
-  alt: string | null = null
+  alt: string | null = null,
+  className = ''
 ): TemplateResult | null {
   if (!image || !isHttps(image.src)) return null;
   return html`<img
+    class=${ifDefined(className || undefined)}
     src=${image.src}
     alt=${alt ?? image.alt ?? ''}
     loading=${ifDefined(lazy ? 'lazy' : undefined)}

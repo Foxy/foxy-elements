@@ -84,6 +84,21 @@ describe('foxy-product-tile', () => {
     expect(foxy2.submitted).to.deep.equal([sent.form]);
   });
 
+  it('draws a placeholder photo for a product with no photos', async () => {
+    stub = stubCatalog([{ ...plainMug, definition: { ...plainMug.definition, images: [] } }]);
+    const element = await mount(`sku="${plainMug.sku}"`);
+    const frame = root(element).querySelector<HTMLElement>('[part="media"]')!;
+    expect(frame.querySelector('img')).to.equal(null);
+    expect(getComputedStyle(frame).backgroundImage).to.include('data:image/svg+xml');
+  });
+
+  it('draws no placeholder behind a photo', async () => {
+    const element = await mount(`sku="${plainMug.sku}"`);
+    const frame = root(element).querySelector<HTMLElement>('[part="media"]')!;
+    expect(frame.querySelector('img')).to.not.equal(null);
+    expect(getComputedStyle(frame).backgroundImage).to.equal('none');
+  });
+
   it('exposes its card, photo frame, name, brand, price, note and button as parts', async () => {
     const element = await mount(`sku="MUG-ENM-WHT" href="/shop/{sku}"`);
     for (const part of ['tile', 'media', 'name', 'brand', 'price', 'note', 'button']) {

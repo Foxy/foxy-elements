@@ -1,7 +1,9 @@
 import '../../public/I18n/index';
 
-import { html, LitElement, TemplateResult } from 'lit-element';
+import { LitElement, TemplateResult } from 'lit-element';
 import { InferrableMixin } from '../../../mixins/inferrable';
+import { ResponsiveMixin } from '../../../mixins/responsive';
+import { ThemeableMixin } from '../../../mixins/themeable';
 import { TranslatableMixin } from '../../../mixins/translatable';
 import { track, AnalyticsDetail, AnalyticsEvent } from './analytics';
 import { fetchProduct, foxy2Global, resolveStoreDomain, withCurrency } from './catalog';
@@ -46,20 +48,12 @@ export function followLook(
 }
 
 /**
- * The store's own CSS, put in a shadow root after the element's styles, so
- * its rules for the elements' class names reach inside. The same CSS is also
- * in the document, where its variables reach the elements.
+ * The base every storefront element builds on: Lit, shadow DOM, this
+ * library's i18n, breakpoint attributes and Tailwind with Lumo's variables.
  */
-export function customCssNode(css: string | null): HTMLStyleElement | null {
-  if (!css) return null;
-  const style = document.createElement('style');
-  style.dataset.foxyStoreCss = '';
-  style.textContent = css;
-  return style;
-}
-
-/** The base every storefront element builds on: Lit, shadow DOM and this library's i18n. */
-export const StorefrontBase = TranslatableMixin(InferrableMixin(LitElement));
+export const StorefrontBase = ThemeableMixin(
+  ResponsiveMixin(TranslatableMixin(InferrableMixin(LitElement)))
+);
 
 /**
  * What the elements for one product share: the `sku` and `store`
@@ -71,12 +65,12 @@ export const StorefrontBase = TranslatableMixin(InferrableMixin(LitElement));
  * element has something of its own to show.
  */
 export abstract class ProductElement extends StorefrontBase {
-  /** The CSS variables each theme sets: `customElements.get("foxy-product-link").themes`. */
+  /** The Lumo variables each theme sets: `customElements.get("foxy-product-link").themes`. */
   static readonly themes = themes;
 
   /** Attributes this element reads directly, kept in step with its properties synchronously. */
   static get storefrontAttributes(): string[] {
-    return ['sku', 'store', 'currency', 'lang', ...Object.keys(LOOK_ATTRIBUTES)];
+    return ['sku', 'store', 'currency', 'lang', ...LOOK_ATTRIBUTES];
   }
 
   static get observedAttributes(): string[] {
@@ -86,8 +80,6 @@ export abstract class ProductElement extends StorefrontBase {
   private __product: CatalogProduct | null | undefined;
 
   private __look: StoreLook = DEFAULT_LOOK;
-
-  private __customCss: HTMLStyleElement | null = null;
 
   private __lookStore = '';
 
@@ -171,7 +163,7 @@ export abstract class ProductElement extends StorefrontBase {
 
   attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
     super.attributeChangedCallback(name, oldValue, value);
-    if (Object.prototype.hasOwnProperty.call(LOOK_ATTRIBUTES, name)) {
+    if (LOOK_ATTRIBUTES.includes(name)) {
       syncLookAttributes(this);
       return;
     }
@@ -182,7 +174,7 @@ export abstract class ProductElement extends StorefrontBase {
   }
 
   render(): TemplateResult {
-    return html`${this.renderContent()}${this.__customCss ?? ''}`;
+    return this.renderContent();
   }
 
   protected get look(): StoreLook {
@@ -308,10 +300,6 @@ export abstract class ProductElement extends StorefrontBase {
     this.__unfollowLook = followLook(this, store, look => {
       const before = this.__look;
       this.__look = look;
-      if (look.customCss !== before.customCss) {
-        this.__customCss = customCssNode(look.customCss);
-        this.requestUpdate();
-      }
       const changesContent =
         look.buttonText !== before.buttonText ||
         look.lowStockThreshold !== before.lowStockThreshold ||

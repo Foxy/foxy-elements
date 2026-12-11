@@ -1,7 +1,7 @@
 import { CSSResultArray, html, TemplateResult } from 'lit-element';
 import { ALL_KEYS, registerMessages } from '../lib/messages';
 import { PurchaseElement } from '../lib/PurchaseElement';
-import { baseStyles, controlStyles, formStyles } from '../lib/styles';
+import { baseStyles, CARD, controlStyles } from '../lib/styles';
 import type { CatalogProduct } from '../lib/types';
 
 const NS = 'storefront-product-form';
@@ -35,7 +35,7 @@ export class ProductForm extends PurchaseElement {
   }
 
   static get styles(): CSSResultArray {
-    return [baseStyles, controlStyles, formStyles];
+    return [...super.styles, baseStyles, controlStyles];
   }
 
   constructor() {
@@ -56,9 +56,19 @@ export class ProductForm extends PurchaseElement {
   }
 
   protected layout(product: CatalogProduct): TemplateResult {
-    const { brand, name, price, note } = this.summary(product);
-    return html`<div class="foxy-product-form" part="form">
-      <div class="foxy-product-summary">${name}${brand ?? ''}${price}${note}</div>
+    const { brand, name, price, note } = this.summary(product, {
+      name: 'text-header font-medium text-xl leading-xs',
+      brand: 'text-s text-secondary',
+      price: 'text-header text-l',
+      note: 'text-s',
+    });
+    return html`<div
+      class=${`foxy-product-form flex flex-col gap-m p-l max-w-modal ${CARD}`}
+      part="form"
+    >
+      <div class="foxy-product-summary flex flex-col gap-xs">
+        ${name}${brand ?? ''}${price}${note}
+      </div>
       ${this.controls()}
     </div>`;
   }

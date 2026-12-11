@@ -3,6 +3,7 @@ import { stub as sinonStub } from 'sinon';
 import type { SinonStub } from 'sinon';
 import {
   clearFoxy2,
+  computedColor,
   listenLikeFoxy2,
   mountHtml,
   recordSubmits,
@@ -13,6 +14,7 @@ import {
 } from '../lib/foxy2-test-utils';
 import { engravedMug, FIXTURE_STORE, plainMug, stubCatalog, teeParent } from '../lib/fixtures';
 import type { CatalogStub } from '../lib/fixtures';
+import { themes } from '../lib/themes';
 import type { CatalogProduct } from '../lib/types';
 import type { ProductLink } from './ProductLink';
 import './index';
@@ -85,7 +87,7 @@ describe('foxy-product-link', () => {
       `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" appearance="text" label="Add a mug" show-price currency="USD"></foxy-product-link>`
     );
     await settle();
-    expect(link(element)?.className).to.equal('foxy-product-text-link');
+    expect(link(element)?.classList.contains('foxy-product-text-link')).to.be.true;
     expect(link(element)?.textContent).to.equal('Add a mug · $16.40 $18.90');
     expect(getComputedStyle(link(element)!).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
   });
@@ -260,7 +262,7 @@ describe('foxy-product-link', () => {
       expect(link(element)?.textContent).to.equal('Choose colour and size');
       expect(link(element)?.hasAttribute('href')).to.be.false;
       expect(link(element)?.getAttribute('aria-disabled')).to.equal('true');
-      expect(link(element)!.getBoundingClientRect().height).to.be.greaterThan(40);
+      expect(link(element)!.getBoundingClientRect().height).to.be.greaterThan(32);
     });
 
     it("sends a parent's SKU to the product's page when the store says where that is", async () => {
@@ -507,51 +509,55 @@ describe('foxy-product-link adding to the cart', () => {
 
 describe("foxy-product-link's look", () => {
   const background = (element: HTMLElement) => getComputedStyle(link(element)!).backgroundColor;
+  const lumoPrimary = computedColor('var(--lumo-primary-color)');
+  const darkPrimary = computedColor(themes.dark['--lumo-primary-color']);
+  const variable = (element: HTMLElement, name: string) =>
+    getComputedStyle(element).getPropertyValue(name).trim();
 
-  it('is the bold theme by default, and dark on any page with theme="dark"', async () => {
+  it('is Lumo\'s look by default, and dark on any page with theme="dark"', async () => {
     stub = stubCatalog();
     const element = await mount(
       `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
     );
     await settle();
     const style = getComputedStyle(link(element)!);
-    expect(style.backgroundColor).to.equal('rgb(17, 24, 39)');
-    expect(style.color).to.equal('rgb(255, 255, 255)');
-    expect(style.borderRadius).to.equal('8px');
+    expect(style.backgroundColor).to.equal(lumoPrimary);
+    expect(style.color).to.equal(computedColor('var(--lumo-primary-contrast-color)'));
+    expect(style.textTransform).to.equal('none');
 
-    // A light button with an edge, so it shows on a white page too.
     element.setAttribute('theme', 'dark');
-    expect(style.backgroundColor).to.equal('rgb(249, 250, 251)');
-    expect(style.color).to.equal('rgb(17, 24, 39)');
-    expect(style.borderTopWidth).to.equal('1px');
+    expect(style.backgroundColor).to.equal(darkPrimary);
+    expect(variable(element, '--lumo-base-color')).to.equal(themes.dark['--lumo-base-color']);
 
-    // A text link stands on a dark patch of its own.
+    // A text link takes the dark theme's accent text.
     element.setAttribute('appearance', 'text');
     await element.updateComplete;
+    await element.updateComplete;
     const text = getComputedStyle(link(element)!);
-    expect(text.backgroundColor).to.equal('rgb(17, 24, 39)');
-    expect(text.color).to.equal('rgb(249, 250, 251)');
+    expect(text.backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    expect(text.color).to.equal(computedColor(themes.dark['--lumo-primary-text-color']));
 
+    // Any other theme is the default look.
     element.setAttribute('theme', 'cart');
-    expect(getComputedStyle(link(element)!).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(link(element)!).color).to.equal(
+      computedColor('var(--lumo-primary-text-color)')
+    );
+    expect(variable(element, '--lumo-base-color')).to.not.equal(themes.dark['--lumo-base-color']);
   });
 
-  it('uses the store\'s theme unless it names one of its own, and theme="bold" is the default look', async () => {
+  it("uses the store's theme unless the element names one of its own", async () => {
     stub = stubCatalog();
-    stub.look = { theme: 'soft' };
+    stub.look = { theme: 'dark' };
     const element = await mount(
       `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
     );
-    await until(() => background(element) === 'rgb(37, 99, 235)');
-    expect(getComputedStyle(link(element)!).borderRadius).to.equal('12px');
+    await until(() => background(element) === darkPrimary);
+    expect(variable(element, '--lumo-base-color')).to.equal(themes.dark['--lumo-base-color']);
 
-    element.setAttribute('theme', 'foxy');
-    expect(background(element)).to.equal('rgb(91, 42, 134)');
-    element.setAttribute('theme', 'bold');
-    expect(background(element)).to.equal('rgb(17, 24, 39)');
-    expect(getComputedStyle(link(element)!).borderRadius).to.equal('8px');
+    element.setAttribute('theme', 'light');
+    expect(background(element)).to.equal(lumoPrimary);
     element.removeAttribute('theme');
-    expect(background(element)).to.equal('rgb(37, 99, 235)');
+    expect(background(element)).to.equal(darkPrimary);
   });
 
   it('takes settings the page gives it, in place and without a request', async () => {
@@ -580,7 +586,7 @@ describe("foxy-product-link's look", () => {
     await element.updateComplete;
     expect(background(element)).to.equal('rgb(11, 93, 59)');
     expect(getComputedStyle(link(element)!).borderRadius).to.equal('2px');
-    expect(getComputedStyle(link(element)!).color).to.equal('rgb(17, 24, 39)');
+    expect(variable(element, '--lumo-base-color')).to.equal(themes.dark['--lumo-base-color']);
     expect(link(element)?.textContent).to.equal('Add to bag');
 
     // What isn't in the new settings goes back to the default; another store's are ignored.
@@ -593,7 +599,7 @@ describe("foxy-product-link's look", () => {
       })
     );
     await element.updateComplete;
-    expect(background(element)).to.equal('rgb(17, 24, 39)');
+    expect(background(element)).to.equal(lumoPrimary);
     expect(link(element)?.textContent).to.equal('Add to cart');
 
     // An element added later starts from them too.
@@ -631,7 +637,7 @@ describe("foxy-product-link's look", () => {
     stub = stubCatalog();
     stub.look = { button_color: '#0057d9' };
     const element = await mount(
-      `<foxy-product-link theme="foxy" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+      `<foxy-product-link theme="dark" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
     );
     await settle();
     await until(() => background(element) === 'rgb(0, 87, 217)');
@@ -648,7 +654,6 @@ describe("foxy-product-link's look", () => {
       button_radius: 6,
       button_text: 'Add to bag',
       font: 'serif',
-      custom_css: '.foxy-product-label { letter-spacing: 2px; }',
     };
     let lookRequests = 0;
     const stubbed = window.fetch;
@@ -668,18 +673,37 @@ describe("foxy-product-link's look", () => {
     expect(style.borderRadius).to.equal('6px');
     expect(style.fontFamily).to.contain('Georgia');
     expect(link(element)?.textContent).to.equal('Add to bag');
-    // The store's CSS is in the shadow root too, where the element's own styles are.
-    expect(
-      getComputedStyle(element.shadowRoot!.querySelector('.foxy-product-label')!).letterSpacing
-    ).to.equal('2px');
   });
 
-  it("lets an attribute, then the page's CSS variable, win over the store's look", async () => {
+  it("puts the store's CSS in the head, not in the shadow root, and its tokens reach the element", async () => {
+    stub = stubCatalog();
+    stub.look = {
+      custom_css:
+        '/* foxy:tokens:begin */\n:where(foxy-product-link) { --lumo-primary-color: rgb(201, 166, 107); }\n/* foxy:tokens:end */\n.foxy-product-label { letter-spacing: 2px; }',
+    };
+    const element = await mount(
+      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+    );
+    await settle();
+    await until(() => document.head.querySelector('style[data-foxy-store-css]') !== null);
+    expect(variable(element, '--lumo-primary-color')).to.equal('rgb(201, 166, 107)');
+    expect(background(element)).to.equal('rgb(201, 166, 107)');
+    expect(element.shadowRoot!.querySelector('style[data-foxy-store-css]')).to.be.null;
+    // Rules for the elements' classes don't reach into the shadow root.
+    expect(
+      getComputedStyle(element.shadowRoot!.querySelector('.foxy-product-label')!).letterSpacing
+    ).to.not.equal('2px');
+
+    // The page's tokens win over the dark theme's, which is set on the element itself.
+    element.setAttribute('theme', 'dark');
+    expect(background(element)).to.equal('rgb(201, 166, 107)');
+  });
+
+  it("lets an attribute win over the store's look", async () => {
     stub = stubCatalog();
     stub.look = { button_color: '#0057d9', button_text: 'Add to bag' };
     const wrapper = await mount(
-      `<div style="--foxy-product-button-color: rgb(120, 30, 90)">
-        <foxy-product-link id="page" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>
+      `<div>
         <foxy-product-link id="attribute" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" button-color="rgb(11, 93, 59)" label="Buy the mug"></foxy-product-link>
       </div>
       <foxy-product-link id="store" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
@@ -688,7 +712,6 @@ describe("foxy-product-link's look", () => {
     await settle();
     const get = (id: string) => document.getElementById(id)! as ProductLink;
     expect(background(get('store'))).to.equal('rgb(0, 87, 217)');
-    expect(background(get('page'))).to.equal('rgb(120, 30, 90)');
     expect(background(get('attribute'))).to.equal('rgb(11, 93, 59)');
     expect(link(get('attribute'))?.textContent).to.equal('Buy the mug');
   });
@@ -707,8 +730,8 @@ describe("foxy-product-link's look", () => {
       `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" show-price="false"></foxy-product-link>`
     );
     await settle();
-    expect(background(element)).to.equal('rgb(17, 24, 39)');
-    expect(getComputedStyle(link(element)!).borderRadius).to.equal('8px');
+    expect(background(element)).to.equal(lumoPrimary);
+    expect(element.style.getPropertyValue('--lumo-border-radius')).to.equal('');
     expect(link(element)?.textContent).to.equal('Add to cart');
     // The CSS is the text of a style element, so markup in it is never parsed.
     expect(document.getElementById('foxy-look-markup')).to.be.null;
@@ -717,9 +740,7 @@ describe("foxy-product-link's look", () => {
     expect(document.head.querySelector('style[data-foxy-store-css]')?.childElementCount).to.equal(
       0
     );
-    expect(
-      element.shadowRoot!.querySelector('style[data-foxy-store-css]')?.childElementCount
-    ).to.equal(0);
+    expect(element.shadowRoot!.querySelector('style[data-foxy-store-css]')).to.be.null;
   });
 
   it('keeps the defaults, quietly, when the look can not be fetched', async () => {
@@ -735,71 +756,52 @@ describe("foxy-product-link's look", () => {
     );
     await settle();
     window.fetch = stubbed;
-    expect(background(element)).to.equal('rgb(17, 24, 39)');
+    expect(background(element)).to.equal(lumoPrimary);
     expect(link(element)?.textContent).to.equal('Add to cart · $16.40 $18.90');
     expect(warning.callCount).to.equal(1);
   });
 });
 
 describe('the themes foxy-product-link publishes', () => {
-  it('lists the variables each theme sets, which are the ones the stylesheet uses', async () => {
-    const { themes } = customElements.get('foxy-product-link') as unknown as {
-      themes: Record<string, Record<string, string>>;
-    };
-    expect(Object.keys(themes)).to.deep.equal([
-      'bold',
-      'plain',
-      'foxy',
-      'bookshop',
-      'soft',
-      'market',
-      'dark',
-    ]);
-    expect(themes.market['--foxy-theme-button-color']).to.equal('#B45309');
-    expect(themes.bold['--foxy-theme-button-radius']).to.equal('8px');
-    expect(Object.keys(themes.dark)).to.contain('--foxy-product-backdrop-color');
+  it('lists every editable token for light and dark, and the dark ones are what the element uses', async () => {
+    const published = (
+      customElements.get('foxy-product-link') as unknown as {
+        themes: Record<string, Record<string, string>>;
+      }
+    ).themes;
+    expect(published).to.equal(themes);
+    expect(Object.keys(published)).to.deep.equal(['light', 'dark']);
+    expect(Object.keys(published.light)).to.deep.equal(Object.keys(published.dark));
 
     stub = stubCatalog();
     const element = await mount(
-      `<foxy-product-link theme="market" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+      `<foxy-product-link theme="dark" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
     );
     await settle();
-    for (const [name, variables] of Object.entries(themes)) {
-      element.setAttribute('theme', name);
-      const style = getComputedStyle(link(element)!);
-      const probe = document.createElement('i');
-      probe.style.color =
-        variables['--foxy-theme-button-color'] ?? themes.bold['--foxy-theme-button-color'];
-      probe.style.borderRadius =
-        variables['--foxy-theme-button-radius'] ?? themes.bold['--foxy-theme-button-radius'];
-      document.body.append(probe);
-      if (name !== 'plain') expect(style.backgroundColor).to.equal(getComputedStyle(probe).color);
-      expect(style.borderTopLeftRadius).to.equal(getComputedStyle(probe).borderTopLeftRadius);
-      probe.remove();
+    const style = getComputedStyle(element);
+    // Each token that differs from the default is in force.
+    for (const [name, value] of Object.entries(published.dark)) {
+      if (published.light[name] === value) continue;
+      expect(style.getPropertyValue(name).trim(), name).to.equal(value);
+    }
+    element.removeAttribute('theme');
+    for (const [name, value] of Object.entries(published.dark)) {
+      if (published.light[name] === value) continue;
+      expect(style.getPropertyValue(name).trim(), name).to.not.equal(value);
     }
   });
 
-  it('styles the price and the list price by their own variables', async () => {
+  it('draws the list price struck through, in the secondary text colour', async () => {
     stub = stubCatalog();
-    const style = document.createElement('style');
-    style.textContent =
-      'foxy-product-link { --foxy-product-price-color: rgb(180, 83, 9); --foxy-product-list-price-color: rgb(20, 20, 200); --foxy-product-list-price-size: 11px; }';
-    document.head.append(style);
-    try {
-      const element = await mount(
-        `<p><foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link></p>`
-      );
-      await settle();
-      const was = element.shadowRoot!.querySelector(
-        '.foxy-product-price .foxy-product-list-price'
-      )!;
-      expect(was.textContent).to.equal('$18.90');
-      expect(getComputedStyle(was).fontSize).to.equal('11px');
-      // Inside the link both take the link's own colour, as its text does.
-      expect(getComputedStyle(was).color).to.equal(getComputedStyle(link(element)!).color);
-    } finally {
-      style.remove();
-    }
+    const element = await mount(
+      `<p><foxy-product-link appearance="text" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link></p>`
+    );
+    await settle();
+    const was = element.shadowRoot!.querySelector('.foxy-product-price .foxy-product-list-price')!;
+    expect(was.textContent).to.equal('$18.90');
+    // The price is the link's text; the list price is quieter.
+    expect(getComputedStyle(was).color).to.equal(computedColor('var(--lumo-secondary-text-color)'));
+    expect(getComputedStyle(was).textDecorationLine).to.equal('line-through');
   });
 
   it("draws a button's list price in the button's text colour, so it stays readable", async () => {

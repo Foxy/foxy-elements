@@ -1,5 +1,4 @@
 import { getJson, stripScheme } from './catalog';
-import { themes } from './themes';
 import type { Theme } from './themes';
 
 /**
@@ -88,12 +87,7 @@ export function parseLook(body: unknown): StoreLook {
         ? (data.font as StoreLook['font'])
         : null,
     customCss: typeof css === 'string' && css.trim() && css.length <= 10000 ? css : null,
-    theme:
-      typeof data.theme === 'string' &&
-      data.theme !== 'bold' &&
-      Object.prototype.hasOwnProperty.call(themes, data.theme)
-        ? (data.theme as Theme)
-        : null,
+    theme: data.theme === 'dark' || data.theme === 'light' ? data.theme : null,
     productUrl: typeof url === 'string' && url.length <= 500 && PRODUCT_URL.test(url) ? url : null,
     analytics: data.analytics === true,
   };
@@ -147,39 +141,111 @@ window.addEventListener(SETTINGS_EVENT, event => {
   lookWatchers.forEach(watcher => watcher(store, look));
 });
 
-const STORE_VARIABLES = [
-  '--foxy-store-text-color',
-  '--foxy-store-button-color',
-  '--foxy-store-button-text-color',
-  '--foxy-store-button-radius',
-  '--foxy-store-font',
-];
+const HEX_ALPHA = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+/** `#C9A66B` at `alpha`, as `rgba(…)`; `null` for anything that isn't a 3 or 6 digit hex colour. */
+function withAlpha(color: string, alpha: number): string | null {
+  const match = HEX_ALPHA.exec(color);
+  if (!match) return null;
+  const hex = match[1].length === 3 ? [...match[1]].map(digit => digit + digit).join('') : match[1];
+  const [r, g, b] = [0, 2, 4].map(at => parseInt(hex.slice(at, at + 2), 16));
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+/** The Lumo variables a primary colour sets: the colour, its focus ring and tint, and the accent text. */
+function primaryVariables(color: string): Record<string, string> {
+  const ring = withAlpha(color, 0.5);
+  const tint = withAlpha(color, 0.1);
+  return {
+    '--lumo-primary-color': color,
+    ...(ring && tint
+      ? { '--lumo-primary-color-50pct': ring, '--lumo-primary-color-10pct': tint }
+      : {}),
+    '--lumo-primary-text-color': color,
+  };
+}
+
+/** The Lumo variables a store's look sets; a value the store didn't set sets none. */
+function lookVariables(look: StoreLook | undefined): Record<string, string> {
+  const variables: Record<string, string> = {};
+  if (!look) return variables;
+  if (look.textColor) {
+    variables['--lumo-header-text-color'] = look.textColor;
+    variables['--lumo-body-text-color'] = look.textColor;
+  }
+  if (look.buttonColor) Object.assign(variables, primaryVariables(look.buttonColor));
+  if (look.buttonTextColor) variables['--lumo-primary-contrast-color'] = look.buttonTextColor;
+  if (look.buttonRadius !== null) variables['--lumo-border-radius'] = `${look.buttonRadius}px`;
+  if (look.font && look.font !== 'inherit')
+    variables['--lumo-font-family'] = FONT_STACKS[look.font];
+  return variables;
+}
+
+/** The look attributes that set Lumo variables, and the attributes that don't (see `LOOK_ATTRIBUTES`). */
+function attributeVariables(element: HTMLElement): Record<string, string> {
+  const variables: Record<string, string> = {};
+  const read = (attribute: string) => element.getAttribute(attribute)?.trim() ?? '';
+  const pixels = (value: string) => (/^\d+(\.\d+)?$/.test(value) ? `${value}px` : value);
+
+  const font = read('font');
+  if (font && font !== 'inherit') {
+    variables['--lumo-font-family'] = Object.prototype.hasOwnProperty.call(FONT_STACKS, font)
+      ? FONT_STACKS[font as keyof typeof FONT_STACKS]
+      : font;
+  }
+  const text = read('text-color');
+  if (text) {
+    variables['--lumo-header-text-color'] = text;
+    variables['--lumo-body-text-color'] = text;
+  }
+  const button = read('button-color');
+  if (button) Object.assign(variables, primaryVariables(button));
+  const onButton = read('button-text-color');
+  if (onButton) variables['--lumo-primary-contrast-color'] = onButton;
+  const radius = read('button-radius');
+  if (radius) variables['--lumo-border-radius'] = pixels(radius);
+  const accent = read('accent-color');
+  if (accent) variables['--lumo-primary-text-color'] = accent;
+  const width = read('tile-width');
+  if (width) variables['--_tile-width'] = pixels(width);
+  const gap = read('tile-gap');
+  if (gap) variables['--_tile-gap'] = pixels(gap);
+  const ratio = read('image-ratio');
+  if (ratio) variables['--_image-ratio'] = ratio;
+  return variables;
+}
+
+const looks = new WeakMap<HTMLElement, StoreLook>();
+const managed = new WeakMap<HTMLElement, Set<string>>();
+
+/** Writes the store's look, then the element's look attributes over it, as inline variables. */
+function writeVariables(element: HTMLElement): void {
+  const variables = { ...lookVariables(looks.get(element)), ...attributeVariables(element) };
+  const before = managed.get(element) ?? new Set<string>();
+  before.forEach(name => {
+    if (!(name in variables)) element.style.removeProperty(name);
+  });
+  Object.entries(variables).forEach(([name, value]) => element.style.setProperty(name, value));
+  managed.set(element, new Set(Object.keys(variables)));
+}
 
 /**
- * Puts the store's look on the element: its theme, for the stylesheet to
- * use when the element names none, and `--foxy-store-*` variables. The
- * stylesheet reads each `--foxy-product-*` variable first, so one set by an
- * attribute or by the page's CSS wins over the store's.
+ * Puts the store's look on the element as Lumo variables: its text colour,
+ * button colour (and the tints and accent text derived from a hex one),
+ * button text colour, button radius and font. A look attribute on the
+ * element wins over the store's value. A dark theme and the page's own font
+ * are attributes on the element, for the stylesheet to use when the element
+ * names no `theme` or `font` itself.
  */
 export function applyLook(element: HTMLElement, store: string, look: StoreLook): void {
-  const values = [
-    look.textColor,
-    look.buttonColor,
-    look.buttonTextColor,
-    look.buttonRadius === null ? null : `${look.buttonRadius}px`,
-    look.font && look.font !== 'inherit' ? FONT_STACKS[look.font] : null,
-  ];
+  looks.set(element, look);
   // The page's font is a rule in the stylesheet: `inherit` in a variable
   // would mean the variable's own inherited value.
   if (look.font === 'inherit') element.dataset.foxyStoreFont = 'inherit';
   else delete element.dataset.foxyStoreFont;
-  if (look.theme) element.dataset.foxyStoreTheme = look.theme;
+  if (look.theme === 'dark') element.dataset.foxyStoreTheme = 'dark';
   else delete element.dataset.foxyStoreTheme;
-  STORE_VARIABLES.forEach((name, index) => {
-    const value = values[index];
-    if (value) element.style.setProperty(name, value);
-    else element.style.removeProperty(name);
-  });
+  writeVariables(element);
   applyCustomCss(store, look.customCss);
 }
 
@@ -205,37 +271,22 @@ export function applyCustomCss(store: string, css: string | null): void {
   if (style.textContent !== css) style.textContent = css;
 }
 
-/** Attributes that set the look for one element, and the variable each sets. */
-export const LOOK_ATTRIBUTES: Record<string, string> = {
-  'font': '--foxy-product-font',
-  'text-color': '--foxy-product-text-color',
-  'button-color': '--foxy-product-button-color',
-  'button-text-color': '--foxy-product-button-text-color',
-  'button-radius': '--foxy-product-button-radius',
-  'accent-color': '--foxy-product-accent-color',
-  'tile-width': '--foxy-product-tile-width',
-  'tile-gap': '--foxy-product-grid-gap',
-  'image-ratio': '--foxy-product-tile-aspect',
-};
+/** Attributes that set the look for one element. */
+export const LOOK_ATTRIBUTES: string[] = [
+  'font',
+  'text-color',
+  'button-color',
+  'button-text-color',
+  'button-radius',
+  'accent-color',
+  'tile-width',
+  'tile-gap',
+  'image-ratio',
+];
 
-const PIXEL_ATTRIBUTES = ['button-radius', 'tile-width', 'tile-gap'];
-
-/** Copies the look attributes onto the element as `--foxy-product-*` variables. */
+/** Copies the look attributes onto the element as inline variables, over the store's look. */
 export function syncLookAttributes(element: HTMLElement): void {
-  for (const [attribute, variable] of Object.entries(LOOK_ATTRIBUTES)) {
-    let value = element.getAttribute(attribute)?.trim() ?? '';
-    if (attribute === 'font') {
-      value =
-        value === 'inherit'
-          ? ''
-          : Object.prototype.hasOwnProperty.call(FONT_STACKS, value)
-          ? FONT_STACKS[value as keyof typeof FONT_STACKS]
-          : value;
-    }
-    if (PIXEL_ATTRIBUTES.includes(attribute) && /^\d+(\.\d+)?$/.test(value)) value += 'px';
-    if (value) element.style.setProperty(variable, value);
-    else element.style.removeProperty(variable);
-  }
+  writeVariables(element);
 }
 
 /** A product's own page: `pattern` with `{sku}` filled in. `null` without a pattern. */
