@@ -1,3 +1,5 @@
+import type { Foxy2Global } from './catalog';
+
 /**
  * Listens the way 2.0's `foxycart.js` does: jQuery's
  * `$('body').on(type, selector, handler)`, which walks from `event.target`
@@ -46,4 +48,118 @@ export function listenLikeFoxy2(store: string): {
 /** Waits for pending fetches and renders. */
 export async function settle(ms = 20): Promise<void> {
   await new Promise(resolve => setTimeout(resolve, ms));
+}
+
+/** Sets `window.FC` as 2.0's `foxycart.js` leaves it. Remove it with `clearFoxy2`. */
+export function setFoxy2(value: Foxy2Global): void {
+  (window as unknown as { FC?: Foxy2Global }).FC = value;
+}
+
+export function clearFoxy2(): void {
+  delete (window as unknown as { FC?: unknown }).FC;
+}
+
+export interface RecordedSubmit {
+  action: string;
+  method: string;
+  /** `name=value` for each field, in order. */
+  fields: string[];
+  /** Whether the form was a direct child of `body` when it was submitted. */
+  inBody: boolean;
+  /** Whether every field was a hidden input. */
+  allHidden: boolean;
+  form: HTMLFormElement;
+}
+
+/**
+ * Records every form submitted to the page, then stops the page from
+ * following it. Listens on `document` in the capture phase, so it sees a
+ * submit before any other handler. A form inside a shadow root does not
+ * reach it: `submit` doesn't cross shadow boundaries.
+ */
+export function recordSubmits(): { submits: RecordedSubmit[]; stop(): void } {
+  const submits: RecordedSubmit[] = [];
+  const onSubmit = (event: Event) => {
+    const form = event.target as HTMLFormElement;
+    submits.push({
+      action: form.action,
+      method: form.method,
+      fields: Array.from(new FormData(form), ([name, value]) => `${name}=${value}`),
+      inBody: form.parentElement === document.body,
+      allHidden: Array.from(form.elements).every(
+        field => (field as HTMLInputElement).type === 'hidden'
+      ),
+      form,
+    });
+    event.preventDefault();
+  };
+  document.addEventListener('submit', onSubmit, true);
+  return { submits, stop: () => document.removeEventListener('submit', onSubmit, true) };
+}
+
+interface Updatable {
+  updateComplete: Promise<unknown>;
+}
+
+/**
+ * Puts `markup` in the page and returns the first element matching
+ * `selector`, once it has rendered. The wrapper is removed by `unmount`.
+ */
+export async function mountHtml<T extends HTMLElement & Updatable>(
+  markup: string,
+  selector: string
+): Promise<T> {
+  const wrapper = document.createElement('div');
+  wrapper.dataset.testMount = '';
+  wrapper.innerHTML = markup;
+  document.body.append(wrapper);
+  const element = wrapper.querySelector<T>(selector)!;
+  await element.updateComplete;
+  return element;
+}
+
+export function unmount(): void {
+  document.body.innerHTML = '';
+}
+
+/** Chooses `value` in a drop-down, as a shopper does. */
+export async function choose(
+  host: Updatable,
+  select: HTMLSelectElement,
+  value: string
+): Promise<void> {
+  select.value = value;
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  await host.updateComplete;
+}
+
+/** Types `text` into a field, as a shopper does. */
+export async function typeInto(
+  host: Updatable,
+  input: HTMLInputElement,
+  text: string
+): Promise<void> {
+  input.value = text;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await host.updateComplete;
+}
+
+/** Commits `text` to a field that listens for `change`, as a shopper does by leaving it. */
+export async function commit(
+  host: Updatable,
+  input: HTMLInputElement,
+  text: string
+): Promise<void> {
+  input.value = text;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  await host.updateComplete;
+}
+
+/** Waits until `condition` holds, polling every frame. */
+export async function until(condition: () => boolean, timeout = 2000): Promise<void> {
+  const start = Date.now();
+  while (!condition()) {
+    if (Date.now() - start > timeout) throw new Error(`Timed out waiting for ${condition}`);
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
 }
