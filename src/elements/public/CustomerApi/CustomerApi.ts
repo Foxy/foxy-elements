@@ -128,11 +128,17 @@ export class CustomerApi extends ConfigurableMixin(InferrableMixin(LitElement)) 
       local: localStorage,
     };
 
-    return new API({
-      storage: storageOptions[this.storage],
-      level: this.level,
-      base: new URL(this.base),
-    });
+    // On a page with no origin of its own, such as a sandboxed frame, the
+    // default base is "null". Wait for a usable one instead of failing before
+    // the `base` attribute arrives.
+    let base: URL;
+    try {
+      base = new URL(this.base);
+    } catch {
+      base = new URL('about:blank');
+    }
+
+    return new API({ storage: storageOptions[this.storage], level: this.level, base });
   }
 
   private async __handleVirtualAuthSessionDelete() {
