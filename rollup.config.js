@@ -15,11 +15,18 @@ const require = createRequire(import.meta.url);
 const tailwindConfig = require('./tailwind.config.cjs');
 const tailwindInJs = require('./.build/rollup-plugin-tailwind-in-js.cjs');
 
+const FIXED_CDN = '"https://static.www.foxycart.com/beta/foxy-elements/0.3.0"';
+
+// The folder a storefront script was loaded from. Its chunks sit beside the
+// entry scripts, so this is the release's own folder wherever it is hosted.
+const OWN_FOLDER = 'new URL(".", import.meta.url).href.slice(0, -1)';
+
 // The storefront elements build apart, into a folder of their own: their
 // `foxy-product-form` has the same name as the admin product form's file.
+// They carry their translations, so a page gets the strings of the same release.
 const builds = [
-  { input: 'src/elements/public', output: 'dist/cdn', copyTranslations: true },
-  { input: 'src/elements/storefront', output: 'dist/cdn/storefront', copyTranslations: false },
+  { input: 'src/elements/public', output: 'dist/cdn', cdn: FIXED_CDN },
+  { input: 'src/elements/storefront', output: 'dist/cdn/storefront', cdn: OWN_FOLDER },
 ];
 
 export default builds.map(build => ({
@@ -89,11 +96,10 @@ export default builds.map(build => ({
 
     replace({
       'process.env.NODE_ENV': '"production"',
-      'process.env.FOXY_CDN': '"https://static.www.foxycart.com/beta/foxy-elements/0.3.0"',
+      'process.env.FOXY_CDN': build.cdn,
     }),
 
     terser(),
-    build.copyTranslations &&
-      copy({ targets: [{ src: 'src/static/translations/*', dest: 'dist/cdn/translations' }] }),
+    copy({ targets: [{ src: 'src/static/translations/*', dest: `${build.output}/translations` }] }),
   ].filter(Boolean),
 }));
