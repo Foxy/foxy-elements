@@ -892,4 +892,38 @@ describe('ItemsForm layout', () => {
 
     expect(new Set(lefts).size).to.equal(1);
   });
+
+  it('keeps child items inside their parent, beside its photo', async () => {
+    const form = await fixture<ItemsForm>(html`
+      <test-layout-items-form store="test.foxycart.com" currency="usd" style="width: 640px">
+        <test-layout-item name="Camp Kitchen Set" price="54.5" code="KIT-CAMP" quantity="1">
+          <test-layout-item slot="items" name="Steel Spork" price="7.95" code="SPORK-STEEL">
+          </test-layout-item>
+          <test-layout-item slot="items" name="Enamel Mug" price="16.4" code="MUG-ENAMEL-12">
+          </test-layout-item>
+        </test-layout-item>
+        <test-layout-item name="Trail Map, Blue Ridge" price="12.5" code="MAP-BR-2026" quantity="1">
+        </test-layout-item>
+      </test-layout-items-form>
+    `);
+
+    await aTimeout(100);
+    const [parent, map] = [...form.children] as Item[];
+    const children = [...parent.querySelectorAll('test-layout-item')] as Item[];
+    const box = (el: Element) => el.getBoundingClientRect();
+    const parentBox = box(parent.shadowRoot!.querySelector('article')!);
+    const parentPhoto = box(parent.shadowRoot!.querySelector('.preview')!);
+
+    expect(children.map(child => child.hasAttribute('data-bundled'))).to.deep.equal([true, true]);
+    for (const child of children) {
+      const childBox = box(child);
+      expect(childBox.left).to.be.at.least(parentPhoto.right);
+      expect(childBox.top).to.be.at.least(parentBox.top);
+      expect(childBox.bottom).to.be.at.most(parentBox.bottom);
+    }
+
+    const mapPhoto = box(map.shadowRoot!.querySelector('.preview')!);
+    expect(Math.round(mapPhoto.left)).to.equal(Math.round(parentPhoto.left));
+    expect(mapPhoto.top).to.be.at.least(parentBox.bottom);
+  });
 });
