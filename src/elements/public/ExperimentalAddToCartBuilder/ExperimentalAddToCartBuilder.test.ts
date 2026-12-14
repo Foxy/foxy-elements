@@ -10,6 +10,7 @@ import { InternalForm } from '../../internal/InternalForm/InternalForm';
 import { createRouter } from '../../../server';
 import { getTestData } from '../../../testgen/getTestData';
 import { html } from 'lit-html';
+import { ifDefined } from 'lit-html/directives/if-defined';
 
 import dedent from 'dedent';
 
@@ -1401,6 +1402,223 @@ describe('ExperimentalAddToCartBuilder', () => {
       expect(formCopyButton?.getAttribute('text')).to.equal(testCase.html);
     });
   }
+
+  describe('items form output', () => {
+    const SCRIPT_URL = 'https://example.com/foxy-items-form.js';
+
+    const create = async (itemsFormScript: string | null, useCartValidation = false) => {
+      const router = createRouter();
+
+      await router.handleRequest(
+        new Request('https://demo.api/hapi/stores/0', {
+          method: 'PATCH',
+          body: JSON.stringify({ use_cart_validation: useCartValidation }),
+        })
+      )?.handlerPromise;
+
+      const element = await fixture<Builder>(
+        html`
+          <foxy-experimental-add-to-cart-builder
+            default-domain="foxycart.com"
+            encode-helper="https://demo.api/virtual/encode"
+            locale-codes="https://demo.api/hapi/property_helpers/7"
+            store="https://demo.api/hapi/stores/0"
+            items-form-script=${ifDefined(itemsFormScript ?? void 0)}
+            @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
+          >
+          </foxy-experimental-add-to-cart-builder>
+        `
+      );
+
+      await waitForIdle(element);
+      return element;
+    };
+
+    const selectItemsForm = async (element: Builder, items: any[]) => {
+      element.edit({ items });
+      const control = element.renderRoot.querySelector<any>('[infer="preview"] [infer="output"]');
+      control.setValue('items-form');
+      await element.requestUpdate();
+      await waitForIdle(element);
+    };
+
+    const mug = {
+      name: 'Enamel mug',
+      price: 12.34,
+      code: 'MUG-ENAMEL-12',
+      quantity: 2,
+      custom_options: [],
+    };
+
+    it('has a reactive property/attribute "itemsFormScript"', () => {
+      expect(Builder).to.have.nested.property('properties.itemsFormScript');
+      expect(Builder).to.have.nested.property(
+        'properties.itemsFormScript.attribute',
+        'items-form-script'
+      );
+
+      expect(new Builder()).to.have.property('itemsFormScript', null);
+    });
+
+    it('does not render the output choice without items-form-script', async () => {
+      const element = await create(null);
+      const control = element.renderRoot.querySelector('[infer="preview"] [infer="output"]');
+      expect(control).to.not.exist;
+    });
+
+    it('renders the output choice with items-form-script', async () => {
+      const element = await create(SCRIPT_URL);
+      const control = element.renderRoot.querySelector('[infer="preview"] [infer="output"]');
+
+      expect(control).to.exist;
+      expect(control).to.have.attribute('layout', 'summary-item');
+      expect(control).to.have.deep.property('options', [
+        { label: 'option_html_form', value: 'html-form' },
+        { label: 'option_items_form', value: 'items-form' },
+      ]);
+    });
+
+    it('keeps the HTML form by default', async () => {
+      const element = await create(SCRIPT_URL);
+      element.edit({ items: [mug] });
+      await element.requestUpdate();
+
+      const iframe = element.renderRoot.querySelector('[infer="preview"] iframe');
+      expect(iframe?.getAttribute('srcdoc')).to.include('<form ');
+      expect(element.renderRoot.querySelector('[infer="preview"] code')?.textContent).to.include(
+        '<form '
+      );
+    });
+
+    it('renders a sandboxed preview and the snippet in the items form output', async () => {
+      const element = await create(SCRIPT_URL);
+      await selectItemsForm(element, [mug, { ...mug, name: 'Tea towel', code: 'TOWEL-LINEN-01' }]);
+
+      const iframe = element.renderRoot.querySelector('[infer="preview"] iframe')!;
+      const sandbox = iframe.getAttribute('sandbox')!;
+      expect(sandbox.split(' ')).to.include.members([
+        'allow-scripts',
+        'allow-forms',
+        'allow-popups',
+      ]);
+      expect(sandbox).to.not.include('allow-same-origin');
+      expect(iframe.getAttribute('srcdoc')).to.include(
+        `<script type="module" src="${SCRIPT_URL}">`
+      );
+      expect(iframe.getAttribute('srcdoc')).to.include('foxy-items-form-preview-height');
+
+      const code = element.renderRoot.querySelector('[infer="preview"] code')!.textContent!;
+      expect(code).to.include(`<script type="module" src="${SCRIPT_URL}"></script>`);
+      expect(code).to.include(
+        '<foxy-items-form store="acme.foxycart.com" currency="aud" cart="add">'
+      );
+      expect(code).to.include(
+        '<foxy-item name="Enamel mug" price="12.34" code="MUG-ENAMEL-12" quantity="2"></foxy-item>'
+      );
+      expect(code).to.include('name="Tea towel"');
+      expect(code).to.include('</foxy-items-form>');
+
+      const button = element.renderRoot.querySelector('[infer="preview"] foxy-copy-to-clipboard');
+      expect(button).to.have.attribute('text', code);
+    });
+
+    it('maps checkout and optional item fields', async () => {
+      const element = await create(SCRIPT_URL);
+      element.edit({ cart: 'checkout', coupon: 'SPRING-10' });
+      await selectItemsForm(element, [
+        { ...mug, quantity: 1, quantity_min: 1, quantity_max: 5, weight: 0.5, expires_value: 60 },
+      ]);
+
+      const code = element.renderRoot.querySelector('[infer="preview"] code')!.textContent!;
+      expect(code).to.include('cart="checkout"');
+      expect(code).to.include('<input type="hidden" name="coupon" value="SPRING-10">');
+      expect(code).to.include('quantity_max="5"');
+      expect(code).to.include('weight="0.500"');
+      expect(code).to.include('expires="60"');
+      expect(code).to.not.include('quantity_min');
+    });
+
+    it('escapes merchant-typed values in the snippet', async () => {
+      const element = await create('https://example.com/items.js?a=1&b="2"');
+      await selectItemsForm(element, [{ ...mug, name: 'Mug "12 oz" <b>', code: 'MUG&<12>' }]);
+
+      const code = element.renderRoot.querySelector('[infer="preview"] code')!.textContent!;
+      expect(code).to.include('name="Mug &quot;12 oz&quot; &lt;b&gt;"');
+      expect(code).to.include('code="MUG&amp;&lt;12&gt;"');
+      expect(code).to.include('src="https://example.com/items.js?a=1&amp;b=&quot;2&quot;"');
+      expect(code).to.not.include('<b>');
+    });
+
+    it('shows an unavailable message when the store uses HMAC cart validation', async () => {
+      const element = await create(SCRIPT_URL, true);
+      await selectItemsForm(element, [mug]);
+
+      const preview = element.renderRoot.querySelector('[infer="preview"]')!;
+      const message = preview.querySelector('foxy-i18n[infer="unavailable"]');
+      expect(preview.querySelector('foxy-spinner[infer="unavailable"]')).to.exist;
+      expect(message).to.have.attribute('key', 'items_form_hmac');
+      expect(preview.querySelector('code')).to.not.exist;
+      expect(preview.querySelector('iframe')).to.not.exist;
+    });
+
+    it('shows an unavailable message when an item has custom options', async () => {
+      const element = await create(SCRIPT_URL);
+      await selectItemsForm(element, [
+        { ...mug, custom_options: [{ name: 'Color', value: 'Green' }] },
+      ]);
+
+      const preview = element.renderRoot.querySelector('[infer="preview"]')!;
+      const message = preview.querySelector('foxy-i18n[infer="unavailable"]');
+      expect(message).to.have.attribute('key', 'items_form_options');
+      expect(preview.querySelector('code')).to.not.exist;
+    });
+
+    it('shows an unavailable message when an item has a custom amount', async () => {
+      const element = await create(SCRIPT_URL);
+      await selectItemsForm(element, [{ ...mug, price_configurable: true }]);
+
+      const preview = element.renderRoot.querySelector('[infer="preview"]')!;
+      const message = preview.querySelector('foxy-i18n[infer="unavailable"]');
+      expect(message).to.have.attribute('key', 'items_form_open_price');
+    });
+
+    it('shows an unavailable message when an item has no code', async () => {
+      const element = await create(SCRIPT_URL);
+      await selectItemsForm(element, [{ ...mug, code: '' }]);
+
+      const preview = element.renderRoot.querySelector('[infer="preview"]')!;
+      const message = preview.querySelector('foxy-i18n[infer="unavailable"]');
+      expect(message).to.have.attribute('key', 'paused_code_required');
+    });
+
+    it('sets the preview height from messages sent by the preview frame only', async () => {
+      const element = await create(SCRIPT_URL);
+      await selectItemsForm(element, [mug]);
+
+      const iframe = element.renderRoot.querySelector<HTMLIFrameElement>(
+        '[infer="preview"] iframe'
+      )!;
+      const send = (source: MessageEventSource | null, height: unknown) => {
+        const data = { type: 'foxy-items-form-preview-height', height };
+        window.dispatchEvent(new MessageEvent('message', { data, source }));
+      };
+
+      send(iframe.contentWindow, 321);
+      expect(iframe.style.height).to.equal('321px');
+
+      send(window, 123);
+      expect(iframe.style.height).to.equal('321px');
+
+      send(iframe.contentWindow, 99999);
+      expect(iframe.style.height).to.equal('4000px');
+
+      send(iframe.contentWindow, -5);
+      expect(iframe.style.height).to.equal('0px');
+
+      send(iframe.contentWindow, 'abc');
+      expect(iframe.style.height).to.equal('0px');
+    });
+  });
 
   it('renders default slot', async () => {
     const element = await fixture<Builder>(

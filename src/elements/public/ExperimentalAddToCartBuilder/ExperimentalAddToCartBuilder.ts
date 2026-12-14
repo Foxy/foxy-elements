@@ -44,6 +44,34 @@ function encodeAttributeValue(value: string, isCartSigningOn: boolean) {
   return value.replace(/"/g, '&quot;');
 }
 
+function escapeAttributeValue(value: string) {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+const ITEMS_FORM_HEIGHT_MESSAGE = 'foxy-items-form-preview-height';
+const ITEMS_FORM_MAX_HEIGHT = 4000;
+
+// Runs inside the sandboxed preview frame, which the parent can't read directly.
+// The items form has Lumo's light colours, so its page stays light whatever the
+// system's colour scheme, unlike the plain HTML form's.
+const itemsFormPageCSS = `<style>
+  html { color-scheme: light; background: #fff; }
+  body { margin: 0; padding: 1rem; }
+</style>`;
+
+const itemsFormHeightScript = `<script>
+  const post = () => {
+    const height = document.documentElement.scrollHeight;
+    parent.postMessage({ type: '${ITEMS_FORM_HEIGHT_MESSAGE}', height }, '*');
+  };
+  addEventListener('load', post);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(post).observe(document.documentElement);
+</script>`;
+
 /**
  * WARNING: this element is marked as experimental and is subject to change in future releases.
  * We will not be maintaining backwards compatibility for elements in the experimental namespace.
@@ -59,8 +87,10 @@ export class ExperimentalAddToCartBuilder extends Base<Data> {
       ...super.properties,
       defaultDomain: { attribute: 'default-domain' },
       encodeHelper: { attribute: 'encode-helper' },
+      itemsFormScript: { attribute: 'items-form-script' },
       localeCodes: { attribute: 'locale-codes' },
       store: {},
+      __outputType: { attribute: false },
       __previousUnsignedCode: { attribute: false },
       __previousSignedCode: { attribute: false },
       __signingState: { attribute: false },
@@ -74,6 +104,12 @@ export class ExperimentalAddToCartBuilder extends Base<Data> {
   /** URL of the HMAC encoder endpoint. */
   encodeHelper: string | null = null;
 
+  /**
+   * URL of the `foxy-items-form` script. When set, the preview offers an "Items form" output
+   * next to the HTML form. When `null`, only the HTML form is available.
+   */
+  itemsFormScript: string | null = null;
+
   /** URL of the `fx:locale_codes` property helper. This will be used to determine the currency code. */
   localeCodes: string | null = null;
 
@@ -81,6 +117,11 @@ export class ExperimentalAddToCartBuilder extends Base<Data> {
   store: string | null = null;
 
   private readonly __signingSeparator = `--${Date.now()}${(Math.random() * 100000).toFixed(0)}--`;
+
+  private readonly __outputOptions = [
+    { label: 'option_html_form', value: 'html-form' },
+    { label: 'option_items_form', value: 'items-form' },
+  ];
 
   private readonly __emptyOptions = [
     { label: 'option_false', value: 'false' },
@@ -123,6 +164,18 @@ export class ExperimentalAddToCartBuilder extends Base<Data> {
     }
   }, 500);
 
+  private readonly __handleWindowMessage = (evt: MessageEvent) => {
+    const iframe = this.renderRoot.querySelector<HTMLIFrameElement>('#itemsFormPreview');
+    if (!iframe || evt.source !== iframe.contentWindow) return;
+    if (evt.data?.type !== ITEMS_FORM_HEIGHT_MESSAGE) return;
+
+    const height = Number(evt.data.height);
+    if (!Number.isFinite(height)) return;
+    iframe.style.height = `${Math.min(ITEMS_FORM_MAX_HEIGHT, Math.max(0, height))}px`;
+  };
+
+  private __outputType: 'html-form' | 'items-form' = 'html-form';
+
   private __previousUnsignedCode = '';
 
   private __previousSignedCode = '';
@@ -150,11 +203,29 @@ export class ExperimentalAddToCartBuilder extends Base<Data> {
     return new BooleanSelector(alwaysMatch.join(' ').trim());
   }
 
+  connectedCallback(): void {
+    super.connectedCallback();
+    window.addEventListener('message', this.__handleWindowMessage);
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    window.removeEventListener('message', this.__handleWindowMessage);
+  }
+
   renderBody(): TemplateResult {
     const addToCartCode = this.__getAddToCartCode();
+    const isItemsForm = !!this.itemsFormScript && this.__outputType === 'items-form';
+    const itemsFormCode = isItemsForm ? this.__getItemsFormCode() : null;
+    const previewError = itemsFormCode ? itemsFormCode.error : addToCartCode.formHTMLError;
+    const previewCode = itemsFormCode ? itemsFormCode.snippet : addToCartCode.formHTML;
+    const isSigning = !isItemsForm && this.__signingState !== 'idle';
+    const isSignBusy = !isItemsForm && this.__signingState === 'busy';
     const storeUrl = this.data?._links['fx:store'].href ?? this.store ?? void 0;
     const store = this.__storeLoader?.data;
-    const formHtmlState = addToCartCode.formHTMLError?.split('_')[0] ?? 'paused';
+    const formHtmlState = previewError?.startsWith('items_form_')
+      ? 'paused'
+      : previewError?.split('_')[0] ?? 'paused';
 
     return html`
       <div class="grid gap-m items-start sm-grid-cols-2 md-grid-cols-3 h-full overflow-auto">
@@ -208,7 +279,21 @@ export class ExperimentalAddToCartBuilder extends Base<Data> {
 
         <div class="space-y-m md-col-span-2 sticky top-0">
           <foxy-internal-summary-control infer="preview">
-            ${addToCartCode.formHTMLError
+            ${this.itemsFormScript
+              ? html`
+                  <foxy-internal-select-control
+                    layout="summary-item"
+                    infer="output"
+                    .options=${this.__outputOptions}
+                    .getValue=${() => this.__outputType}
+                    .setValue=${(value: unknown) => {
+                      this.__outputType = value === 'items-form' ? 'items-form' : 'html-form';
+                    }}
+                  >
+                  </foxy-internal-select-control>
+                `
+              : ''}
+            ${previewError
               ? html`
                   <div class="flex flex-col gap-xs items-center justify-center p-xl">
                     <foxy-spinner layout="no-label" infer="unavailable" state=${formHtmlState}>
@@ -216,27 +301,47 @@ export class ExperimentalAddToCartBuilder extends Base<Data> {
                     <foxy-i18n
                       class="${formHtmlState === 'error' ? 'text-error' : 'text-tertiary'} text-s"
                       infer="unavailable"
-                      key=${addToCartCode.formHTMLError}
+                      key=${previewError}
                     >
                     </foxy-i18n>
                   </div>
                 `
               : html`
                   <div class="flex">
-                    <iframe
-                      srcdoc="${previewCSS}${addToCartCode.formHTML}"
-                      style="margin: calc(-1 * (0.625em + (var(--lumo-border-radius) / 4) - 1px))"
-                      class=${classMap({
-                        'flex-1 transition-all filter': true,
-                        'blur-sm': this.__signingState !== 'idle',
-                      })}
-                      @load=${(evt: Event) => {
-                        const iframe = evt.currentTarget as HTMLIFrameElement;
-                        const root = iframe.contentWindow?.document.documentElement;
-                        if (root) iframe.style.height = root.scrollHeight + 'px';
-                      }}
-                    >
-                    </iframe>
+                    ${itemsFormCode
+                      ? html`
+                          <iframe
+                            id="itemsFormPreview"
+                            sandbox="allow-scripts allow-forms allow-popups"
+                            srcdoc="${itemsFormPageCSS}${itemsFormCode.snippet}${itemsFormHeightScript}"
+                            style="margin: calc(-1 * (0.625em + (var(--lumo-border-radius) / 4) - 1px))"
+                            class="flex-1 transition-all filter"
+                          >
+                          </iframe>
+                        `
+                      : html`
+                          <iframe
+                            srcdoc="${previewCSS}${addToCartCode.formHTML}"
+                            style="margin: calc(-1 * (0.625em + (var(--lumo-border-radius) / 4) - 1px))"
+                            class=${classMap({
+                              'flex-1 transition-all filter': true,
+                              'blur-sm': this.__signingState !== 'idle',
+                            })}
+                            @load=${(evt: Event) => {
+                              const iframe = evt.currentTarget as HTMLIFrameElement;
+                              const view = iframe.contentWindow as
+                                | (Window & typeof globalThis)
+                                | null;
+                              const root = view?.document.documentElement;
+                              if (!view || !root) return;
+                              // The frame can load before it has a layout, which reads as 0.
+                              const fit = () => (iframe.style.height = root.scrollHeight + 'px');
+                              fit();
+                              new view.ResizeObserver(fit).observe(root);
+                            }}
+                          >
+                          </iframe>
+                        `}
                   </div>
 
                   <div
@@ -247,13 +352,11 @@ export class ExperimentalAddToCartBuilder extends Base<Data> {
                       style="font-family: monospace; max-height: calc(8 * (1em * var(--lumo-line-height-s)))"
                       class=${classMap({
                         'break-all overflow-auto flex-1 min-w-0 transition-all filter': true,
-                        'blur-sm': this.__signingState !== 'idle',
+                        'blur-sm': isSigning,
                       })}
                     >
                       <code class="whitespace-pre"
-                        >${unsafeHTML(
-                          hljs.highlight(addToCartCode.formHTML, { language: 'xml' }).value
-                        )}</code
+                        >${unsafeHTML(hljs.highlight(previewCode, { language: 'xml' }).value)}</code
                       >
                     </div>
 
@@ -261,7 +364,7 @@ export class ExperimentalAddToCartBuilder extends Base<Data> {
                       style="top: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px); right: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)"
                       class=${classMap({
                         'absolute right-0 bg-base rounded-s transition-opacity': true,
-                        'opacity-0 pointer-events-none': this.__signingState !== 'busy',
+                        'opacity-0 pointer-events-none': !isSignBusy,
                       })}
                     >
                       <div class="bg-contrast-10 rounded-s">
@@ -272,31 +375,35 @@ export class ExperimentalAddToCartBuilder extends Base<Data> {
 
                     <foxy-copy-to-clipboard
                       infer="copy-to-clipboard"
-                      text=${addToCartCode.formHTML}
+                      text=${previewCode}
                       class=${classMap({
                         'flex-shrink-0 text-m transition-opacity': true,
-                        'opacity-0 pointer-events-none': this.__signingState === 'busy',
+                        'opacity-0 pointer-events-none': isSignBusy,
                       })}
                     >
                     </foxy-copy-to-clipboard>
                   </div>
 
-                  <div
-                    class="flex items-start text-xs leading-xs text-secondary"
-                    style="gap: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)"
-                  >
-                    ${svg`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" class="flex-shrink-0 text-contrast-70" style="width: 1.25em"><path fill-rule="evenodd" d="M15 8A7 7 0 1 1 1 8a7 7 0 0 1 14 0ZM9 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM6.75 8a.75.75 0 0 0 0 1.5h.75v1.75a.75.75 0 0 0 1.5 0v-2.5A.75.75 0 0 0 8.25 8h-1.5Z" clip-rule="evenodd" /></svg>`}
-                    <p>
-                      <foxy-i18n infer="" key="edits_tip"></foxy-i18n>
-                      <a
-                        target="_blank"
-                        class="rounded font-medium underline transition-colors cursor-pointer hover-opacity-80 focus-outline-none focus-ring-2 focus-ring-primary-50"
-                        href="https://wiki.foxycart.com/v/2.0/products"
-                      >
-                        <foxy-i18n infer="" key="edits_docs"></foxy-i18n>
-                      </a>
-                    </p>
-                  </div>
+                  ${isItemsForm
+                    ? ''
+                    : html`
+                        <div
+                          class="flex items-start text-xs leading-xs text-secondary"
+                          style="gap: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)"
+                        >
+                          ${svg`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" class="flex-shrink-0 text-contrast-70" style="width: 1.25em"><path fill-rule="evenodd" d="M15 8A7 7 0 1 1 1 8a7 7 0 0 1 14 0ZM9 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM6.75 8a.75.75 0 0 0 0 1.5h.75v1.75a.75.75 0 0 0 1.5 0v-2.5A.75.75 0 0 0 8.25 8h-1.5Z" clip-rule="evenodd" /></svg>`}
+                          <p>
+                            <foxy-i18n infer="" key="edits_tip"></foxy-i18n>
+                            <a
+                              target="_blank"
+                              class="rounded font-medium underline transition-colors cursor-pointer hover-opacity-80 focus-outline-none focus-ring-2 focus-ring-primary-50"
+                              href="https://wiki.foxycart.com/v/2.0/products"
+                            >
+                              <foxy-i18n infer="" key="edits_docs"></foxy-i18n>
+                            </a>
+                          </p>
+                        </div>
+                      `}
                 `}
           </foxy-internal-summary-control>
 
@@ -852,6 +959,115 @@ export class ExperimentalAddToCartBuilder extends Base<Data> {
     output += `${newline()}</form>`;
 
     return output;
+  }
+
+  private __getItemsFormCode(): { snippet: string; error: string | null } {
+    try {
+      return { snippet: this.__getItemsFormSnippet(), error: null };
+    } catch (err) {
+      return { snippet: '', error: err.message };
+    }
+  }
+
+  // The items form only reads a subset of what the HTML form can express. Anything outside of it
+  // throws, so we never show a snippet that adds something different to the cart.
+  private __getItemsFormSnippet() {
+    if (!this.__canReadExtraData) throw new Error('error_access_denied');
+
+    const store = this.__storeLoader?.data;
+    if (!store) throw new Error('loading_extra_data_needed');
+    if (store.use_cart_validation) throw new Error('items_form_hmac');
+
+    const currencyCode = this.__resolvedCurrencyCode;
+    const templateSet = this.__resolvedTemplateSet;
+    const cartUrl = this.__resolvedCartUrl;
+
+    if (!this.defaultDomain || !templateSet || !currencyCode || !cartUrl || !this.itemsFormScript) {
+      throw new Error('loading_extra_data_needed');
+    }
+
+    if (this.form.cart === 'redirect') throw new Error('items_form_redirect');
+
+    const items = this.form.items ?? [];
+
+    for (let index = 0; index < items.length; ++index) {
+      const product = items[index];
+
+      if (product.item_category_uri && !this.__getItemCategoryLoader(index)?.data) {
+        throw new Error('loading_extra_data_needed');
+      }
+
+      if (product.price_configurable) throw new Error('items_form_open_price');
+      if (product.custom_options.length > 0) throw new Error('items_form_options');
+      if (product.sub_enabled && product.sub_frequency) throw new Error('items_form_subscription');
+
+      if (product.discount_name && product.discount_type && product.discount_details) {
+        throw new Error('items_form_discount');
+      }
+
+      // The items form drops every field of an item that has no code.
+      if (!product.code) throw new Error('paused_code_required');
+    }
+
+    const attr = (name: string, value: string | number) => {
+      return ` ${name}="${escapeAttributeValue(String(value))}"`;
+    };
+
+    const host = new URL(cartUrl).host;
+    const cart = this.form.cart === 'checkout' ? 'checkout' : 'add';
+    let output = `<script type="module" src="${escapeAttributeValue(
+      this.itemsFormScript
+    )}"></script>`;
+    output += `\n<foxy-items-form${attr('store', host)}${attr(
+      'currency',
+      currencyCode.toLowerCase()
+    )}${attr('cart', cart)}>`;
+
+    const addHiddenInput = (name: string, value: string) => {
+      output += `\n  <input type="hidden"${attr('name', name)}${attr('value', value)}>`;
+    };
+
+    if (templateSet.code !== 'DEFAULT') addHiddenInput('template_set', templateSet.code);
+    if (this.form.empty && this.form.empty !== 'false') addHiddenInput('empty', this.form.empty);
+    if (this.form.coupon) addHiddenInput('coupon', this.form.coupon);
+
+    for (let index = 0; index < items.length; ++index) {
+      const product = items[index];
+      const itemCategory = this.__getItemCategoryLoader(index)?.data;
+      const resolvedMinQty = Math.max(1, product.quantity_min ?? 1);
+      const resolvedMaxQty = Math.max(resolvedMinQty, product.quantity_max ?? Infinity);
+      const name =
+        product.name.trim() || this.t('items.item-group.item.basics-group.name.placeholder');
+
+      let item = `\n  <foxy-item${attr('name', name)}${attr('price', product.price)}`;
+      item += attr('code', product.code!);
+      item += attr('quantity', product.quantity ?? 1);
+
+      if (itemCategory && itemCategory.code !== 'DEFAULT')
+        item += attr('category', itemCategory.code);
+      if (product.parent_code) item += attr('parent_code', product.parent_code);
+
+      if (product.image) {
+        item += attr('image', product.image);
+        if (product.url) item += attr('url', product.url);
+      }
+
+      if (product.expires_value) item += attr('expires', product.expires_value.toFixed(0));
+
+      if (product.expires_format !== 'minutes') {
+        if (resolvedMinQty !== 1) item += attr('quantity_min', resolvedMinQty.toFixed(0));
+        if (resolvedMaxQty !== Infinity) item += attr('quantity_max', resolvedMaxQty.toFixed(0));
+      }
+
+      if (product.length) item += attr('length', product.length.toFixed(3));
+      if (product.width) item += attr('width', product.width.toFixed(3));
+      if (product.height) item += attr('height', product.height.toFixed(3));
+      if (product.weight) item += attr('weight', product.weight.toFixed(3));
+
+      output += `${item}></foxy-item>`;
+    }
+
+    return `${output}\n</foxy-items-form>`;
   }
 
   private __getAddToCartLinkHref() {
