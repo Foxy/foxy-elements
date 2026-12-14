@@ -19,7 +19,7 @@ type Finalizable = {
  * Vaadin tags before this module is evaluated, so for those tags we add the styles by hand.
  * That works until the first instance is created, which is later than any import.
  */
-function register(tag: string, styles: CSSResult): void {
+function register(tag: string, styles: CSSResult | CSSResult[]): void {
   // Registering after the definition makes Vaadin warn, and the warning does not apply here.
   const warn = console.warn;
   console.warn = () => void 0;
@@ -155,22 +155,10 @@ const dateTimeFieldSize = css`
   'vaadin-select-text-field',
   'vaadin-date-picker-text-field',
   'vaadin-time-picker-text-field',
-].forEach(tag =>
-  register(
-    tag,
-    css`
-      ${size}${box}
-    `
-  )
-);
+].forEach(tag => register(tag, [size, box]));
 
 // The text area includes Lumo's text field styles by name, so it does not get the ones above.
-register(
-  'vaadin-text-area',
-  css`
-    ${size}${box}${area}
-  `
-);
+register('vaadin-text-area', [size, box, area]);
 
 register('vaadin-date-time-picker-date-text-field', dateTimeFieldSize);
 register('vaadin-date-time-picker-time-text-field', dateTimeFieldSize);
@@ -179,11 +167,6 @@ register('vaadin-date-time-picker-time-text-field', dateTimeFieldSize);
   register(tag, chevron)
 );
 
-register(
-  'vaadin-select',
-  css`
-    ${chevron}${selectChevron}
-  `
-);
+register('vaadin-select', [chevron, selectChevron]);
 register('vaadin-checkbox', checkbox);
 register('vaadin-radio-button', radio);

@@ -94,12 +94,14 @@ select.foxy-product-input {
 `);
 
 /** What a shopper chooses with: options, modifiers and quantity. */
-export const controlStyles: CSSResult = css`
+// Plain text, not css``: it reads the tokens above, and the npm build runs each
+// css`` template through PostCSS as text, which a ${} would break.
+export const controlStyles: CSSResult = unsafeCSS(`
   /* Unset, a selected option is tinted; a merchant's selected colour fills it. */
   .foxy-product-radio:checked + .foxy-product-pill {
-    border-color: ${unsafeCSS(optionSelected)};
-    background: var(--lumo-option-selected-color, ${unsafeCSS(core('--lumo-primary-color-10pct'))});
-    color: var(--lumo-option-selected-text-color, ${unsafeCSS(core('--lumo-primary-text-color'))});
+    border-color: ${optionSelected};
+    background: var(--lumo-option-selected-color, ${core('--lumo-primary-color-10pct')});
+    color: var(--lumo-option-selected-text-color, ${core('--lumo-primary-text-color')});
     font-weight: 500;
   }
   .foxy-product-pill {
@@ -119,7 +121,7 @@ export const controlStyles: CSSResult = css`
     box-shadow: inset 0 0 0 1px var(--lumo-contrast-20pct);
   }
   .foxy-product-radio:checked + .foxy-product-swatch .foxy-product-swatch-ring {
-    border-color: ${unsafeCSS(optionSelected)};
+    border-color: ${optionSelected};
   }
   .foxy-product-radio:disabled + .foxy-product-swatch {
     cursor: not-allowed;
@@ -150,7 +152,7 @@ export const controlStyles: CSSResult = css`
     box-sizing: border-box;
     width: 1.125rem;
     height: 1.125rem;
-    border: 2px solid ${unsafeCSS(optionBorder)};
+    border: 2px solid ${optionBorder};
     border-radius: 50%;
   }
   .foxy-product-radio:checked + .foxy-product-row {
@@ -158,7 +160,7 @@ export const controlStyles: CSSResult = css`
     font-weight: 500;
   }
   .foxy-product-radio:checked + .foxy-product-row::before {
-    border: 0.375rem solid ${unsafeCSS(optionSelected)};
+    border: 0.375rem solid ${optionSelected};
   }
   .foxy-product-radio:focus-visible + .foxy-product-row {
     box-shadow: inset 0 0 0 2px var(--lumo-primary-color-50pct);
@@ -170,7 +172,7 @@ export const controlStyles: CSSResult = css`
   .foxy-product-row-media {
     box-shadow: inset 0 0 0 1px var(--lumo-contrast-20pct);
   }
-`;
+`);
 
 export const linkStyles: CSSResult = css`
   :host {
