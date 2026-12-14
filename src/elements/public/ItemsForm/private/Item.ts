@@ -85,6 +85,12 @@ export class Item extends SignableFields {
           );
         }
 
+        /* The photo floats. An item with a short description must still hold it,
+           or it hangs below and pushes the next item's photo aside. */
+        .item {
+          display: flow-root;
+        }
+
         .w-preview {
           width: var(--preview-size);
         }

@@ -1,6 +1,6 @@
 import { fixture, expect, html, oneEvent, aTimeout } from '@open-wc/testing';
 import * as sinon from 'sinon';
-import { ItemsForm } from './ItemsForm';
+import { Item, ItemsForm } from './ItemsForm';
 import { MockItem } from '../../../mocks/FxItem';
 import { Dropdown, ErrorScreen } from '../../private/index';
 
@@ -856,4 +856,40 @@ describe('ItemsForm part tokens', () => {
       expect((await render(`${token}: ${value}`))[prop]).to.equal(value);
     });
   }
+});
+
+describe('ItemsForm layout', () => {
+  // This file defines no `foxy-items-form` or `foxy-item`, so the test uses tags of its own.
+  customElements.define('test-layout-items-form', class extends ItemsForm {});
+  customElements.define('test-layout-item', class extends Item {});
+
+  it('lines up the photos of items with no description', async () => {
+    const form = await fixture<ItemsForm>(html`
+      <test-layout-items-form store="test.foxycart.com" currency="usd" style="width: 640px">
+        <test-layout-item
+          name="Enamel Camp Mug, 12 oz"
+          price="16.4"
+          code="MUG-ENAMEL-12"
+          quantity="1"
+        >
+        </test-layout-item>
+        <test-layout-item
+          name="Steel Spork"
+          price="7.95"
+          code="SPORK-STEEL"
+          quantity="1"
+        ></test-layout-item>
+        <test-layout-item name="Trail Map, Blue Ridge" price="12.5" code="MAP-BR-2026" quantity="1">
+        </test-layout-item>
+      </test-layout-items-form>
+    `);
+
+    await aTimeout(100);
+    const lefts = [...form.querySelectorAll('test-layout-item')].map(item => {
+      const preview = item.shadowRoot!.querySelector('.preview')!;
+      return Math.round(preview.getBoundingClientRect().left);
+    });
+
+    expect(new Set(lefts).size).to.equal(1);
+  });
 });
