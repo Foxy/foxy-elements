@@ -113,6 +113,12 @@ export class ThemePreview extends StorefrontBase {
           min-width: 0;
           margin-bottom: var(--lumo-space-m, 1rem);
         }
+        /* The first tab's label starts where the panel's text does, at the card padding. */
+        .foxy-theme-preview-grid .foxy-product-tablist {
+          padding-inline: calc(
+            var(--lumo-card-padding, var(--lumo-space-l, 1.5rem)) - var(--lumo-space-m, 1rem)
+          );
+        }
         /* A landscape photo block: the sample is about the card, not the photo. */
         .foxy-theme-preview-grid .foxy-product-tile-media {
           --_image-ratio: 2 / 1;
@@ -245,7 +251,7 @@ export class ThemePreview extends StorefrontBase {
             class="foxy-product-tile-media foxy-product-tile-no-photo block overflow-hidden bg-contrast-5"
             part="media"
           ></div>
-          <div class="foxy-product-tile-body flex flex-col flex-grow gap-xs p-m">
+          <div class="foxy-product-tile-body flex flex-col flex-grow gap-xs p-card">
             <h3 class="foxy-product-name text-header font-medium text-m leading-xs" part="name">
               Sample product
             </h3>

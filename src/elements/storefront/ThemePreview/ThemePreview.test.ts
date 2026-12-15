@@ -181,6 +181,20 @@ describe('foxy-theme-preview', () => {
     expect(input.getBoundingClientRect().width).to.be.greaterThan(100);
   });
 
+  it('pads every card alike and lines the first tab up with the text under it', async () => {
+    const element = await mount();
+    const card = root(element).querySelector<HTMLElement>('[data-section="forms"]')!;
+    const body = root(element).querySelector<HTMLElement>('.foxy-product-tile-body')!;
+    expect(getComputedStyle(body).paddingLeft).to.equal(getComputedStyle(card).paddingLeft);
+    expect(getComputedStyle(body).paddingBottom).to.equal(getComputedStyle(card).paddingBottom);
+
+    const start = (box: HTMLElement) =>
+      box.getBoundingClientRect().left + parseFloat(getComputedStyle(box).paddingLeft);
+    const tab = root(element).querySelector<HTMLElement>('.foxy-product-tab')!;
+    const panel = root(element).querySelector<HTMLElement>('.foxy-product-panel')!;
+    expect(start(tab)).to.be.closeTo(start(panel), 0.5);
+  });
+
   it('applies the store theme with store-theme', async () => {
     window.dispatchEvent(
       new CustomEvent(SETTINGS_EVENT, {
