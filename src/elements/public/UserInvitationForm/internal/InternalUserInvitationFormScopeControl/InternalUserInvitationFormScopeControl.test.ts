@@ -362,7 +362,9 @@ describe('custom matrix', () => {
 
     setLevel(element, 'customers', 'full');
 
-    expect(written).to.equal('customers_read customers_write');
+    // A new invitation's first edit also starts Stores at Read-only (see "stores row on a new
+    // invitation").
+    expect(written).to.equal('customers_read customers_write stores_read');
   });
 
   // The native `<select>` `summary-item` renders has no reachable "empty" option for a real
@@ -610,11 +612,10 @@ describe('custom matrix', () => {
     expect(levelsFor(element, 'customers')).to.deep.equal(['none', 'read', 'full']);
   });
 
-  // This isn't just a legacy/API-import edge case -- it's the default state of every brand new
-  // invitation, since nothing grants `stores_*` until an admin explicitly sets this row (this
-  // is exactly what the browser check saw: the playground story renders "None" here out of the
-  // box). `none` is no longer offerable, so the row's value would sit outside its own option
-  // list and render blank unless the current value is always included.
+  // An invitation created through the API, or before this row was narrowed, can hold no
+  // `stores_*` tokens at all. (A new invitation starts at Read-only instead; see "stores row on
+  // a new invitation" below.) `none` is no longer offerable, so the row's value would sit
+  // outside its own option list and render blank unless the current value is always included.
   it('still shows a stores level of none when the invitation has no stores scope', async () => {
     const element = await control('store_full_access', 'customers_read');
 
@@ -633,6 +634,127 @@ describe('custom matrix', () => {
     const element = await control('store_full_access', 'customers_read');
     await presetControl(element)?.updateComplete;
     expect(presetControl(element)?.readonly).to.be.false;
+  });
+
+  // A user without `stores_read` can sign in to a store but can't open it in the admin, so a
+  // new custom invitation must not quietly start from Stores at None.
+  describe('stores row on a new invitation', () => {
+    const newControl = async (granterScope: string) => {
+      const element = await control(granterScope);
+      let written: unknown = '';
+      element.getValue = () => written;
+      element.setValue = value => (written = value);
+      await element.requestUpdate();
+      return { element, written: () => written as string };
+    };
+
+    // What the matrix shows must be what the form holds: a Stores level that is only displayed
+    // would show Read-only above a "choose a permission" error, and choosing Read-only again
+    // couldn't save it because the select already shows that value.
+    it('saves Stores at Read-only as soon as Custom is picked', async () => {
+      const { element, written } = await newControl('store_full_access');
+
+      await selectCustom(element);
+      await element.updateComplete;
+      await levelControl(element, 'stores')?.updateComplete;
+
+      expect(written()).to.equal('stores_read');
+      expect(levelSelect(element, 'stores')?.value).to.equal('read');
+    });
+
+    it('saves Stores at Read-only on first render when Custom is the only option', async () => {
+      const { element, written } = await newControl('stores_read transactions_read');
+      await element.updateComplete;
+      await levelControl(element, 'stores')?.updateComplete;
+
+      expect(presetControl(element)).to.not.exist;
+      expect(written()).to.equal('stores_read');
+      expect(levelSelect(element, 'stores')?.value).to.equal('read');
+    });
+
+    it('keeps Stores at Read-only when a row is set and then cleared', async () => {
+      const { element, written } = await newControl('store_full_access');
+      await selectCustom(element);
+      await element.requestUpdate();
+
+      setLevel(element, 'customers', 'read');
+      await element.requestUpdate();
+      setLevel(element, 'customers', 'none');
+
+      expect(written()).to.equal('stores_read');
+    });
+
+    it('does not save anything into a readonly control', async () => {
+      const element = await control('stores_read transactions_read');
+      let written: unknown = '';
+      element.readonly = true;
+      element.getValue = () => written;
+      element.setValue = value => (written = value);
+      await element.requestUpdate();
+      await element.updateComplete;
+
+      expect(written).to.equal('');
+    });
+
+    it('does not save anything while an existing invitation loads', async () => {
+      const element = await control('stores_read transactions_read');
+      let written: unknown = '';
+      element.nucleon = { href: 'https://demo.api/hapi/user_invitations/0', data: null } as any;
+      element.getValue = () => written;
+      element.setValue = value => (written = value);
+      await element.requestUpdate();
+      await element.updateComplete;
+
+      expect(written).to.equal('');
+    });
+
+    it('adds Stores at Read-only to the first row edit when Custom is the only option', async () => {
+      const { element, written } = await newControl('stores_read transactions_read');
+      expect(presetControl(element)).to.not.exist;
+
+      setLevel(element, 'transactions', 'read');
+
+      expect(parseScope(written()).levels).to.include({ stores: 'read', transactions: 'read' });
+    });
+
+    it('adds Stores at Read-only to the first resend switch on a new invitation', async () => {
+      const { element, written } = await newControl('stores_read transactions_resend');
+      expect(presetControl(element)).to.not.exist;
+
+      setResend(element, 'transactions', true);
+
+      const selection = parseScope(written());
+      expect(selection.levels.stores).to.equal('read');
+      expect(selection.resend).to.deep.equal(['transactions']);
+    });
+
+    it('lets Stores go up to Full from the seeded level', async () => {
+      const { element, written } = await newControl('store_full_access');
+      await selectCustom(element);
+      await element.requestUpdate();
+
+      setLevel(element, 'stores', 'full');
+
+      expect(parseScope(written()).levels.stores).to.equal('full');
+    });
+
+    it('does not seed Stores when the granter cannot grant it', async () => {
+      const { element, written } = await newControl('transactions_read');
+      setLevel(element, 'transactions', 'read');
+      expect(parseScope(written()).levels.stores).to.equal('none');
+    });
+
+    it('leaves an existing scope without Stores as it is', async () => {
+      const element = await control('store_full_access', 'customers_read');
+      let written: unknown = 'customers_read';
+      element.getValue = () => written;
+      element.setValue = value => (written = value);
+      await element.requestUpdate();
+
+      setLevel(element, 'transactions', 'read');
+
+      expect(parseScope(written as string).levels.stores).to.equal('none');
+    });
   });
 });
 
