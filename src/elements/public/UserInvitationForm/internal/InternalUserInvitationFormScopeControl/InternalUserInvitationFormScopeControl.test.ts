@@ -648,25 +648,64 @@ describe('custom matrix', () => {
       return { element, written: () => written as string };
     };
 
-    it('shows Stores at Read-only when Custom is picked, without writing a scope yet', async () => {
+    // What the matrix shows must be what the form holds: a Stores level that is only displayed
+    // would show Read-only above a "choose a permission" error, and choosing Read-only again
+    // couldn't save it because the select already shows that value.
+    it('saves Stores at Read-only as soon as Custom is picked', async () => {
       const { element, written } = await newControl('store_full_access');
 
       await selectCustom(element);
       await element.updateComplete;
       await levelControl(element, 'stores')?.updateComplete;
 
-      // Nothing is written until a row changes, so an untouched matrix still fails validation.
-      expect(written()).to.equal('');
+      expect(written()).to.equal('stores_read');
       expect(levelSelect(element, 'stores')?.value).to.equal('read');
     });
 
-    it('shows Stores at Read-only before the first edit when Custom is the only option', async () => {
+    it('saves Stores at Read-only on first render when Custom is the only option', async () => {
       const { element, written } = await newControl('stores_read transactions_read');
+      await element.updateComplete;
       await levelControl(element, 'stores')?.updateComplete;
 
       expect(presetControl(element)).to.not.exist;
-      expect(written()).to.equal('');
+      expect(written()).to.equal('stores_read');
       expect(levelSelect(element, 'stores')?.value).to.equal('read');
+    });
+
+    it('keeps Stores at Read-only when a row is set and then cleared', async () => {
+      const { element, written } = await newControl('store_full_access');
+      await selectCustom(element);
+      await element.requestUpdate();
+
+      setLevel(element, 'customers', 'read');
+      await element.requestUpdate();
+      setLevel(element, 'customers', 'none');
+
+      expect(written()).to.equal('stores_read');
+    });
+
+    it('does not save anything into a readonly control', async () => {
+      const element = await control('stores_read transactions_read');
+      let written: unknown = '';
+      element.readonly = true;
+      element.getValue = () => written;
+      element.setValue = value => (written = value);
+      await element.requestUpdate();
+      await element.updateComplete;
+
+      expect(written).to.equal('');
+    });
+
+    it('does not save anything while an existing invitation loads', async () => {
+      const element = await control('stores_read transactions_read');
+      let written: unknown = '';
+      element.nucleon = { href: 'https://demo.api/hapi/user_invitations/0', data: null } as any;
+      element.getValue = () => written;
+      element.setValue = value => (written = value);
+      await element.requestUpdate();
+      await element.updateComplete;
+
+      expect(written).to.equal('');
     });
 
     it('adds Stores at Read-only to the first row edit when Custom is the only option', async () => {
