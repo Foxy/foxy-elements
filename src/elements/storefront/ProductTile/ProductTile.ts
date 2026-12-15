@@ -249,7 +249,7 @@ export class ProductTile extends ProductElement {
       href=${addToCartHref(store, product.sku)}
       rel="nofollow"
       @click=${onClick}
-      >${this.look.buttonText || t('add_to_cart')}</a
+      >${this.look.addToCartButtonText || t('add_to_cart')}</a
     >`;
   }
 }

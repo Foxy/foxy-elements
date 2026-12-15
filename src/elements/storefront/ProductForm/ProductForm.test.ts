@@ -525,7 +525,7 @@ describe('foxy-product-form', () => {
       new CustomEvent('foxy-product-settings', {
         detail: {
           store: FIXTURE_STORE,
-          settings: { low_stock_threshold: 20, button_text: 'Buy' },
+          settings: { low_stock_threshold: 20, add_to_cart_button_text: 'Buy' },
         },
       })
     );

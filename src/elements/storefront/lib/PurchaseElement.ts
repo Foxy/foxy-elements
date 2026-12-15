@@ -832,7 +832,7 @@ export abstract class PurchaseElement extends ProductElement {
     else if (!chosen || !price) text = t('unavailable');
     else {
       text = buttonText(
-        this.label || this.look.buttonText || t('add_to_cart'),
+        this.label || this.look.addToCartButtonText || t('add_to_cart'),
         this.__money(Math.round(price.price * state.quantity * 100) / 100)
       );
     }

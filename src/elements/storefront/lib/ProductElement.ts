@@ -70,7 +70,7 @@ export abstract class ProductElement extends StorefrontBase {
 
   /** Attributes this element reads directly, kept in step with its properties synchronously. */
   static get storefrontAttributes(): string[] {
-    return ['sku', 'store', 'currency', 'lang', ...LOOK_ATTRIBUTES];
+    return ['sku', 'store', 'currency', 'lang', 'store-theme', ...LOOK_ATTRIBUTES];
   }
 
   static get observedAttributes(): string[] {
@@ -167,6 +167,13 @@ export abstract class ProductElement extends StorefrontBase {
       syncLookAttributes(this);
       return;
     }
+    if (name === 'store-theme') {
+      // Added after the look was fetched: the shared request answers again from its cache.
+      const store = this.storeDomain;
+      if (value !== null && store && this.isConnected)
+        void fetchLook(store).then(look => applyLook(this, store, look));
+      return;
+    }
     const constructor = this.constructor as typeof ProductElement;
     if (!this.__started || !constructor.storefrontAttributes.includes(name)) return;
     if (name === 'sku' || name === 'store') this.load();
@@ -224,7 +231,7 @@ export abstract class ProductElement extends StorefrontBase {
   /** What the shadow root shows: the merchant's content is `<slot></slot>`. */
   protected abstract renderContent(): TemplateResult;
 
-  /** Called for a change to any attribute but `sku`, `store` and the look's. */
+  /** Called for a change to any attribute but `sku`, `store`, `store-theme` and the look's. */
   protected attributeChanged(_name: string): void {
     this.requestUpdate();
   }
@@ -301,7 +308,7 @@ export abstract class ProductElement extends StorefrontBase {
       const before = this.__look;
       this.__look = look;
       const changesContent =
-        look.buttonText !== before.buttonText ||
+        look.addToCartButtonText !== before.addToCartButtonText ||
         look.lowStockThreshold !== before.lowStockThreshold ||
         look.productUrl !== before.productUrl;
       if (changesContent && this.__started) this.lookChanged();

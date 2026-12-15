@@ -546,26 +546,74 @@ describe("foxy-product-link's look", () => {
     expect(variable(element, '--lumo-base-color')).to.not.equal(themes.dark['--lumo-base-color']);
   });
 
-  it("uses the store's theme unless the element names one of its own", async () => {
+  const themeStyle = () => document.head.querySelector('style[data-foxy-store-theme]');
+  const themeOf = (color: string) => ({ tokens: { 'primary-color': color }, custom_css: null });
+  const lookRequestCount = () => {
+    const counter = { count: 0, stop: () => undefined as void };
+    const stubbed = window.fetch;
+    window.fetch = (input, init) => {
+      if (String(input).endsWith('/s/products/store/settings')) counter.count++;
+      return stubbed(input, init);
+    };
+    counter.stop = () => {
+      window.fetch = stubbed;
+    };
+    return counter;
+  };
+
+  afterEach(() => themeStyle()?.remove());
+
+  it("applies the store's theme only to an element that has store-theme", async () => {
     stub = stubCatalog();
-    stub.look = { theme: 'dark' };
+    stub.look = { theme: themeOf('#0057d9') };
+    const without = await mount(
+      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+    );
+    await settle();
+    expect(themeStyle()).to.be.null;
+    expect(background(without)).to.equal(lumoPrimary);
+    unmount();
+
+    const element = await mount(
+      `<foxy-product-link store-theme store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+    );
+    await until(() => background(element) === 'rgb(0, 87, 217)');
+    expect(document.head.querySelectorAll('style[data-foxy-store-theme]')).to.have.length(1);
+  });
+
+  it('applies the theme from the look it already has when store-theme is added later', async () => {
+    stub = stubCatalog();
+    stub.look = { theme: themeOf('#0057d9') };
     const element = await mount(
       `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
     );
-    await until(() => background(element) === darkPrimary);
-    expect(variable(element, '--lumo-base-color')).to.equal(themes.dark['--lumo-base-color']);
+    await settle();
+    expect(themeStyle()).to.be.null;
+    const counter = lookRequestCount();
+    element.setAttribute('store-theme', '');
+    await until(() => background(element) === 'rgb(0, 87, 217)');
+    counter.stop();
+    expect(counter.count).to.equal(0);
+  });
 
-    element.setAttribute('theme', 'light');
-    expect(background(element)).to.equal(lumoPrimary);
-    element.removeAttribute('theme');
-    expect(background(element)).to.equal(darkPrimary);
+  it('asks for the store settings once, however many elements have store-theme', async () => {
+    stub = stubCatalog();
+    stub.look = { theme: themeOf('#0057d9') };
+    const counter = lookRequestCount();
+    const element = await mount(
+      `<foxy-product-link store-theme store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link><foxy-product-link store-theme store="${FIXTURE_STORE}" sku="TEE-ORG-BLK-S"></foxy-product-link>`
+    );
+    await settle();
+    counter.stop();
+    expect(counter.count).to.equal(1);
+    expect(background(element)).to.equal('rgb(0, 87, 217)');
   });
 
   it('takes settings the page gives it, in place and without a request', async () => {
     stub = stubCatalog();
-    stub.look = { button_color: '#0057d9' };
+    stub.look = { theme: themeOf('#0057d9') };
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" show-price="false"></foxy-product-link>`
+      `<foxy-product-link store-theme store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" show-price="false"></foxy-product-link>`
     );
     await until(() => background(element) === 'rgb(0, 87, 217)');
     const requests = stub.requests.length;
@@ -575,19 +623,12 @@ describe("foxy-product-link's look", () => {
       new CustomEvent('foxy-product-settings', {
         detail: {
           store: `https://${FIXTURE_STORE}/`,
-          settings: {
-            button_color: '#0b5d3b',
-            button_radius: 2,
-            button_text: 'Add to bag',
-            theme: 'dark',
-          },
+          settings: { add_to_cart_button_text: 'Add to bag', theme: themeOf('#0b5d3b') },
         },
       })
     );
     await element.updateComplete;
     expect(background(element)).to.equal('rgb(11, 93, 59)');
-    expect(getComputedStyle(link(element)!).borderRadius).to.equal('2px');
-    expect(variable(element, '--lumo-base-color')).to.equal(themes.dark['--lumo-base-color']);
     expect(link(element)?.textContent).to.equal('Add to bag');
 
     // What isn't in the new settings goes back to the default; another store's are ignored.
@@ -596,7 +637,7 @@ describe("foxy-product-link's look", () => {
     );
     window.dispatchEvent(
       new CustomEvent('foxy-product-settings', {
-        detail: { store: 'other.foxycart.com', settings: { button_color: '#ff0000' } },
+        detail: { store: 'other.foxycart.com', settings: { theme: themeOf('#ff0000') } },
       })
     );
     await element.updateComplete;
@@ -606,11 +647,11 @@ describe("foxy-product-link's look", () => {
     // An element added later starts from them too.
     window.dispatchEvent(
       new CustomEvent('foxy-product-settings', {
-        detail: { store: FIXTURE_STORE, settings: { button_color: '#0b5d3b' } },
+        detail: { store: FIXTURE_STORE, settings: { theme: themeOf('#0b5d3b') } },
       })
     );
     const later = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+      `<foxy-product-link store-theme store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
     );
     await until(() => background(later) === 'rgb(11, 93, 59)');
     const asked = lookRequests.callCount;
@@ -621,75 +662,63 @@ describe("foxy-product-link's look", () => {
 
   it("isn't overwritten by a request for the store's settings that answers after the page gave its own", async () => {
     stub = stubCatalog();
-    stub.look = { button_color: '#0057d9' };
+    stub.look = { theme: themeOf('#0057d9') };
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+      `<foxy-product-link store-theme store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
     );
     window.dispatchEvent(
       new CustomEvent('foxy-product-settings', {
-        detail: { store: FIXTURE_STORE, settings: { button_color: '#0b5d3b' } },
+        detail: { store: FIXTURE_STORE, settings: { theme: themeOf('#0b5d3b') } },
       })
     );
     await settle();
     expect(background(element)).to.equal('rgb(11, 93, 59)');
   });
 
-  it("lets the store's look and an attribute win over a theme", async () => {
+  it("lets an attribute win over the store's theme", async () => {
     stub = stubCatalog();
-    stub.look = { button_color: '#0057d9' };
-    const element = await mount(
-      `<foxy-product-link theme="dark" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+    stub.look = { theme: themeOf('#0057d9') };
+    await mount(
+      `<div>
+        <foxy-product-link store-theme id="attribute" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" button-color="rgb(11, 93, 59)" label="Buy the mug"></foxy-product-link>
+      </div>
+      <foxy-product-link store-theme id="store" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
     );
     await settle();
-    await until(() => background(element) === 'rgb(0, 87, 217)');
-    element.setAttribute('button-color', '#0b5d3b');
-    expect(background(element)).to.equal('rgb(11, 93, 59)');
+    const get = (id: string) => document.getElementById(id)! as ProductLink;
+    expect(background(get('store'))).to.equal('rgb(0, 87, 217)');
+    expect(background(get('attribute'))).to.equal('rgb(11, 93, 59)');
+    expect(link(get('attribute'))?.textContent).to.equal('Buy the mug');
   });
 
-  it("takes the store's saved look, fetched once for every element on the page", async () => {
+  it("shows the store's add-to-cart text unless the element has a label", async () => {
     stub = stubCatalog();
-    stub.look = {
-      low_stock_threshold: 5,
-      button_color: '#0057d9',
-      button_text_color: '#fffbe6',
-      button_radius: 6,
-      button_text: 'Add to bag',
-      font: 'serif',
-    };
-    let lookRequests = 0;
-    const stubbed = window.fetch;
-    window.fetch = (input, init) => {
-      if (String(input).endsWith('/s/products/store/settings')) lookRequests++;
-      return stubbed(input, init);
-    };
-    const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" show-price="false"></foxy-product-link><foxy-product-link store="${FIXTURE_STORE}" sku="TEE-ORG-BLK-S"></foxy-product-link>`
+    stub.look = { add_to_cart_button_text: 'Add to bag' };
+    await mount(
+      `<foxy-product-link id="label" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" label="Buy the mug" show-price="false"></foxy-product-link>
+      <foxy-product-link id="store" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" show-price="false"></foxy-product-link>`
     );
     await settle();
-    window.fetch = stubbed;
-    const style = getComputedStyle(link(element)!);
-    expect(lookRequests).to.equal(1);
-    expect(style.backgroundColor).to.equal('rgb(0, 87, 217)');
-    expect(style.color).to.equal('rgb(255, 251, 230)');
-    expect(style.borderRadius).to.equal('6px');
-    expect(style.fontFamily).to.contain('Georgia');
-    expect(link(element)?.textContent).to.equal('Add to bag');
+    const get = (id: string) => document.getElementById(id)! as ProductLink;
+    expect(link(get('store'))?.textContent).to.equal('Add to bag');
+    expect(link(get('label'))?.textContent).to.equal('Buy the mug');
   });
 
-  it("puts the store's CSS in the head, not in the shadow root, and its tokens reach the element", async () => {
+  it("puts the store's CSS in the head, not in the shadow root", async () => {
     stub = stubCatalog();
     stub.look = {
-      custom_css:
-        '/* foxy:tokens:begin */\n:where(foxy-product-link) { --lumo-primary-color: rgb(201, 166, 107); }\n/* foxy:tokens:end */\n.foxy-product-label { letter-spacing: 2px; }',
+      theme: {
+        tokens: { 'primary-color': 'rgb(201, 166, 107)' },
+        custom_css: '.foxy-product-label { letter-spacing: 2px; }',
+      },
     };
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+      `<foxy-product-link store-theme store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
     );
-    await settle();
-    await until(() => document.head.querySelector('style[data-foxy-store-css]') !== null);
+    await until(() => themeStyle() !== null);
     expect(variable(element, '--lumo-primary-color')).to.equal('rgb(201, 166, 107)');
     expect(background(element)).to.equal('rgb(201, 166, 107)');
-    expect(element.shadowRoot!.querySelector('style[data-foxy-store-css]')).to.be.null;
+    expect(element.shadowRoot!.querySelector('style[data-foxy-store-theme]')).to.be.null;
     // Rules for the elements' classes don't reach into the shadow root.
     expect(
       getComputedStyle(element.shadowRoot!.querySelector('.foxy-product-label')!).letterSpacing
@@ -700,48 +729,26 @@ describe("foxy-product-link's look", () => {
     expect(background(element)).to.equal('rgb(201, 166, 107)');
   });
 
-  it("lets an attribute win over the store's look", async () => {
-    stub = stubCatalog();
-    stub.look = { button_color: '#0057d9', button_text: 'Add to bag' };
-    const wrapper = await mount(
-      `<div>
-        <foxy-product-link id="attribute" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" button-color="rgb(11, 93, 59)" label="Buy the mug"></foxy-product-link>
-      </div>
-      <foxy-product-link id="store" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
-    );
-    void wrapper;
-    await settle();
-    const get = (id: string) => document.getElementById(id)! as ProductLink;
-    expect(background(get('store'))).to.equal('rgb(0, 87, 217)');
-    expect(background(get('attribute'))).to.equal('rgb(11, 93, 59)');
-    expect(link(get('attribute'))?.textContent).to.equal('Buy the mug');
-  });
-
-  it("treats the store's look as untrusted", async () => {
+  it("treats the store's settings as untrusted", async () => {
     stub = stubCatalog();
     stub.look = {
-      button_color: 'red; background: url(https://x.example/a.png)',
-      button_radius: '9px',
-      button_text: '<b>Add</b>',
-      font: 'Comic Sans MS',
-      custom_css:
-        "</style><script>window.foxyLookRan = true</script><b id='foxy-look-markup'>x</b>",
+      add_to_cart_button_text: '<b>Add</b>',
+      theme: {
+        tokens: { 'primary-color': 'red; background: url(https://x.example/a.png)' },
+        custom_css:
+          "</style><script>window.foxyLookRan = true</script><b id='foxy-look-markup'>x</b>",
+      },
     };
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" show-price="false"></foxy-product-link>`
+      `<foxy-product-link store-theme store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" show-price="false"></foxy-product-link>`
     );
     await settle();
     expect(background(element)).to.equal(lumoPrimary);
-    expect(element.style.getPropertyValue('--lumo-border-radius')).to.equal('');
     expect(link(element)?.textContent).to.equal('Add to cart');
-    // The CSS is the text of a style element, so markup in it is never parsed.
     expect(document.getElementById('foxy-look-markup')).to.be.null;
     expect(element.shadowRoot!.getElementById('foxy-look-markup')).to.be.null;
     expect((window as { foxyLookRan?: boolean }).foxyLookRan).to.be.undefined;
-    expect(document.head.querySelector('style[data-foxy-store-css]')?.childElementCount).to.equal(
-      0
-    );
-    expect(element.shadowRoot!.querySelector('style[data-foxy-store-css]')).to.be.null;
+    expect(themeStyle()).to.be.null;
   });
 
   it('keeps the defaults, quietly, when the look can not be fetched', async () => {
@@ -807,9 +814,8 @@ describe('the themes foxy-product-link publishes', () => {
 
   it("draws a button's list price in the button's text colour, so it stays readable", async () => {
     stub = stubCatalog();
-    stub.look = { button_color: '#0057d9' };
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" show-price currency="USD"></foxy-product-link>`
+      `<foxy-product-link button-color="#0057d9" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" show-price currency="USD"></foxy-product-link>`
     );
     await settle();
     const was = element.shadowRoot!.querySelector(

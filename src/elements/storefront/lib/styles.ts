@@ -48,8 +48,7 @@ const darkVariables = Object.entries(themes.dark)
 
 /**
  * What every element shares. A theme is chosen by the element's `theme`
- * attribute, or by the store's saved theme when the element has none; light
- * is Lumo's own look, so it needs no rule. Variables the page sets on the
+ * attribute; light is Lumo's own look, so it needs no rule. Variables the page sets on the
  * element win over these, since rules outside a shadow root win over `:host` ones.
  */
 export const baseStyles: CSSResult = unsafeCSS(`
@@ -57,8 +56,8 @@ export const baseStyles: CSSResult = unsafeCSS(`
   font: normal var(--lumo-font-size-m, 1rem) / var(--lumo-line-height-m, 1.625) var(--lumo-font-family, ${FONT_FAMILY});
   color: var(--lumo-body-text-color);
 }
-:host([theme~='dark']), :host([data-foxy-store-theme='dark']:not([theme])) { ${darkVariables} color-scheme: dark; }
-:host([font='inherit']), :host([data-foxy-store-font='inherit']:not([font])) { font-family: inherit; }
+:host([theme~='dark']) { ${darkVariables} color-scheme: dark; }
+:host([font='inherit']) { font-family: inherit; }
 :host([hidden]) { display: none !important; }
 /* A panel found by the browser's find is shown with its tab, so it must not be display: none. */
 [hidden='until-found'] { display: block !important; }

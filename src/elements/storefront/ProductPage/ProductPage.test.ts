@@ -424,7 +424,7 @@ describe('foxy-product-page', () => {
     expect(text(element, 'h1')).to.equal('Enamel Camp Mug, White');
   });
 
-  it('is dark by itself with theme="dark": dark panels and light text, and by the store\'s theme without one', async () => {
+  it('is dark with theme="dark": dark panels and light text', async () => {
     const element = await mount(`sku="TEE-ORG" theme="dark"`);
     const main = () => root(element).querySelector('.foxy-product-main')!;
     const name = () => root(element).querySelector('.foxy-product-name')!;
@@ -447,18 +447,6 @@ describe('foxy-product-page', () => {
     element.setAttribute('theme', 'market');
     expect(getComputedStyle(main()).backgroundColor).to.equal(
       computedColor('var(--lumo-base-color)')
-    );
-
-    // With no theme of its own, the store's.
-    element.removeAttribute('theme');
-    window.dispatchEvent(
-      new CustomEvent('foxy-product-settings', {
-        detail: { store: FIXTURE_STORE, settings: { theme: 'dark' } },
-      })
-    );
-    await element.updateComplete;
-    expect(getComputedStyle(main()).backgroundColor).to.equal(
-      computedColor(themes.dark['--lumo-base-color'])
     );
   });
 

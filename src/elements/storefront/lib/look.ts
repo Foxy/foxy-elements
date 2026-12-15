@@ -1,43 +1,34 @@
 import { getJson, stripScheme } from './catalog';
-import { primaryVariables } from './storeTheme';
-import type { Theme } from './themes';
+import {
+  applyStoreTheme,
+  EMPTY_STORE_THEME,
+  parseStoreTheme,
+  primaryVariables,
+} from './storeTheme';
+import type { StoreTheme } from './storeTheme';
 
 /**
- * The look a store saved for its product elements, as the public catalog
- * serves it. `null` means the store didn't set it.
+ * What a store saved for its product elements, as the public catalog serves
+ * it. `null` means the store didn't set it.
  */
 export interface StoreLook {
   /** Stock at or below this reads "Only N left"; 0 means nothing does. */
   lowStockThreshold: number;
-  textColor: string | null;
-  buttonColor: string | null;
-  buttonTextColor: string | null;
-  /** CSS pixels. */
-  buttonRadius: number | null;
-  buttonText: string | null;
-  /** `inherit` is the page's own font. */
-  font: 'inherit' | keyof typeof FONT_STACKS | null;
-  customCss: string | null;
-  /** The look of an element that has no `theme` attribute. */
-  theme: Theme | null;
+  addToCartButtonText: string | null;
   /** Where a product's own page is, with `{sku}` in it. */
   productUrl: string | null;
   /** Whether the elements report to the page's Google Analytics. */
   analytics: boolean;
+  /** Applied only by an element that has `store-theme`. */
+  theme: StoreTheme;
 }
 
 export const DEFAULT_LOOK: StoreLook = {
   lowStockThreshold: 5,
-  textColor: null,
-  buttonColor: null,
-  buttonTextColor: null,
-  buttonRadius: null,
-  buttonText: null,
-  font: null,
-  customCss: null,
-  theme: null,
+  addToCartButtonText: null,
   productUrl: null,
   analytics: false,
+  theme: EMPTY_STORE_THEME,
 };
 
 const FONT_STACKS = {
@@ -45,7 +36,6 @@ const FONT_STACKS = {
   serif: 'Georgia, "Times New Roman", serif',
 };
 
-const HEX_COLOR = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 // A path on the page's own site or a whole address, naming the product.
 const PRODUCT_URL = /^(?:\/(?!\/)|https?:\/\/)[^\s<>"'\\\p{Cc}]*\{sku\}[^\s<>"'\\\p{Cc}]*$/u;
 
@@ -60,12 +50,9 @@ export function lookUrl(store: string): string {
  */
 export function parseLook(body: unknown): StoreLook {
   const data = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
-  const color = (value: unknown) =>
-    typeof value === 'string' && HEX_COLOR.test(value) ? value : null;
   const threshold = data.low_stock_threshold;
-  const radius = data.button_radius;
-  const text = typeof data.button_text === 'string' ? data.button_text.trim() : '';
-  const css = data.custom_css;
+  const text =
+    typeof data.add_to_cart_button_text === 'string' ? data.add_to_cart_button_text.trim() : '';
   const url = data.product_url;
 
   return {
@@ -73,24 +60,10 @@ export function parseLook(body: unknown): StoreLook {
       Number.isInteger(threshold) && (threshold as number) >= 0
         ? (threshold as number)
         : DEFAULT_LOOK.lowStockThreshold,
-    textColor: color(data.text_color),
-    buttonColor: color(data.button_color),
-    buttonTextColor: color(data.button_text_color),
-    buttonRadius:
-      Number.isInteger(radius) && (radius as number) >= 0 && (radius as number) <= 999
-        ? (radius as number)
-        : null,
-    buttonText: text && text.length <= 40 && !/[<>\p{Cc}]/u.test(text) ? text : null,
-    font:
-      data.font === 'inherit' ||
-      (typeof data.font === 'string' &&
-        Object.prototype.hasOwnProperty.call(FONT_STACKS, data.font))
-        ? (data.font as StoreLook['font'])
-        : null,
-    customCss: typeof css === 'string' && css.trim() && css.length <= 10000 ? css : null,
-    theme: data.theme === 'dark' || data.theme === 'light' ? data.theme : null,
+    addToCartButtonText: text && text.length <= 40 && !/[<>\p{Cc}]/u.test(text) ? text : null,
     productUrl: typeof url === 'string' && url.length <= 500 && PRODUCT_URL.test(url) ? url : null,
     analytics: data.analytics === true,
+    theme: parseStoreTheme(data.theme),
   };
 }
 
@@ -142,20 +115,21 @@ window.addEventListener(SETTINGS_EVENT, event => {
   lookWatchers.forEach(watcher => watcher(store, look));
 });
 
-/** The Lumo variables a store's look sets; a value the store didn't set sets none. */
-function lookVariables(look: StoreLook | undefined): Record<string, string> {
-  const variables: Record<string, string> = {};
-  if (!look) return variables;
-  if (look.textColor) {
-    variables['--lumo-header-text-color'] = look.textColor;
-    variables['--lumo-body-text-color'] = look.textColor;
-  }
-  if (look.buttonColor) Object.assign(variables, primaryVariables(look.buttonColor));
-  if (look.buttonTextColor) variables['--lumo-primary-contrast-color'] = look.buttonTextColor;
-  if (look.buttonRadius !== null) variables['--lumo-border-radius'] = `${look.buttonRadius}px`;
-  if (look.font && look.font !== 'inherit')
-    variables['--lumo-font-family'] = FONT_STACKS[look.font];
-  return variables;
+/**
+ * Keeps the store's theme in the head for an element that has `store-theme`:
+ * fetched once per store per page, and again whenever the page replaces the
+ * store's settings. Returns a function that stops it. Nothing is removed when
+ * it stops: other elements may still use the theme.
+ */
+export function followStoreTheme(element: HTMLElement, store: string): () => void {
+  const request = fetchLook(store);
+  void request.then(look => {
+    // Settings the page gave in the meantime are newer than the request's.
+    if (element.isConnected && fetchLook(store) === request) applyStoreTheme(store, look.theme);
+  });
+  return watchLook((changed, look) => {
+    if (changed === store && element.isConnected) applyStoreTheme(store, look.theme);
+  });
 }
 
 /** The look attributes that set Lumo variables, and the attributes that don't (see `LOOK_ATTRIBUTES`). */
@@ -192,12 +166,11 @@ function attributeVariables(element: HTMLElement): Record<string, string> {
   return variables;
 }
 
-const looks = new WeakMap<HTMLElement, StoreLook>();
 const managed = new WeakMap<HTMLElement, Set<string>>();
 
-/** Writes the store's look, then the element's look attributes over it, as inline variables. */
+/** Writes the element's look attributes as inline variables. */
 function writeVariables(element: HTMLElement): void {
-  const variables = { ...lookVariables(looks.get(element)), ...attributeVariables(element) };
+  const variables = attributeVariables(element);
   const before = managed.get(element) ?? new Set<string>();
   before.forEach(name => {
     if (!(name in variables)) element.style.removeProperty(name);
@@ -207,45 +180,12 @@ function writeVariables(element: HTMLElement): void {
 }
 
 /**
- * Puts the store's look on the element as Lumo variables: its text colour,
- * button colour (and the tints and accent text derived from a hex one),
- * button text colour, button radius and font. A look attribute on the
- * element wins over the store's value. A dark theme and the page's own font
- * are attributes on the element, for the stylesheet to use when the element
- * names no `theme` or `font` itself.
+ * Applies what the store saved to an element: its theme, in the head, when the
+ * element has `store-theme`. The element's own look attributes are not the
+ * store's to set; see `syncLookAttributes`.
  */
 export function applyLook(element: HTMLElement, store: string, look: StoreLook): void {
-  looks.set(element, look);
-  // The page's font is a rule in the stylesheet: `inherit` in a variable
-  // would mean the variable's own inherited value.
-  if (look.font === 'inherit') element.dataset.foxyStoreFont = 'inherit';
-  else delete element.dataset.foxyStoreFont;
-  if (look.theme === 'dark') element.dataset.foxyStoreTheme = 'dark';
-  else delete element.dataset.foxyStoreTheme;
-  writeVariables(element);
-  applyCustomCss(store, look.customCss);
-}
-
-/**
- * The merchant's CSS, once per store in the document's head, as the text of a
- * `<style>` at the end of it, so it comes after the elements' own stylesheet.
- * It isn't scoped: it applies to the page like the merchant's other CSS.
- */
-export function applyCustomCss(store: string, css: string | null): void {
-  const target = document.head;
-  let style = [...target.querySelectorAll<HTMLStyleElement>('style[data-foxy-store-css]')].find(
-    candidate => candidate.dataset.foxyStoreCss === store
-  );
-  if (!css) {
-    style?.remove();
-    return;
-  }
-  if (!style) {
-    style = document.createElement('style');
-    style.dataset.foxyStoreCss = store;
-    target.append(style);
-  }
-  if (style.textContent !== css) style.textContent = css;
+  if (element.hasAttribute('store-theme')) applyStoreTheme(store, look.theme);
 }
 
 /** Attributes that set the look for one element. */
@@ -261,7 +201,7 @@ export const LOOK_ATTRIBUTES: string[] = [
   'image-ratio',
 ];
 
-/** Copies the look attributes onto the element as inline variables, over the store's look. */
+/** Copies the look attributes onto the element as inline variables. */
 export function syncLookAttributes(element: HTMLElement): void {
   writeVariables(element);
 }
