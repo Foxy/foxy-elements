@@ -525,7 +525,7 @@ describe('foxy-product-form', () => {
       new CustomEvent('foxy-product-settings', {
         detail: {
           store: FIXTURE_STORE,
-          settings: { low_stock_threshold: 20, add_to_cart_button_text: 'Buy' },
+          settings: { low_stock_threshold: 20 },
         },
       })
     );
@@ -560,7 +560,7 @@ describe('foxy-product-form', () => {
 
     element.removeAttribute('label');
     await element.updateComplete;
-    expect(buttonText(element)).to.equal('Buy · $24.95');
+    expect(buttonText(element)).to.equal('Add to cart · $24.95');
   });
 
   it('shows every price in the currency the catalog says it is in, not the one the page wants', async () => {

@@ -308,7 +308,6 @@ export abstract class ProductElement extends StorefrontBase {
       const before = this.__look;
       this.__look = look;
       const changesContent =
-        look.addToCartButtonText !== before.addToCartButtonText ||
         look.lowStockThreshold !== before.lowStockThreshold ||
         look.productUrl !== before.productUrl;
       if (changesContent && this.__started) this.lookChanged();

@@ -1538,7 +1538,6 @@ describe('ExperimentalAddToCartBuilder', () => {
 
       const settings = {
         low_stock_threshold: 3,
-        add_to_cart_button_text: 'Buy now',
         product_url: null,
         analytics: false,
         theme: {

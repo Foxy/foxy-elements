@@ -621,13 +621,12 @@ describe("foxy-product-link's look", () => {
       new CustomEvent('foxy-product-settings', {
         detail: {
           store: `https://${FIXTURE_STORE}/`,
-          settings: { add_to_cart_button_text: 'Add to bag', theme: themeOf('#0b5d3b') },
+          settings: { theme: themeOf('#0b5d3b') },
         },
       })
     );
     await element.updateComplete;
     expect(background(element)).to.equal('rgb(11, 93, 59)');
-    expect(link(element)?.textContent).to.equal('Add to bag');
 
     // What isn't in the new settings goes back to the default; another store's are ignored.
     window.dispatchEvent(
@@ -689,7 +688,7 @@ describe("foxy-product-link's look", () => {
     expect(link(get('attribute'))?.textContent).to.equal('Buy the mug');
   });
 
-  it("shows the store's add-to-cart text unless the element has a label", async () => {
+  it("ignores the store's add-to-cart text: the label or the default shows", async () => {
     stub = stubCatalog();
     stub.look = { add_to_cart_button_text: 'Add to bag' };
     await mount(
@@ -698,7 +697,7 @@ describe("foxy-product-link's look", () => {
     );
     await settle();
     const get = (id: string) => document.getElementById(id)! as ProductLink;
-    expect(link(get('store'))?.textContent).to.equal('Add to bag');
+    expect(link(get('store'))?.textContent).to.equal('Add to cart');
     expect(link(get('label'))?.textContent).to.equal('Buy the mug');
   });
 
@@ -730,7 +729,6 @@ describe("foxy-product-link's look", () => {
   it("treats the store's settings as untrusted", async () => {
     stub = stubCatalog();
     stub.look = {
-      add_to_cart_button_text: '<b>Add</b>',
       theme: {
         tokens: { 'primary-color': 'red; background: url(https://x.example/a.png)' },
         custom_css:

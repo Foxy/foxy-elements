@@ -424,7 +424,6 @@ describe("the store's look", () => {
     expect(
       parseLook({
         low_stock_threshold: 3,
-        add_to_cart_button_text: ' Add to bag ',
         product_url: 'https://shop.example.com/p?sku={sku}',
         analytics: true,
         theme: {
@@ -434,7 +433,6 @@ describe("the store's look", () => {
       })
     ).to.deep.equal({
       lowStockThreshold: 3,
-      addToCartButtonText: 'Add to bag',
       productUrl: 'https://shop.example.com/p?sku={sku}',
       analytics: true,
       theme: {
@@ -448,14 +446,11 @@ describe("the store's look", () => {
     expect(
       parseLook({
         low_stock_threshold: -1,
-        add_to_cart_button_text: 'Add\tnow',
         product_url: 'javascript:alert({sku})',
         analytics: 'true',
         theme: 'dark',
       })
     ).to.deep.equal(nothing);
-    expect(parseLook({ add_to_cart_button_text: '<b>Add</b>' }).addToCartButtonText).to.be.null;
-    expect(parseLook({ add_to_cart_button_text: 'x'.repeat(41) }).addToCartButtonText).to.be.null;
     for (const product_url of [
       '//evil.example/{sku}',
       '/products/all',
@@ -493,10 +488,9 @@ describe("the store's look", () => {
 
   it('is fetched once per store, from beside its catalog', async () => {
     stub = stubCatalog();
-    stub.look = { low_stock_threshold: 2, add_to_cart_button_text: 'Add to bag' };
+    stub.look = { low_stock_threshold: 2 };
     const [a, b] = await Promise.all([fetchLook(FIXTURE_STORE), fetchLook(FIXTURE_STORE)]);
     expect(a).to.equal(b);
-    expect(a.addToCartButtonText).to.equal('Add to bag');
     expect(a.lowStockThreshold).to.equal(2);
   });
 });
@@ -738,7 +732,6 @@ describe('the store theme in the head', () => {
         const look = await fetchLook(FIXTURE_STORE);
         expect(look.theme === null).to.equal(true);
         expect(look.lowStockThreshold).to.equal(DEFAULT_LOOK.lowStockThreshold);
-        expect(look.addToCartButtonText).to.be.null;
       } finally {
         warn.restore();
       }

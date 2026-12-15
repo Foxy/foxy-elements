@@ -15,7 +15,6 @@ import type { StoreTheme } from './storeTheme';
 export interface StoreLook {
   /** Stock at or below this reads "Only N left"; 0 means nothing does. */
   lowStockThreshold: number;
-  addToCartButtonText: string | null;
   /** Where a product's own page is, with `{sku}` in it. */
   productUrl: string | null;
   /** Whether the elements report to the page's Google Analytics. */
@@ -29,7 +28,6 @@ export interface StoreLook {
 
 export const DEFAULT_LOOK: StoreLook = {
   lowStockThreshold: 5,
-  addToCartButtonText: null,
   productUrl: null,
   analytics: false,
   theme: EMPTY_STORE_THEME,
@@ -57,8 +55,6 @@ export function lookUrl(store: string): string {
 export function parseLook(body: unknown): StoreLook {
   const data = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
   const threshold = data.low_stock_threshold;
-  const text =
-    typeof data.add_to_cart_button_text === 'string' ? data.add_to_cart_button_text.trim() : '';
   const url = data.product_url;
 
   return {
@@ -66,7 +62,6 @@ export function parseLook(body: unknown): StoreLook {
       Number.isInteger(threshold) && (threshold as number) >= 0
         ? (threshold as number)
         : DEFAULT_LOOK.lowStockThreshold,
-    addToCartButtonText: text && text.length <= 40 && !/[<>\p{Cc}]/u.test(text) ? text : null,
     productUrl: typeof url === 'string' && url.length <= 500 && PRODUCT_URL.test(url) ? url : null,
     analytics: data.analytics === true,
     theme: parseStoreTheme(data.theme),

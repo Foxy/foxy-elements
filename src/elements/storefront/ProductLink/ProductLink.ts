@@ -177,7 +177,7 @@ export class ProductLink extends ProductElement {
 
     const requested = this.requestedCurrency;
     const locale = this.locale;
-    const label = this.label || this.look.addToCartButtonText || t('add_to_cart');
+    const label = this.label || t('add_to_cart');
     const href = addToCartHref(store, sku, {
       ...modifiers,
       quantity: this.quantity > 1 ? String(this.quantity) : undefined,
