@@ -1,4 +1,5 @@
 import { getJson, stripScheme } from './catalog';
+import { primaryVariables } from './storeTheme';
 import type { Theme } from './themes';
 
 /**
@@ -140,30 +141,6 @@ window.addEventListener(SETTINGS_EVENT, event => {
   lookCache.set(store, Promise.resolve(look));
   lookWatchers.forEach(watcher => watcher(store, look));
 });
-
-const HEX_ALPHA = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
-
-/** `#C9A66B` at `alpha`, as `rgba(…)`; `null` for anything that isn't a 3 or 6 digit hex colour. */
-function withAlpha(color: string, alpha: number): string | null {
-  const match = HEX_ALPHA.exec(color);
-  if (!match) return null;
-  const hex = match[1].length === 3 ? [...match[1]].map(digit => digit + digit).join('') : match[1];
-  const [r, g, b] = [0, 2, 4].map(at => parseInt(hex.slice(at, at + 2), 16));
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-/** The Lumo variables a primary colour sets: the colour, its focus ring and tint, and the accent text. */
-function primaryVariables(color: string): Record<string, string> {
-  const ring = withAlpha(color, 0.5);
-  const tint = withAlpha(color, 0.1);
-  return {
-    '--lumo-primary-color': color,
-    ...(ring && tint
-      ? { '--lumo-primary-color-50pct': ring, '--lumo-primary-color-10pct': tint }
-      : {}),
-    '--lumo-primary-text-color': color,
-  };
-}
 
 /** The Lumo variables a store's look sets; a value the store didn't set sets none. */
 function lookVariables(look: StoreLook | undefined): Record<string, string> {
