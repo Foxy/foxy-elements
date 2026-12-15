@@ -242,6 +242,19 @@ describe('foxy-product-collection', () => {
     expect(tile.shadowRoot!.querySelector('h4.foxy-product-name')).to.exist;
   });
 
+  it('passes its tiles a label for their add buttons, and changes it after render', async () => {
+    stub = stubCatalog();
+    const element = await mount(
+      `<foxy-product-collection store="${FIXTURE_STORE}" product-href="/shop/{sku}" label="Add to bag"></foxy-product-collection>`
+    );
+    await until(() => names(element).length === 2);
+    expect(tiles(element).map(tile => tile.label)).to.deep.equal(['Add to bag', 'Add to bag']);
+    element.setAttribute('label', 'Pick up');
+    await until(() => tiles(element).every(tile => tile.label === 'Pick up'));
+    element.removeAttribute('label');
+    await until(() => tiles(element).every(tile => !tile.hasAttribute('label')));
+  });
+
   it("lets a page style its tiles' parts through tile-* part names", async () => {
     stub = stubCatalog();
     styles = document.createElement('style');

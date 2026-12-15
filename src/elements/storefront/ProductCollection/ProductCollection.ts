@@ -49,6 +49,7 @@ const QUERY_ATTRIBUTES = [
 const TILE_ATTRIBUTES = [
   'product-href',
   'quick-add',
+  'label',
   'heading-level',
   'theme',
   'analytics',
@@ -361,6 +362,7 @@ export class ProductCollection extends StorefrontBase {
         store=${store ?? ''}
         .href=${value('product-href') ?? ''}
         .quickAdd=${value('quick-add') === 'never' ? 'never' : 'auto'}
+        label=${ifDefined(value('label'))}
         heading-level=${ifDefined(value('heading-level'))}
         theme=${ifDefined(value('theme'))}
         analytics=${ifDefined(value('analytics'))}
