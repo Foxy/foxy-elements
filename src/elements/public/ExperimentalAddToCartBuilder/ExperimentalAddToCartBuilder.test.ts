@@ -1510,7 +1510,7 @@ describe('ExperimentalAddToCartBuilder', () => {
       const code = element.renderRoot.querySelector('[infer="preview"] code')!.textContent!;
       expect(code).to.include(`<script type="module" src="${SCRIPT_URL}"></script>`);
       expect(code).to.include(
-        '<foxy-items-form store="acme.foxycart.com" currency="aud" cart="add">'
+        '<foxy-items-form store-theme store="acme.foxycart.com" currency="aud" cart="add">'
       );
       expect(code).to.include(
         '<foxy-item name="Enamel mug" price="12.34" code="MUG-ENAMEL-12" quantity="2"></foxy-item>'
@@ -1520,6 +1520,90 @@ describe('ExperimentalAddToCartBuilder', () => {
 
       const button = element.renderRoot.querySelector('[infer="preview"] foxy-copy-to-clipboard');
       expect(button).to.have.attribute('text', code);
+    });
+
+    describe('store settings', () => {
+      // Stands in for the items form script: records what reaches the frame, in order.
+      const standIn = `
+        const log = [];
+        addEventListener('foxy-product-settings', evt => log.push(['event', evt.detail]));
+        customElements.define('foxy-items-form', class extends HTMLElement {
+          connectedCallback() {
+            log.push(['connected']);
+            parent.postMessage({ type: 'stand-in-log', log }, '*');
+          }
+        });
+      `;
+      const STAND_IN_URL = `data:text/javascript;charset=utf-8,${encodeURIComponent(standIn)}`;
+
+      const settings = {
+        low_stock_threshold: 3,
+        add_to_cart_button_text: 'Buy now',
+        product_url: null,
+        analytics: false,
+        theme: {
+          tokens: { 'primary-color': '#0a7d5a', 'font-family': 'a</script><b>\u2028b' },
+          custom_css: '</style><script>alert(1)</script>\u2029',
+        },
+      };
+
+      const render = async (storeSettings: object | null) => {
+        const element = await create(STAND_IN_URL);
+        element.storeSettings = storeSettings;
+        await selectItemsForm(element, [mug]);
+        return element;
+      };
+
+      const readFrameLog = (element: Builder) => {
+        return new Promise<any[]>(resolve => {
+          const iframe = element.renderRoot.querySelector<HTMLIFrameElement>('#itemsFormPreview')!;
+          const listener = (evt: MessageEvent) => {
+            if (evt.source !== iframe.contentWindow || evt.data?.type !== 'stand-in-log') return;
+            window.removeEventListener('message', listener);
+            resolve(evt.data.log);
+          };
+          window.addEventListener('message', listener);
+          iframe.srcdoc = iframe.srcdoc;
+        });
+      };
+
+      it('has a non-attribute property "storeSettings" defaulting to null', () => {
+        expect(new Builder()).to.have.property('storeSettings', null);
+        expect(Builder).to.have.nested.property('properties.storeSettings.attribute', false);
+      });
+
+      it('leaves the preview without a settings script when storeSettings is null', async () => {
+        const element = await render(null);
+        const iframe = element.renderRoot.querySelector('#itemsFormPreview')!;
+        expect(iframe.getAttribute('srcdoc')).to.not.include('CustomEvent');
+        expect(await readFrameLog(element)).to.deep.equal([['connected']]);
+      });
+
+      it('gives the preview the settings for the snippet store before the items form connects', async () => {
+        const element = await render(settings);
+        const iframe = element.renderRoot.querySelector('#itemsFormPreview')!;
+        expect(iframe.getAttribute('srcdoc')).to.include('foxy-product-settings');
+        expect(iframe.getAttribute('sandbox')).to.not.include('allow-same-origin');
+
+        const log = await readFrameLog(element);
+        expect(log).to.deep.equal([
+          ['event', { store: 'acme.foxycart.com', settings }],
+          ['connected'],
+        ]);
+      });
+
+      it('escapes the settings so no value can end the script', async () => {
+        const element = await render(settings);
+        const srcdoc = element.renderRoot
+          .querySelector('#itemsFormPreview')!
+          .getAttribute('srcdoc')!;
+        expect(srcdoc).to.include('\\u003c/script>');
+        expect(srcdoc).to.not.include('\u2028');
+        expect(srcdoc).to.not.include('\u2029');
+        expect(srcdoc).to.not.include('alert(1)</script>');
+        // The snippet's script, the settings script and the height script: no more.
+        expect(srcdoc.match(/<\/script>/g)).to.have.length(3);
+      });
     });
 
     it('maps checkout and optional item fields', async () => {

@@ -72,6 +72,31 @@ const itemsFormHeightScript = `<script>
   if (typeof ResizeObserver === 'function') new ResizeObserver(post).observe(document.documentElement);
 </script>`;
 
+// JSON that can sit inside an inline script: `<` could close the script or open a comment, and
+// U+2028/U+2029 end a line in older JavaScript string literals.
+function toScriptJson(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+// The preview frame has an opaque origin and can't request the store's settings itself. The
+// markup stays in a template until the items form script has loaded (so its settings listener
+// exists) and the settings are handed over, because the items form requests them as soon as
+// it connects.
+function itemsFormPreviewBody(snippet: string, script: string, store: string, settings: object) {
+  const detail = toScriptJson({ store, settings });
+  return `<template id="snippet">${snippet}</template>
+<script type="module">
+  try {
+    await import(${toScriptJson(script)});
+  } catch {}
+  dispatchEvent(new CustomEvent('foxy-product-settings', { detail: ${detail} }));
+  document.body.prepend(document.getElementById('snippet').content);
+</script>`;
+}
+
 /**
  * WARNING: this element is marked as experimental and is subject to change in future releases.
  * We will not be maintaining backwards compatibility for elements in the experimental namespace.
@@ -90,6 +115,7 @@ export class ExperimentalAddToCartBuilder extends Base<Data> {
       itemsFormScript: { attribute: 'items-form-script' },
       localeCodes: { attribute: 'locale-codes' },
       store: {},
+      storeSettings: { attribute: false },
       __outputType: { attribute: false },
       __previousUnsignedCode: { attribute: false },
       __previousSignedCode: { attribute: false },
@@ -115,6 +141,12 @@ export class ExperimentalAddToCartBuilder extends Base<Data> {
 
   /** URL of the store this add-to-cart code is created for. */
   store: string | null = null;
+
+  /**
+   * What the store's public product settings endpoint serves. When set, the items form preview is
+   * given it instead of requesting it, since a sandboxed frame can't reach the store's catalog.
+   */
+  storeSettings: object | null = null;
 
   private readonly __signingSeparator = `--${Date.now()}${(Math.random() * 100000).toFixed(0)}--`;
 
@@ -217,6 +249,15 @@ export class ExperimentalAddToCartBuilder extends Base<Data> {
     const addToCartCode = this.__getAddToCartCode();
     const isItemsForm = !!this.itemsFormScript && this.__outputType === 'items-form';
     const itemsFormCode = isItemsForm ? this.__getItemsFormCode() : null;
+    const itemsFormPreviewHtml =
+      itemsFormCode && this.storeSettings && this.itemsFormScript
+        ? itemsFormPreviewBody(
+            itemsFormCode.snippet,
+            this.itemsFormScript,
+            itemsFormCode.store,
+            this.storeSettings
+          )
+        : itemsFormCode?.snippet ?? '';
     const previewError = itemsFormCode ? itemsFormCode.error : addToCartCode.formHTMLError;
     const previewCode = itemsFormCode ? itemsFormCode.snippet : addToCartCode.formHTML;
     const isSigning = !isItemsForm && this.__signingState !== 'idle';
@@ -313,7 +354,7 @@ export class ExperimentalAddToCartBuilder extends Base<Data> {
                           <iframe
                             id="itemsFormPreview"
                             sandbox="allow-scripts allow-forms allow-popups"
-                            srcdoc="${itemsFormPageCSS}${itemsFormCode.snippet}${itemsFormHeightScript}"
+                            srcdoc="${itemsFormPageCSS}${itemsFormPreviewHtml}${itemsFormHeightScript}"
                             style="margin: calc(-1 * (0.625em + (var(--lumo-border-radius) / 4) - 1px))"
                             class="flex-1 transition-all filter"
                           >
@@ -961,11 +1002,14 @@ export class ExperimentalAddToCartBuilder extends Base<Data> {
     return output;
   }
 
-  private __getItemsFormCode(): { snippet: string; error: string | null } {
+  private __getItemsFormCode(): { snippet: string; store: string; error: string | null } {
     try {
-      return { snippet: this.__getItemsFormSnippet(), error: null };
+      const snippet = this.__getItemsFormSnippet();
+      const host = new URL(this.__resolvedCartUrl!).host;
+      // The items form follows the theme of its store with `.foxycart.com` added to a bare name.
+      return { snippet, store: host.includes('.') ? host : `${host}.foxycart.com`, error: null };
     } catch (err) {
-      return { snippet: '', error: err.message };
+      return { snippet: '', store: '', error: err.message };
     }
   }
 
@@ -1018,7 +1062,7 @@ export class ExperimentalAddToCartBuilder extends Base<Data> {
     let output = `<script type="module" src="${escapeAttributeValue(
       this.itemsFormScript
     )}"></script>`;
-    output += `\n<foxy-items-form${attr('store', host)}${attr(
+    output += `\n<foxy-items-form store-theme${attr('store', host)}${attr(
       'currency',
       currencyCode.toLowerCase()
     )}${attr('cart', cart)}>`;
