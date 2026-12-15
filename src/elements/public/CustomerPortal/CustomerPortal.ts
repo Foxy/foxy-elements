@@ -5,9 +5,12 @@ import { CustomerApi } from '../CustomerApi/CustomerApi';
 import { ThemeableMixin } from '../../../mixins/themeable';
 import { TranslatableMixin } from '../../../mixins/translatable';
 import { TransactionsTable } from '../TransactionsTable/TransactionsTable';
+import { NucleonElement } from '../NucleonElement/NucleonElement';
 import { UpdateEvent } from '../NucleonElement/UpdateEvent';
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { backdropStyles } from '../../../utils/lumo-part-styles';
+import { applyStoreTheme } from '../../storefront/lib/storeTheme';
+import { parseStoreTheme } from '../../storefront/lib/storeTheme';
 
 export class CustomerPortal extends TranslatableMixin(
   ThemeableMixin(CustomerApi),
@@ -28,6 +31,7 @@ export class CustomerPortal extends TranslatableMixin(
       skipPasswordReset: { type: Boolean, attribute: 'skip-password-reset' },
       embedUrl: { attribute: 'embed-url' },
       group: { type: String },
+      storeTheme: { type: Boolean, attribute: 'store-theme', noAccessor: true },
     };
   }
 
@@ -64,6 +68,28 @@ export class CustomerPortal extends TranslatableMixin(
   /** Rumour group. Elements in different groups will not share updates. Empty by default. */
   group = '';
 
+  /**
+   * When set, the portal applies the theme its store saved to the page, the
+   * same theme the storefront elements apply with this attribute. It comes
+   * with the portal's settings, so it costs no extra request.
+   */
+  get storeTheme(): boolean {
+    return this.hasAttribute('store-theme');
+  }
+
+  set storeTheme(value: boolean) {
+    this.toggleAttribute('store-theme', !!value);
+  }
+
+  attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
+    super.attributeChangedCallback(name, oldValue, value);
+    if (name === 'store-theme' && value !== null) {
+      // Added after the settings loaded: the views have them already.
+      const view = this.renderRoot?.firstElementChild;
+      if (view instanceof NucleonElement) this.__applyTheme(view.data);
+    }
+  }
+
   render(): TemplateResult {
     let settingsHref: URL | undefined;
 
@@ -92,6 +118,7 @@ export class CustomerPortal extends TranslatableMixin(
               class="h-full"
               infer=""
               href=${ifDefined(settingsHref?.toString())}
+              @update=${this.__handleSettingsUpdate}
               .transactionsTableColumns=${this.transactionsTableColumns}
             >
             </foxy-internal-customer-portal-logged-in-view>
@@ -101,6 +128,7 @@ export class CustomerPortal extends TranslatableMixin(
             class="h-full"
             infer=""
             href=${ifDefined(settingsHref?.toString())}
+            @update=${this.__handleSettingsUpdate}
             @password=${(evt: CustomEvent<string | null>) => {
               this.#temporaryPassword = evt.detail;
             }}
@@ -114,6 +142,21 @@ export class CustomerPortal extends TranslatableMixin(
     const isLoggedIn = this.api.storage.getItem(API.SESSION) !== null;
     if (isLoggedIn && (this.skipPasswordReset || !this.api.usesTemporaryPassword)) {
       this.#temporaryPassword = null;
+    }
+  }
+
+  private __handleSettingsUpdate(evt: Event) {
+    if (evt.target instanceof NucleonElement) this.__applyTheme(evt.target.data);
+  }
+
+  private __applyTheme(settings: unknown) {
+    // Settings that arrive after the portal left the page are not for it to apply.
+    if (!this.storeTheme || !this.isConnected || !settings || typeof settings !== 'object') return;
+    try {
+      const host = new URL(this.base).host;
+      applyStoreTheme(host, parseStoreTheme((settings as { theme?: unknown }).theme));
+    } catch {
+      // A base that isn't a URL names no store.
     }
   }
 

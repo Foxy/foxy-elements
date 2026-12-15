@@ -10,6 +10,8 @@ import * as misconfigured from './test/misconfigured.test';
 import { DonationSubmitEvent } from './DonationSubmitEvent';
 import { getRefs } from '../../../utils/test-utils';
 import { Refs } from './test/types';
+import { FIXTURE_STORE, stubCatalog } from '../../storefront/lib/fixtures';
+import type { CatalogStub } from '../../storefront/lib/fixtures';
 
 customElements.define('foxy-donation', Donation);
 
@@ -229,5 +231,122 @@ describe('foxy-donation part tokens', () => {
 
     const themed = await render('--lumo-price-text-color: rgb(7, 8, 9)');
     expect(css(themed.choice.querySelector('.choice-label')!).color).to.equal('rgb(7, 8, 9)');
+  });
+
+  describe('store theme', () => {
+    let stub: CatalogStub;
+    let settingsRequests: string[];
+    const realFetch = window.fetch;
+    const themeStyle = () => document.head.querySelector('style[data-foxy-store-theme]');
+    const attributes = 'currency="usd" amount="25" name="Donation"';
+
+    beforeEach(() => {
+      stub = stubCatalog();
+      stub.look = { theme: { tokens: { 'primary-color': '#0057d9' }, custom_css: null } };
+      settingsRequests = [];
+      const stubbed = window.fetch;
+      window.fetch = (input, init) => {
+        const url = String(input);
+        if (!url.endsWith('/s/products/store/settings')) return stubbed(input, init);
+        settingsRequests.push(url);
+        return url.includes(FIXTURE_STORE)
+          ? stubbed(input, init)
+          : Promise.resolve(new Response('{}'));
+      };
+    });
+
+    afterEach(() => {
+      stub.restore();
+      window.fetch = realFetch;
+    });
+
+    const settle = () => new Promise(resolve => setTimeout(resolve, 50));
+
+    it('has a reflected boolean property "storeTheme"', async () => {
+      expect(Donation).to.have.deep.nested.property('properties.storeTheme', {
+        type: Boolean,
+        attribute: 'store-theme',
+        noAccessor: true,
+      });
+      const element = new Donation();
+      expect(element.storeTheme).to.be.false;
+      element.storeTheme = true;
+      expect(element.hasAttribute('store-theme')).to.be.true;
+      element.removeAttribute('store-theme');
+      expect(element.storeTheme).to.be.false;
+    });
+
+    it('asks for nothing and applies nothing without store-theme', async () => {
+      await fixture<Donation>(`<foxy-donation store="demo-goods" ${attributes}></foxy-donation>`);
+      await settle();
+      expect(settingsRequests).to.have.length(0);
+      expect(themeStyle()).to.be.null;
+    });
+
+    it('applies the theme of a bare store name with store-theme', async () => {
+      await fixture<Donation>(
+        `<foxy-donation store-theme store="demo-goods" ${attributes}></foxy-donation>`
+      );
+      await settle();
+      expect(settingsRequests).to.deep.equal([
+        `https://${FIXTURE_STORE}/s/products/store/settings`,
+      ]);
+      expect(document.head.querySelectorAll('style[data-foxy-store-theme]')).to.have.length(1);
+      expect(themeStyle()).to.have.attribute('data-foxy-store-theme', FIXTURE_STORE);
+    });
+
+    it('applies the theme of a store domain with store-theme', async () => {
+      await fixture<Donation>(
+        `<foxy-donation store-theme store="${FIXTURE_STORE}" ${attributes}></foxy-donation>`
+      );
+      await settle();
+      expect(settingsRequests).to.have.length(1);
+      expect(themeStyle()).to.exist;
+    });
+
+    it('follows the theme once store-theme is added later', async () => {
+      const element = await fixture<Donation>(
+        `<foxy-donation store="demo-goods" ${attributes}></foxy-donation>`
+      );
+      await settle();
+      expect(themeStyle()).to.be.null;
+      element.storeTheme = true;
+      await settle();
+      expect(themeStyle()).to.exist;
+    });
+
+    it('stops following when disconnected, and follows again when reconnected', async () => {
+      const element = await fixture<Donation>(
+        `<foxy-donation store-theme store="demo-goods" ${attributes}></foxy-donation>`
+      );
+      await settle();
+      const parent = element.parentElement!;
+      element.remove();
+      themeStyle()?.remove();
+      window.dispatchEvent(
+        new CustomEvent('foxy-product-settings', {
+          detail: {
+            store: FIXTURE_STORE,
+            settings: { theme: { tokens: { 'primary-color': '#112233' }, custom_css: null } },
+          },
+        })
+      );
+      expect(themeStyle()).to.be.null;
+      parent.append(element);
+      await settle();
+      expect(themeStyle()).to.exist;
+    });
+
+    it('follows the new store when the store changes', async () => {
+      const element = await fixture<Donation>(
+        `<foxy-donation store-theme store="demo-goods" ${attributes}></foxy-donation>`
+      );
+      await settle();
+      element.store = 'other-store';
+      await settle();
+      expect(settingsRequests).to.include(
+        'https://other-store.foxycart.com/s/products/store/settings'
+      );
+    });
   });
 });

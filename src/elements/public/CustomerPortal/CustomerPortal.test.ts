@@ -1,6 +1,6 @@
 import './index';
 
-import { expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 
 import { API } from '@foxy.io/sdk/customer';
 import { CustomerApi } from '../CustomerApi';
@@ -9,7 +9,9 @@ import { TransactionsTable } from '../TransactionsTable/TransactionsTable';
 import { InternalCustomerPortalLoggedInView } from './InternalCustomerPortalLoggedInView';
 import { InternalCustomerPortalLoggedOutView } from './InternalCustomerPortalLoggedOutView';
 import { InternalCustomerPortalPasswordResetView } from './InternalCustomerPortalPasswordResetView';
+import { FetchEvent } from '../NucleonElement/FetchEvent';
 import { UpdateEvent } from '../NucleonElement/UpdateEvent';
+import { getTestData } from '../../../testgen/getTestData';
 
 describe('CustomerPortal', () => {
   before(() => localStorage.clear());
@@ -252,4 +254,116 @@ describe('CustomerPortal part tokens', () => {
       expect((await render(`${token}: ${value}`))[prop]).to.equal(value);
     });
   }
+});
+
+describe('CustomerPortal store theme', () => {
+  const realFetch = window.fetch;
+  const themeStyle = () => document.head.querySelector('style[data-foxy-store-theme]');
+  const settle = () => new Promise(resolve => setTimeout(resolve, 100));
+  let requests: string[];
+  let answer: (evt: FetchEvent) => void;
+
+  const mount = async (storeTheme: boolean) => {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div @fetch=${(evt: FetchEvent) => answer(evt)}>
+        <foxy-customer-portal ?store-theme=${storeTheme} base="https://demo.api/portal/">
+        </foxy-customer-portal>
+      </div>
+    `);
+    return wrapper.firstElementChild as CustomerPortal;
+  };
+
+  beforeEach(async () => {
+    localStorage.clear();
+    requests = [];
+    const settings = {
+      ...(await getTestData<Record<string, unknown>>('./portal/customer_portal_settings')),
+      theme: { tokens: { 'primary-color': '#0057d9' }, custom_css: null },
+    };
+    window.fetch = async (input, init) => {
+      requests.push(String(input instanceof Request ? input.url : input));
+      return realFetch(input, init);
+    };
+    answer = (evt: FetchEvent) => {
+      const url = new URL(evt.request.url);
+      requests.push(url.pathname);
+      const respond = (body: unknown, status = 200) =>
+        evt.respondWith(
+          Promise.resolve(
+            new Response(JSON.stringify(body), {
+              status,
+              headers: { 'Content-Type': 'application/json' },
+            })
+          )
+        );
+      if (url.pathname === '/portal/customer_portal_settings') respond(settings);
+      else respond({ message: 'Not found.' }, 404);
+      evt.preventDefault();
+    };
+  });
+
+  afterEach(() => {
+    window.fetch = realFetch;
+    localStorage.clear();
+    document.querySelectorAll('style[data-foxy-store-theme]').forEach(style => style.remove());
+  });
+
+  const signIn = () =>
+    localStorage.setItem(
+      API.SESSION,
+      JSON.stringify({
+        force_password_reset: false,
+        session_token: 'dasjhf348tuhrgskjfhw48ourowi4rshajdhf',
+        expires_in: 2419200,
+        jwt: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.Et9HFtf9R3GEMA0IICOfFMVXY7kkTX1wr4qCyhIf58U',
+      })
+    );
+
+  it('has a reflected boolean property "storeTheme"', () => {
+    expect(CustomerPortal).to.have.deep.nested.property('properties.storeTheme', {
+      type: Boolean,
+      attribute: 'store-theme',
+      noAccessor: true,
+    });
+    const element = new CustomerPortal();
+    expect(element.storeTheme).to.be.false;
+    element.storeTheme = true;
+    expect(element.hasAttribute('store-theme')).to.be.true;
+    element.removeAttribute('store-theme');
+    expect(element.storeTheme).to.be.false;
+  });
+
+  it('applies nothing without store-theme', async () => {
+    await mount(false);
+    await settle();
+    expect(requests).to.include('/portal/customer_portal_settings');
+    expect(requests.filter(path => path.includes('/s/products'))).to.have.length(0);
+    expect(themeStyle()).to.be.null;
+  });
+
+  it('applies the theme from the settings while signed out', async () => {
+    await mount(true);
+    await waitUntil(() => !!themeStyle(), 'theme was not applied', { timeout: 3000 });
+    expect(themeStyle()).to.have.attribute('data-foxy-store-theme', 'demo.api');
+    expect(requests.filter(path => path.includes('/s/products'))).to.have.length(0);
+  });
+
+  it('applies the theme from the settings while signed in', async () => {
+    signIn();
+    const element = await mount(true);
+    expect(element.renderRoot.firstElementChild?.localName).to.equal(
+      'foxy-internal-customer-portal-logged-in-view'
+    );
+    await waitUntil(() => !!themeStyle(), 'theme was not applied', { timeout: 3000 });
+    expect(themeStyle()).to.have.attribute('data-foxy-store-theme', 'demo.api');
+    expect(requests.filter(path => path.includes('/s/products'))).to.have.length(0);
+  });
+
+  it('applies the theme when store-theme is added after the settings loaded', async () => {
+    const element = await mount(false);
+    await settle();
+    expect(themeStyle()).to.be.null;
+    element.storeTheme = true;
+    await waitUntil(() => !!themeStyle(), 'theme was not applied', { timeout: 3000 });
+  });
 });

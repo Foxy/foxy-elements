@@ -10,6 +10,7 @@ import { CheckboxChangeEvent, ChoiceChangeEvent, DropdownChangeEvent } from '../
 import { Checkbox, Choice, Dropdown, ErrorScreen, Group, I18N } from '../../private/index';
 import { DonationChangeEvent } from './DonationChangeEvent';
 import { DonationSubmitEvent } from './DonationSubmitEvent';
+import { StoreThemeFollower, storeHost } from '../../storefront/lib/StoreThemeFollower';
 
 declare global {
   interface Window {
@@ -78,6 +79,7 @@ export class Donation extends Translatable {
       anonymous: { reflect: true, type: Boolean },
       image: { type: String },
       store: { type: String },
+      storeTheme: { type: Boolean, attribute: 'store-theme', noAccessor: true },
       name: { type: String },
       code: { type: String },
       url: { type: String },
@@ -119,6 +121,18 @@ export class Donation extends Translatable {
    * **Example:** `"foxy-demo"`
    */
   public store: null | string = null;
+
+  /**
+   * When set, the form loads the store's theme and applies it to the page,
+   * the same theme the storefront elements apply with this attribute.
+   */
+  public get storeTheme(): boolean {
+    return this.hasAttribute('store-theme');
+  }
+
+  public set storeTheme(value: boolean) {
+    this.toggleAttribute('store-theme', !!value);
+  }
 
   /**
    * **Required** product name for this donation. This will show up in the cart when this form is submitted.
@@ -275,7 +289,7 @@ export class Donation extends Translatable {
       `;
     }
 
-    const domain = this.store.includes('.') ? this.store : `${this.store}.foxycart.com`;
+    const domain = storeHost(this.store);
 
     return html`
       <form
@@ -417,8 +431,16 @@ export class Donation extends Translatable {
     `;
   }
 
+  private __themeFollower = new StoreThemeFollower(this);
+
+  attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
+    super.attributeChangedCallback(name, oldValue, value);
+    if (name === 'store-theme') this.__themeFollower.update(this.store, this.storeTheme);
+  }
+
   connectedCallback(): void {
     super.connectedCallback();
+    this.__themeFollower.update(this.store, this.storeTheme);
     if (!window.FC?.settings?.session_id && this.__fcSessionPollInterval === null) {
       this.__fcSessionPollInterval = window.setInterval(() => {
         if (window.FC?.settings?.session_id) {
@@ -432,9 +454,11 @@ export class Donation extends Translatable {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     clearInterval(this.__fcSessionPollInterval ?? void 0);
+    this.__themeFollower.stop();
   }
 
-  public updated(): void {
+  public updated(changedProperties?: Map<PropertyKey, unknown>): void {
+    if (changedProperties?.has('store')) this.__themeFollower.update(this.store, this.storeTheme);
     this.dispatchEvent(new DonationChangeEvent(this.__data));
   }
 
