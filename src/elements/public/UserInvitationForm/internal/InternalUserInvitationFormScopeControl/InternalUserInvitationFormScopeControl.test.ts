@@ -363,7 +363,7 @@ describe('custom matrix', () => {
     setLevel(element, 'customers', 'full');
 
     // A new invitation's first edit also starts Stores at Read-only (see "stores row on a new
-    // invitation" below).
+    // invitation").
     expect(written).to.equal('customers_read customers_write stores_read');
   });
 
@@ -612,11 +612,10 @@ describe('custom matrix', () => {
     expect(levelsFor(element, 'customers')).to.deep.equal(['none', 'read', 'full']);
   });
 
-  // This isn't just a legacy/API-import edge case -- it's the default state of every brand new
-  // invitation, since nothing grants `stores_*` until an admin explicitly sets this row (this
-  // is exactly what the browser check saw: the playground story renders "None" here out of the
-  // box). `none` is no longer offerable, so the row's value would sit outside its own option
-  // list and render blank unless the current value is always included.
+  // An invitation created through the API, or before this row was narrowed, can hold no
+  // `stores_*` tokens at all. (A new invitation starts at Read-only instead; see "stores row on
+  // a new invitation" below.) `none` is no longer offerable, so the row's value would sit
+  // outside its own option list and render blank unless the current value is always included.
   it('still shows a stores level of none when the invitation has no stores scope', async () => {
     const element = await control('store_full_access', 'customers_read');
 
@@ -631,6 +630,12 @@ describe('custom matrix', () => {
   // implies the lock. `canGrantLevel` returns `true` unconditionally for `none` (see
   // `invitation-scope.ts`), and `__hasUnreachableGrant` calls it directly rather than going
   // through this row's narrowed `offerable` list, so this new case must not trip the lock.
+  it('does not lock the control merely because the stores row is at its mismatched-but-grantable none', async () => {
+    const element = await control('store_full_access', 'customers_read');
+    await presetControl(element)?.updateComplete;
+    expect(presetControl(element)?.readonly).to.be.false;
+  });
+
   // A user without `stores_read` can sign in to a store but can't open it in the admin, so a
   // new custom invitation must not quietly start from Stores at None.
   describe('stores row on a new invitation', () => {
@@ -643,14 +648,24 @@ describe('custom matrix', () => {
       return { element, written: () => written as string };
     };
 
-    it('starts Stores at Read-only when Custom is picked', async () => {
+    it('shows Stores at Read-only when Custom is picked, without writing a scope yet', async () => {
       const { element, written } = await newControl('store_full_access');
 
       await selectCustom(element);
       await element.updateComplete;
       await levelControl(element, 'stores')?.updateComplete;
 
-      expect(written()).to.equal('stores_read');
+      // Nothing is written until a row changes, so an untouched matrix still fails validation.
+      expect(written()).to.equal('');
+      expect(levelSelect(element, 'stores')?.value).to.equal('read');
+    });
+
+    it('shows Stores at Read-only before the first edit when Custom is the only option', async () => {
+      const { element, written } = await newControl('stores_read transactions_read');
+      await levelControl(element, 'stores')?.updateComplete;
+
+      expect(presetControl(element)).to.not.exist;
+      expect(written()).to.equal('');
       expect(levelSelect(element, 'stores')?.value).to.equal('read');
     });
 
@@ -701,12 +716,6 @@ describe('custom matrix', () => {
 
       expect(parseScope(written as string).levels.stores).to.equal('none');
     });
-  });
-
-  it('does not lock the control merely because the stores row is at its mismatched-but-grantable none', async () => {
-    const element = await control('store_full_access', 'customers_read');
-    await presetControl(element)?.updateComplete;
-    expect(presetControl(element)?.readonly).to.be.false;
   });
 });
 

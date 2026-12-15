@@ -139,7 +139,8 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
   }
 
   renderControl(): TemplateResult {
-    const selection = parseScope(this.__scope);
+    // Seeded for display too, so the Stores row shows what the first edit will write.
+    const selection = this.__seedStores(parseScope(this.__scope));
     const grantable = getGrantable(this.granterScope ?? void 0);
     const currentPreset = this.__preset(selection);
     // A role parses as `custom`, so the matrix stays open; only the select shows its name.
@@ -328,9 +329,11 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
     // without it a user cannot load the store page or the store picker, so "no store access"
     // is not a real choice for this row going forward: this row's own select can only ever be
     // set to `read` or `full` from here on. This narrows what a user can newly *choose*, not
-    // what a scope string already contains -- an invitation whose stores row has simply never
-    // been touched (imported via the API, or edited only through a different row) still
-    // parses `stores` as `none` and is written that way; see `mismatchedLevel` below for how
+    // what a scope string already contains -- an existing invitation without `stores_*` tokens
+    // (created through the API or before this row was narrowed, even if later edited through a
+    // different row) still parses `stores` as `none` and is written that way. A new invitation
+    // never gets here at `none` when the granter can grant Stores: `__seedStores` starts it at
+    // `read`. See `mismatchedLevel` below for how
     // that value stays displayable without being treated as an unreachable grant.
     const offerable: Level[] = collection === 'stores' ? ['read', 'full'] : allLevels;
     const available = offerable.filter(level => canGrantLevel(grantable, collection, level));
@@ -514,6 +517,9 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
    * a store it can't show. Only an empty scope is seeded: an existing invitation, or one the
    * admin has already edited, keeps whatever its Stores row holds. Returns the selection
    * unchanged when there is nothing to seed, or when the granter can't grant Stores.
+   *
+   * Applied when rendering and on the first row or resend edit, never on picking Custom alone,
+   * so an untouched Custom matrix still fails the form's "choose a permission" check.
    */
   private __seedStores(selection: Selection): Selection {
     if (this.__scope?.trim()) return selection;
@@ -548,12 +554,7 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
     // `store_full_access` behind rows that all read None would save a full-access invitation.
     if (preset === 'custom') {
       const selection = parseScope(this.__scope);
-
-      if (selection.preset !== 'store') {
-        const seeded = this.__seedStores(selection);
-        if (seeded !== selection) this._value = serializeScope({ ...seeded, preset: 'custom' });
-        return;
-      }
+      if (selection.preset !== 'store') return;
 
       COLLECTIONS.forEach(collection => (selection.levels[collection] = 'full'));
       this._value = serializeScope({ ...selection, preset: 'custom' });
