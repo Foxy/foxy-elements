@@ -19,8 +19,11 @@ export interface StoreLook {
   productUrl: string | null;
   /** Whether the elements report to the page's Google Analytics. */
   analytics: boolean;
-  /** Applied only by an element that has `store-theme`. */
-  theme: StoreTheme;
+  /**
+   * Applied only by an element that has `store-theme`. `null` when the request
+   * failed: the theme in the head may be another element's, so it is left as is.
+   */
+  theme: StoreTheme | null;
 }
 
 export const DEFAULT_LOOK: StoreLook = {
@@ -30,6 +33,8 @@ export const DEFAULT_LOOK: StoreLook = {
   analytics: false,
   theme: EMPTY_STORE_THEME,
 };
+
+const UNREAD_LOOK: StoreLook = { ...DEFAULT_LOOK, theme: null };
 
 const FONT_STACKS = {
   system: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
@@ -71,14 +76,14 @@ const lookCache = new Map<string, Promise<StoreLook>>();
 
 /**
  * The store's look, fetched once per store per page and shared by every
- * element. Never rejects: a store that can't be read gets the defaults.
+ * element. Never rejects: a store that can't be read gets the defaults, and no theme.
  */
 export function fetchLook(store: string): Promise<StoreLook> {
   let request = lookCache.get(store);
   if (!request) {
     request = getJson<unknown>(lookUrl(store)).then(parseLook, (error: unknown) => {
       console.warn(error);
-      return DEFAULT_LOOK;
+      return UNREAD_LOOK;
     });
     lookCache.set(store, request);
   }
@@ -125,10 +130,12 @@ export function followStoreTheme(element: HTMLElement, store: string): () => voi
   const request = fetchLook(store);
   void request.then(look => {
     // Settings the page gave in the meantime are newer than the request's.
-    if (element.isConnected && fetchLook(store) === request) applyStoreTheme(store, look.theme);
+    if (element.isConnected && fetchLook(store) === request && look.theme) {
+      applyStoreTheme(store, look.theme);
+    }
   });
   return watchLook((changed, look) => {
-    if (changed === store && element.isConnected) applyStoreTheme(store, look.theme);
+    if (changed === store && element.isConnected && look.theme) applyStoreTheme(store, look.theme);
   });
 }
 
@@ -197,7 +204,7 @@ function writeVariables(element: HTMLElement): void {
  * store's to set; see `syncLookAttributes`.
  */
 export function applyLook(element: HTMLElement, store: string, look: StoreLook): void {
-  if (element.hasAttribute('store-theme')) applyStoreTheme(store, look.theme);
+  if (look.theme && element.hasAttribute('store-theme')) applyStoreTheme(store, look.theme);
 }
 
 /** Attributes that set the look for one element. */

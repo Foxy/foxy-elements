@@ -9,8 +9,7 @@ import { NucleonElement } from '../NucleonElement/NucleonElement';
 import { UpdateEvent } from '../NucleonElement/UpdateEvent';
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { backdropStyles } from '../../../utils/lumo-part-styles';
-import { applyStoreTheme } from '../../storefront/lib/storeTheme';
-import { parseStoreTheme } from '../../storefront/lib/storeTheme';
+import { applyStoreTheme, parseStoreTheme } from '../../storefront/lib/storeTheme';
 
 export class CustomerPortal extends TranslatableMixin(
   ThemeableMixin(CustomerApi),

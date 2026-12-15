@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing';
+import { stub as sinonStub } from 'sinon';
 import type { Foxy2Global } from './catalog';
 import { fetchProduct, fetchProducts, resolveStoreDomain } from './catalog';
 import {
@@ -20,6 +21,7 @@ import {
   quantityBounds,
 } from './choices';
 import {
+  applyFetchedLook,
   applyLook,
   DEFAULT_LOOK,
   fetchLook,
@@ -679,6 +681,60 @@ describe('the store theme in the head', () => {
       })
     );
     expect(styles()[0].textContent).to.contain('#0b5d3b');
+  });
+
+  describe('when the settings request fails', () => {
+    const settle = () => new Promise(resolve => setTimeout(resolve, 20));
+    const failWith = (respond: () => Promise<Response>) => {
+      stub = stubCatalog();
+      const realFetch = window.fetch;
+      window.fetch = (input, init) =>
+        String(input instanceof Request ? input.url : input).endsWith('/s/products/store/settings')
+          ? respond()
+          : realFetch(input, init);
+    };
+
+    const failures: [string, () => Promise<Response>][] = [
+      ['is blocked', () => Promise.reject(new TypeError('Failed to fetch'))],
+      ['answers 500', () => Promise.resolve(new Response('{}', { status: 500 }))],
+    ];
+
+    for (const [name, respond] of failures) {
+      it(`keeps the style another element wrote when it ${name}`, async () => {
+        const warn = sinonStub(console, 'warn');
+        try {
+          failWith(respond);
+          applyStoreTheme(FIXTURE_STORE, theme);
+          const element = document.createElement('div');
+          element.setAttribute('store-theme', '');
+          document.body.append(element);
+
+          const stop = followStoreTheme(element, FIXTURE_STORE);
+          applyFetchedLook(element, FIXTURE_STORE);
+          await settle();
+
+          expect(styles().length).to.equal(1);
+          expect(styles()[0]?.textContent ?? '').to.contain('--lumo-primary-color: #C9A66B');
+          stop();
+          element.remove();
+        } finally {
+          warn.restore();
+        }
+      });
+    }
+
+    it('still gives the element the default look', async () => {
+      const warn = sinonStub(console, 'warn');
+      try {
+        failWith(() => Promise.resolve(new Response('{}', { status: 500 })));
+        const look = await fetchLook(FIXTURE_STORE);
+        expect(look.theme === null).to.equal(true);
+        expect(look.lowStockThreshold).to.equal(DEFAULT_LOOK.lowStockThreshold);
+        expect(look.addToCartButtonText).to.be.null;
+      } finally {
+        warn.restore();
+      }
+    });
   });
 });
 
