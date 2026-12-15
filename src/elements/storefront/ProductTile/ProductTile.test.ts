@@ -173,6 +173,24 @@ describe('foxy-product-tile', () => {
     expect(root(element).querySelector('.foxy-product-button')).to.be.null;
   });
 
+  it('shows the default add button text without a label', async () => {
+    const element = await mount(`sku="MUG-ENM-WHT" href="/shop/{sku}"`);
+    expect(action(element)?.textContent?.trim()).to.equal('Add to cart');
+  });
+
+  it('shows the label as the add button text', async () => {
+    const element = await mount(`sku="MUG-ENM-WHT" href="/shop/{sku}" label="Add to bag"`);
+    expect(action(element)?.textContent?.trim()).to.equal('Add to bag');
+  });
+
+  it('updates the add button text when the label changes after render', async () => {
+    const element = await mount(`sku="MUG-ENM-WHT" href="/shop/{sku}"`);
+    element.setAttribute('label', 'Add to bag');
+    await until(() => action(element)?.textContent?.trim() === 'Add to bag');
+    element.removeAttribute('label');
+    await until(() => action(element)?.textContent?.trim() === 'Add to cart');
+  });
+
   it('writes no Product JSON-LD, anywhere', async () => {
     const element = await mount(`sku="TEE-ORG" href="https://shop.example.com/p/{sku}"`);
     expect(jsonLdBlocks(element)).to.deep.equal([]);
@@ -247,10 +265,12 @@ describe('foxy-product-tile', () => {
     element.sku = 'MUG-ENM-WHT';
     element.href = '/shop/{sku}';
     element.quickAdd = 'never';
+    element.label = 'Add to bag';
     element.headingLevel = 2;
     expect(element.getAttribute('sku')).to.equal('MUG-ENM-WHT');
     expect(element.getAttribute('href')).to.equal('/shop/{sku}');
     expect(element.getAttribute('quick-add')).to.equal('never');
+    expect(element.getAttribute('label')).to.equal('Add to bag');
     expect(element.getAttribute('heading-level')).to.equal('2');
   });
 });

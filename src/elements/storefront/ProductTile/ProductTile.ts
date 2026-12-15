@@ -43,7 +43,7 @@ registerMessages(NS, [
  */
 export class ProductTile extends ProductElement {
   static get storefrontAttributes(): string[] {
-    return [...super.storefrontAttributes, 'href', 'quick-add', 'heading-level'];
+    return [...super.storefrontAttributes, 'href', 'quick-add', 'label', 'heading-level'];
   }
 
   static get styles(): CSSResultArray {
@@ -74,6 +74,15 @@ export class ProductTile extends ProductElement {
 
   set quickAdd(value: 'auto' | 'never') {
     this.setAttribute('quick-add', value);
+  }
+
+  /** The add button's text. Unset, the translated default. */
+  get label(): string {
+    return this.getAttribute('label') ?? '';
+  }
+
+  set label(value: string) {
+    this.setAttribute('label', value);
   }
 
   /** The name's heading level, 1–6. Default 3. */
@@ -249,7 +258,7 @@ export class ProductTile extends ProductElement {
       href=${addToCartHref(store, product.sku)}
       rel="nofollow"
       @click=${onClick}
-      >${t('add_to_cart')}</a
+      >${this.label || t('add_to_cart')}</a
     >`;
   }
 }
