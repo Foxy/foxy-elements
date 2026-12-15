@@ -472,7 +472,7 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
     // matrix would vanish out from under the admin mid-edit.
     this.__customSelected = true;
 
-    const selection = parseScope(this.__scope);
+    const selection = this.__seedStores(parseScope(this.__scope));
     const crossesFull = level === 'full' || selection.levels[collection] === 'full';
     selection.levels[collection] = level;
 
@@ -488,7 +488,7 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
   private __setResend(collection: string, checked: boolean): void {
     this.__customSelected = true;
 
-    const selection = parseScope(this.__scope);
+    const selection = this.__seedStores(parseScope(this.__scope));
 
     const resend = checked
       ? [...selection.resend, collection]
@@ -506,6 +506,22 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
     const scope = (this._value as string | undefined) ?? void 0;
     if (!scope?.trim() && this.nucleon?.data) return 'store_full_access';
     return scope;
+  }
+
+  /**
+   * Starts the Stores row of a new invitation at Read-only. Reading the store is what lets a
+   * user open it in the admin at all, so a custom grant that leaves Stores at None signs in to
+   * a store it can't show. Only an empty scope is seeded: an existing invitation, or one the
+   * admin has already edited, keeps whatever its Stores row holds. Returns the selection
+   * unchanged when there is nothing to seed, or when the granter can't grant Stores.
+   */
+  private __seedStores(selection: Selection): Selection {
+    if (this.__scope?.trim()) return selection;
+
+    const grantable = getGrantable(this.granterScope ?? void 0);
+    if (!canGrantLevel(grantable, 'stores', 'read')) return selection;
+
+    return { ...selection, levels: { ...selection.levels, stores: 'read' } };
   }
 
   private __preset(selection: Selection): Preset | null {
@@ -532,7 +548,12 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
     // `store_full_access` behind rows that all read None would save a full-access invitation.
     if (preset === 'custom') {
       const selection = parseScope(this.__scope);
-      if (selection.preset !== 'store') return;
+
+      if (selection.preset !== 'store') {
+        const seeded = this.__seedStores(selection);
+        if (seeded !== selection) this._value = serializeScope({ ...seeded, preset: 'custom' });
+        return;
+      }
 
       COLLECTIONS.forEach(collection => (selection.levels[collection] = 'full'));
       this._value = serializeScope({ ...selection, preset: 'custom' });
