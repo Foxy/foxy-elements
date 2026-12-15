@@ -195,6 +195,15 @@ describe('foxy-theme-preview', () => {
     expect(start(tab)).to.be.closeTo(start(panel), 0.5);
   });
 
+  it('gives the tab list and the panel nothing to scroll', async () => {
+    const element = await mount();
+    for (const selector of ['.foxy-product-tablist', '.foxy-product-panel']) {
+      const box = root(element).querySelector<HTMLElement>(selector)!;
+      expect(box.scrollHeight, selector).to.equal(box.clientHeight);
+      expect(box.scrollWidth, selector).to.equal(box.clientWidth);
+    }
+  });
+
   it('applies the store theme with store-theme', async () => {
     window.dispatchEvent(
       new CustomEvent(SETTINGS_EVENT, {

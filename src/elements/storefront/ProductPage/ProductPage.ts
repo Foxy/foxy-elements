@@ -443,7 +443,7 @@ export class ProductPage extends PurchaseElement {
       data-layout="tabs"
     >
       <div
-        class="foxy-product-tablist flex gap-xs mb-l overflow-x-auto border-b border-panel-divider bg-panel-header"
+        class="foxy-product-tablist flex gap-xs mb-l overflow-x-auto bg-panel-header"
         role="tablist"
         @keydown=${onKeyDown}
       >

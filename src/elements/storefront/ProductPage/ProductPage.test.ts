@@ -792,6 +792,12 @@ describe('foxy-product-page description-layout', () => {
     await settle();
   };
 
+  it('gives the tab list nothing to scroll down to', async () => {
+    const element = await page(`description-layout="tabs"`);
+    const list = root(element).querySelector<HTMLElement>('.foxy-product-tablist')!;
+    expect(list.scrollHeight).to.equal(list.clientHeight);
+  });
+
   it('makes sections of three or more headings by default', async () => {
     const element = await page('');
     expect(element.descriptionLayout).to.equal('auto');
@@ -1266,8 +1272,8 @@ describe("foxy-product-page's part tokens", () => {
         token: '--lumo-panel-divider-color',
         value: 'rgb(7, 8, 9)',
         selector: '.foxy-product-tablist',
-        property: 'borderBottomColor',
-        expected: 'rgb(7, 8, 9)',
+        property: 'boxShadow',
+        expected: 'rgb(7, 8, 9) 0px -1px 0px 0px inset',
       },
       {
         token: '--lumo-description-text-color',
@@ -1328,8 +1334,8 @@ describe("foxy-product-page's part tokens", () => {
         token: '--lumo-contrast-10pct',
         value: 'rgb(7, 8, 9)',
         selector: '.foxy-product-tablist',
-        property: 'borderBottomColor',
-        expected: 'rgb(7, 8, 9)',
+        property: 'boxShadow',
+        expected: 'rgb(7, 8, 9) 0px -1px 0px 0px inset',
       },
       {
         token: '--lumo-body-text-color',

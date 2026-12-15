@@ -127,8 +127,9 @@ export class ThemePreview extends StorefrontBase {
           outline: none;
           box-shadow: 0 0 0 2px var(--lumo-primary-color-50pct);
         }
-        .foxy-product-tab {
-          margin-bottom: -1px;
+        /* As the product page draws it: a divider its tabs' underline covers. */
+        .foxy-theme-preview-grid .foxy-product-tablist {
+          box-shadow: inset 0 -1px 0 var(--lumo-panel-divider-color, var(--lumo-contrast-10pct, hsla(214, 57%, 24%, 0.1)));
         }
         .foxy-product-tab[aria-selected='true'] {
           border-bottom-color: var(--lumo-primary-color);
@@ -388,9 +389,7 @@ export class ThemePreview extends StorefrontBase {
           class=${`foxy-product-sections w-full box-border min-w-0 pb-card ${CARD}`}
           part="sections"
         >
-          <div
-            class="foxy-product-tablist flex gap-xs mb-l overflow-x-auto border-b border-panel-divider bg-panel-header"
-          >
+          <div class="foxy-product-tablist flex gap-xs mb-l overflow-x-auto bg-panel-header">
             <button
               type="button"
               class="foxy-product-tab flex-none px-m py-m border-b-2 border-transparent bg-transparent text-secondary text-m font-medium cursor-pointer hover-text-header"

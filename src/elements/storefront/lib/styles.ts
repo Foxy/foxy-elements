@@ -275,7 +275,9 @@ ${prosePanel('.foxy-product-description', 'var(--lumo-font-size-xl, 1.375rem)')}
 .foxy-product-detail-list > div:nth-child(odd) { background: ${panelBackground}; }
 .foxy-product-sections[data-layout='accordion'] { padding-top: 0; padding-bottom: 0; }
 ${prosePanel('.foxy-product-panel', 'var(--lumo-font-size-l, 1.125rem)')}
-.foxy-product-tab { margin-bottom: -1px; }
+/* The divider is a shadow inside the list, not its border: a tab's underline then covers it
+   without reaching below the list, which would give the list something to scroll. */
+.foxy-product-tablist { box-shadow: inset 0 -1px 0 ${panelDivider}; }
 .foxy-product-tab[aria-selected='true'] { border-bottom-color: var(--lumo-primary-color); color: var(--lumo-header-text-color); }
 .foxy-product-tab:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--lumo-primary-color-50pct); }
 .foxy-product-panel:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--lumo-primary-color-50pct); }
