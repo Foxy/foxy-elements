@@ -205,7 +205,6 @@ describe('foxy-product-collection', () => {
     plain.setAttribute('store-theme', '');
     await until(() => themeStyle() !== null);
     expect(tileButtonColor(plain)).to.equal('#0057d9');
-    themeStyle()!.remove();
   });
 
   it("grows its columns with its own width, not the window's", async () => {

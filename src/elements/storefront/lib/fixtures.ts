@@ -456,7 +456,7 @@ export function stubCatalog(products: CatalogProduct[] = fixtureProducts): Catal
       clearCatalogCache();
       clearLookCache();
       forgetFoxy2Session();
-      document.querySelectorAll('style[data-foxy-store-css]').forEach(style => style.remove());
+      document.querySelectorAll('style[data-foxy-store-theme]').forEach(style => style.remove());
     },
   };
   return stub;

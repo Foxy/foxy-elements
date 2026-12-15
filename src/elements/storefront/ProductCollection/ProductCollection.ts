@@ -5,7 +5,7 @@ import { ifDefined } from 'lit-html/directives/if-defined';
 import { repeat } from 'lit-html/directives/repeat';
 import { analyticsDetail, analyticsItem, tileLists, track } from '../lib/analytics';
 import { CatalogQuery, fetchProducts, resolveStoreDomain } from '../lib/catalog';
-import { applyLook, fetchLook, LOOK_ATTRIBUTES, syncLookAttributes } from '../lib/look';
+import { applyFetchedLook, LOOK_ATTRIBUTES, syncLookAttributes } from '../lib/look';
 import { MessageKey, registerMessages } from '../lib/messages';
 import { resolveCurrency, resolveLocale } from '../lib/price';
 import { followLook, StorefrontBase } from '../lib/ProductElement';
@@ -254,8 +254,7 @@ export class ProductCollection extends StorefrontBase {
     if (name === 'store-theme') {
       // Added after the look was fetched: the shared request answers again from its cache.
       const store = resolveStoreDomain(this);
-      if (value !== null && store && this.isConnected)
-        void fetchLook(store).then(look => applyLook(this, store, look));
+      if (value !== null && store && this.isConnected) applyFetchedLook(this, store);
       return;
     }
     if (!this.__started) return;

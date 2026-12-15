@@ -561,8 +561,6 @@ describe("foxy-product-link's look", () => {
     return counter;
   };
 
-  afterEach(() => themeStyle()?.remove());
-
   it("applies the store's theme only to an element that has store-theme", async () => {
     stub = stubCatalog();
     stub.look = { theme: themeOf('#0057d9') };

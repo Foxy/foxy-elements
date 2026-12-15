@@ -132,6 +132,18 @@ export function followStoreTheme(element: HTMLElement, store: string): () => voi
   });
 }
 
+/**
+ * Applies the store's look, as the shared request has it, to an element that
+ * just gained `store-theme`. Skipped if the element left the page, or if the
+ * page gave newer settings, by the time it answers.
+ */
+export function applyFetchedLook(element: HTMLElement, store: string): void {
+  const request = fetchLook(store);
+  void request.then(look => {
+    if (element.isConnected && fetchLook(store) === request) applyLook(element, store, look);
+  });
+}
+
 /** The look attributes that set Lumo variables, and the attributes that don't (see `LOOK_ATTRIBUTES`). */
 function attributeVariables(element: HTMLElement): Record<string, string> {
   const variables: Record<string, string> = {};

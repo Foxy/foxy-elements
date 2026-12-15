@@ -8,6 +8,7 @@ import { TranslatableMixin } from '../../../mixins/translatable';
 import { track, AnalyticsDetail, AnalyticsEvent } from './analytics';
 import { fetchProduct, foxy2Global, resolveStoreDomain, withCurrency } from './catalog';
 import {
+  applyFetchedLook,
   applyLook,
   DEFAULT_LOOK,
   fetchLook,
@@ -170,8 +171,7 @@ export abstract class ProductElement extends StorefrontBase {
     if (name === 'store-theme') {
       // Added after the look was fetched: the shared request answers again from its cache.
       const store = this.storeDomain;
-      if (value !== null && store && this.isConnected)
-        void fetchLook(store).then(look => applyLook(this, store, look));
+      if (value !== null && store && this.isConnected) applyFetchedLook(this, store);
       return;
     }
     const constructor = this.constructor as typeof ProductElement;

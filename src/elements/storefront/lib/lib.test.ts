@@ -26,6 +26,7 @@ import {
   followStoreTheme,
   parseLook,
   productPageHref,
+  syncLookAttributes,
 } from './look';
 import { applyStoreTheme, EMPTY_STORE_THEME } from './storeTheme';
 import { themes } from './themes';
@@ -591,6 +592,35 @@ describe('themes', () => {
         themes.light[name as keyof typeof themes.light]
       )
     );
+  });
+});
+
+describe("an element's look attributes", () => {
+  const element = document.createElement('div');
+  const variable = (name: string) => element.style.getPropertyValue(name);
+  afterEach(() => {
+    ['button-color', 'font'].forEach(name => element.removeAttribute(name));
+    syncLookAttributes(element);
+  });
+
+  it('derives the tints of a 6-digit hex button colour, and none for one with alpha', () => {
+    element.setAttribute('button-color', '#C9A66B');
+    syncLookAttributes(element);
+    expect(variable('--lumo-primary-color')).to.equal('#C9A66B');
+    expect(variable('--lumo-primary-color-50pct')).to.equal('rgba(201, 166, 107, 0.5)');
+    expect(variable('--lumo-primary-color-10pct')).to.equal('rgba(201, 166, 107, 0.1)');
+
+    element.setAttribute('button-color', '#C9A66B80');
+    syncLookAttributes(element);
+    expect(variable('--lumo-primary-color')).to.equal('#C9A66B80');
+    expect(variable('--lumo-primary-color-50pct')).to.equal('');
+    expect(variable('--lumo-primary-color-10pct')).to.equal('');
+  });
+
+  it('leaves font="inherit" to the stylesheet\'s rule, not a variable', () => {
+    element.setAttribute('font', 'inherit');
+    syncLookAttributes(element);
+    expect(variable('--lumo-font-family')).to.equal('');
   });
 });
 
