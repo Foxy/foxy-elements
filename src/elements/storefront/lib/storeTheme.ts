@@ -149,7 +149,7 @@ export function primaryVariables(color: string): Record<string, string> {
 // Not inside a collection: its tiles take the collection's theme through inheritance, and `:where`
 // keeps the rule at zero specificity so an element's own attributes and the merchant's CSS win.
 export const STORE_THEME_SELECTOR =
-  ':where(:is(foxy-product-link, foxy-product-form, foxy-product-tile, foxy-product-page, foxy-product-collection, foxy-customer-portal, foxy-donation, foxy-items-form)[store-theme]:not(foxy-product-collection *))';
+  ':where(:is(foxy-product-link, foxy-product-form, foxy-product-tile, foxy-product-page, foxy-product-collection, foxy-customer-portal, foxy-donation, foxy-items-form, foxy-theme-preview)[store-theme]:not(foxy-product-collection *))';
 
 /** The stylesheet for a theme; `''` when it has nothing to say. */
 export function storeThemeCss(theme: StoreTheme): string {

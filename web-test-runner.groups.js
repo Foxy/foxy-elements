@@ -784,6 +784,10 @@ export const groups = [
     files: './src/elements/storefront/ProductTile/**/*.test.ts',
   },
   {
+    name: 'storefront-theme-preview',
+    files: './src/elements/storefront/ThemePreview/**/*.test.ts',
+  },
+  {
     name: 'storefront-products',
     files: './src/elements/storefront/Products/**/*.test.ts',
   },

@@ -205,6 +205,11 @@ describe('applyStoreTheme', () => {
     expect(getComputedStyle(plain).getPropertyValue('--lumo-base-color').trim()).to.equal('');
   });
 
+  it('themes a theme preview with store-theme', () => {
+    const host = mount('<foxy-theme-preview store-theme></foxy-theme-preview>');
+    expect(host.firstElementChild!.matches(STORE_THEME_SELECTOR)).to.equal(true);
+  });
+
   it('does not match a tile inside a collection', () => {
     const host = mount(
       '<foxy-product-collection store-theme><foxy-product-tile store-theme></foxy-product-tile></foxy-product-collection>'
