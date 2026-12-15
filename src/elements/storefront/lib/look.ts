@@ -1,6 +1,7 @@
 import { getJson, stripScheme, warnFailure } from './catalog';
 import {
   applyStoreTheme,
+  cappedRadius,
   EMPTY_STORE_THEME,
   parseStoreTheme,
   primaryVariables,
@@ -173,7 +174,7 @@ function attributeVariables(element: HTMLElement): Record<string, string> {
   const onButton = read('button-text-color');
   if (onButton) variables['--lumo-primary-contrast-color'] = onButton;
   const radius = read('button-radius');
-  if (radius) variables['--lumo-border-radius'] = pixels(radius);
+  if (radius) variables['--lumo-border-radius'] = cappedRadius(pixels(radius));
   const accent = read('accent-color');
   if (accent) variables['--lumo-primary-text-color'] = accent;
   const width = read('tile-width');

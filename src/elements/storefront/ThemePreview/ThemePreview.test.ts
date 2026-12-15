@@ -153,6 +153,34 @@ describe('foxy-theme-preview', () => {
     }
   });
 
+  it('keeps its form controls inside the form with a pill border radius', async () => {
+    window.dispatchEvent(
+      new CustomEvent(SETTINGS_EVENT, {
+        detail: {
+          store: STORE,
+          settings: { theme: { tokens: { 'border-radius': '999px' }, custom_css: null } },
+        },
+      })
+    );
+    const element = await mount(
+      `<foxy-theme-preview store="${STORE}" store-theme></foxy-theme-preview>`
+    );
+    const form = root(element).querySelector<HTMLElement>('[data-section="forms"]')!;
+    await until(() =>
+      getComputedStyle(form).getPropertyValue('--lumo-border-radius').includes('999px')
+    );
+    await settle();
+    const edge = form.getBoundingClientRect().right;
+    for (const tag of ['vaadin-text-field', 'vaadin-text-area', 'foxy-internal-button']) {
+      const control = root(element).querySelector<HTMLElement>(tag)!;
+      expect(control.getBoundingClientRect().right, tag).to.be.at.most(edge);
+    }
+    const input =
+      root(element).querySelector('vaadin-text-field')!.querySelector('input') ??
+      root(element).querySelector('vaadin-text-field')!.shadowRoot!.querySelector('input')!;
+    expect(input.getBoundingClientRect().width).to.be.greaterThan(100);
+  });
+
   it('applies the store theme with store-theme', async () => {
     window.dispatchEvent(
       new CustomEvent(SETTINGS_EVENT, {

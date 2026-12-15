@@ -171,6 +171,13 @@ describe('storeThemeCss', () => {
     expect(css).to.not.contain('10pct');
   });
 
+  it('caps the border radius at half the tallest control, past which it rounds no further', () => {
+    const css = storeThemeCss({ tokens: { 'border-radius': '999px' }, customCss: null });
+    expect(css).to.contain(
+      '--lumo-border-radius: min(999px, calc(var(--lumo-size-l, 2.75rem) / 2));'
+    );
+  });
+
   it('appends the merchant CSS after the token rule', () => {
     const css = storeThemeCss({ tokens: { 'base-color': '#fff' }, customCss: 'a { b: c }' });
     expect(css.endsWith('a { b: c }')).to.equal(true);

@@ -601,7 +601,7 @@ describe("an element's look attributes", () => {
   const element = document.createElement('div');
   const variable = (name: string) => element.style.getPropertyValue(name);
   afterEach(() => {
-    ['button-color', 'font'].forEach(name => element.removeAttribute(name));
+    ['button-color', 'button-radius', 'font'].forEach(name => element.removeAttribute(name));
     syncLookAttributes(element);
   });
 
@@ -617,6 +617,14 @@ describe("an element's look attributes", () => {
     expect(variable('--lumo-primary-color')).to.equal('#C9A66B80');
     expect(variable('--lumo-primary-color-50pct')).to.equal('');
     expect(variable('--lumo-primary-color-10pct')).to.equal('');
+  });
+
+  it('caps button-radius as the store theme caps its border radius', () => {
+    element.setAttribute('button-radius', '999');
+    syncLookAttributes(element);
+    expect(variable('--lumo-border-radius')).to.equal(
+      'min(999px, calc(var(--lumo-size-l, 2.75rem) / 2))'
+    );
   });
 
   it('leaves font="inherit" to the stylesheet\'s rule, not a variable', () => {

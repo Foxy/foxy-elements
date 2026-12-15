@@ -146,6 +146,15 @@ export function primaryVariables(color: string): Record<string, string> {
   };
 }
 
+/**
+ * The border radius, at most half the tallest Lumo control: past that a control is already a pill,
+ * and Lumo adds part of the radius to its buttons' and fields' side padding, so a pill written as
+ * 999px would push their content out of the element.
+ */
+export function cappedRadius(value: string): string {
+  return `min(${value}, calc(var(--lumo-size-l, 2.75rem) / 2))`;
+}
+
 // Not inside a collection: its tiles take the collection's theme through inheritance, and `:where`
 // keeps the rule at zero specificity so an element's own attributes and the merchant's CSS win.
 export const STORE_THEME_SELECTOR =
@@ -157,6 +166,9 @@ export function storeThemeCss(theme: StoreTheme): string {
   Object.entries(theme.tokens).forEach(([name, value]) => {
     variables[`--lumo-${name}`] = value;
   });
+
+  const radius = variables['--lumo-border-radius'];
+  if (radius) variables['--lumo-border-radius'] = cappedRadius(radius);
 
   // Derived only from a colour they can be computed from, and never over a token the store set.
   const primary = theme.tokens['primary-color'];
