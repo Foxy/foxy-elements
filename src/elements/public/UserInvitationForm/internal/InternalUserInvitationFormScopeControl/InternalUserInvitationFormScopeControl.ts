@@ -333,8 +333,8 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
     // (created through the API or before this row was narrowed, even if later edited through a
     // different row) still parses `stores` as `none` and is written that way. A new invitation
     // never gets here at `none` when the granter can grant Stores: `__seedStores` starts it at
-    // `read`. See `mismatchedLevel` below for how
-    // that value stays displayable without being treated as an unreachable grant.
+    // `read`. See `mismatchedLevel` below for how that value stays displayable without being
+    // treated as an unreachable grant.
     const offerable: Level[] = collection === 'stores' ? ['read', 'full'] : allLevels;
     const available = offerable.filter(level => canGrantLevel(grantable, collection, level));
 
