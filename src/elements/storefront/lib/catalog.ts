@@ -165,47 +165,11 @@ export async function fetchProducts(
   };
 }
 
-/**
- * A request the browser refused to send or to let the page read. A CORS block
- * rejects with a bare `TypeError`, which doesn't say what to change.
- */
-export class BlockedError extends Error {
-  readonly host: string;
-
-  constructor(host: string, message: string) {
-    super(message);
-    this.host = host;
-  }
-}
-
-const blockedStores = new Set<string>();
-
-/**
- * Logs why a catalog or settings request failed. A blocked one names the
- * origin to allow, once per store however many elements ask.
- */
-export function warnFailure(error: unknown): void {
-  if (!(error instanceof BlockedError)) {
-    console.warn(error);
-    return;
-  }
-  if (blockedStores.has(error.host)) return;
-  blockedStores.add(error.host);
-  console.warn(
-    `[Foxy] Couldn't read https://${error.host}/s/products. If this website isn't in the store's allowed websites, add ${window.location.origin} in the Foxy admin.`
-  );
-}
-
 export async function getJson<T>(url: string): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      credentials: 'omit',
-      headers: { Accept: 'application/json' },
-    });
-  } catch (error) {
-    throw error instanceof TypeError ? new BlockedError(new URL(url).host, error.message) : error;
-  }
+  const response = await fetch(url, {
+    credentials: 'omit',
+    headers: { Accept: 'application/json' },
+  });
   if (!response.ok) {
     throw new CatalogError(response.status, `[Foxy] ${url} answered ${response.status}.`);
   }
@@ -215,5 +179,4 @@ export async function getJson<T>(url: string): Promise<T> {
 /** Forgets every cached product. For tests and stories. */
 export function clearCatalogCache(): void {
   productCache.clear();
-  blockedStores.clear();
 }

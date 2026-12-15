@@ -4,7 +4,7 @@ import { CSSResultArray, html, PropertyValues, TemplateResult } from 'lit-elemen
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { repeat } from 'lit-html/directives/repeat';
 import { analyticsDetail, analyticsItem, tileLists, track } from '../lib/analytics';
-import { CatalogQuery, fetchProducts, resolveStoreDomain, warnFailure } from '../lib/catalog';
+import { CatalogQuery, fetchProducts, resolveStoreDomain } from '../lib/catalog';
 import { applyFetchedLook, LOOK_ATTRIBUTES, syncLookAttributes } from '../lib/look';
 import { MessageKey, registerMessages } from '../lib/messages';
 import { resolveCurrency, resolveLocale } from '../lib/price';
@@ -442,7 +442,7 @@ export class ProductCollection extends StorefrontBase {
       if (next) this.__focusFrom = first;
     } catch (error) {
       if (request !== this.__request) return;
-      warnFailure(error);
+      console.warn(error);
       this.__failed = true;
     } finally {
       if (request === this.__request) {

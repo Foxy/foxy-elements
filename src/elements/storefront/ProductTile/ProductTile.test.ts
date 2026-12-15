@@ -302,43 +302,6 @@ describe("foxy-product-tile's fallback content", () => {
   });
 });
 
-describe('foxy-product-tile when the store blocks the website', () => {
-  const blockStore = () => {
-    stub = stubCatalog();
-    window.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
-    warn = sinonStub(console, 'warn');
-  };
-  const mountTwo = async () => {
-    for (const sku of ['MUG-ENM-WHT', 'TEE-ORG']) {
-      await mountHtml<ProductTile>(
-        `<foxy-product-tile store="${FIXTURE_STORE}" sku="${sku}"></foxy-product-tile>`,
-        'foxy-product-tile'
-      );
-    }
-    await settle();
-  };
-
-  it('logs one message that names the origin to allow, however many elements ask', async () => {
-    blockStore();
-    await mountTwo();
-
-    const messages = warn!.getCalls().map(call => String(call.args[0]));
-    expect(messages.length).to.equal(1);
-    expect(messages[0]).to.contain(window.location.origin);
-    expect(messages[0]).to.contain(`https://${FIXTURE_STORE}/s/products`);
-  });
-
-  it('does not name the origin when the store answers an error status', async () => {
-    stub = stubCatalog();
-    window.fetch = () => Promise.resolve(new Response('{}', { status: 500 }));
-    warn = sinonStub(console, 'warn');
-    await mountTwo();
-
-    const messages = warn.getCalls().map(call => String(call.args[0]));
-    expect(messages.some(message => message.includes(window.location.origin))).to.equal(false);
-  });
-});
-
 describe("foxy-product-tile's analytics", () => {
   it('tells the page when a shopper goes from it to the product, and Google when asked', async () => {
     const element = await mount(`sku="TEE-ORG" href="/shop/{sku}" analytics`);

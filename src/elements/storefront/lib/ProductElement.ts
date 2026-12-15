@@ -6,13 +6,7 @@ import { ResponsiveMixin } from '../../../mixins/responsive';
 import { ThemeableMixin } from '../../../mixins/themeable';
 import { TranslatableMixin } from '../../../mixins/translatable';
 import { track, AnalyticsDetail, AnalyticsEvent } from './analytics';
-import {
-  fetchProduct,
-  foxy2Global,
-  resolveStoreDomain,
-  warnFailure,
-  withCurrency,
-} from './catalog';
+import { fetchProduct, foxy2Global, resolveStoreDomain, withCurrency } from './catalog';
 import {
   applyFetchedLook,
   applyLook,
@@ -280,7 +274,7 @@ export abstract class ProductElement extends StorefrontBase {
         this.requestUpdate();
       },
       // The cart is the authority, so a catalog outage changes nothing shown.
-      warnFailure
+      (error: unknown) => console.warn(error)
     );
   }
 

@@ -1,4 +1,4 @@
-import { getJson, stripScheme, warnFailure } from './catalog';
+import { getJson, stripScheme } from './catalog';
 import {
   applyStoreTheme,
   cappedRadius,
@@ -83,7 +83,7 @@ export function fetchLook(store: string): Promise<StoreLook> {
   let request = lookCache.get(store);
   if (!request) {
     request = getJson<unknown>(lookUrl(store)).then(parseLook, (error: unknown) => {
-      warnFailure(error);
+      console.warn(error);
       return UNREAD_LOOK;
     });
     lookCache.set(store, request);
