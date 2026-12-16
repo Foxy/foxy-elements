@@ -1007,6 +1007,11 @@
       "daily": "Dagligen",
       "daily_plural": "Varje {{count}} dagar",
       "end_subscription": "Avsluta prenumerationen",
+      "end-subscription-button": {
+        "label": "Avsluta prenumerationen",
+        "label_busy": "Öppnar…",
+        "label_fail": "Kunde inte öppna. Försök igen"
+      },
       "frequency": "$t(customer.subscription-form.{{units}}, { \"count\": {{count}}, \"ns\": \"customer-portal\" })",
       "frequency_label": "Frekvens",
       "item_plural": "Föremål",
@@ -1018,7 +1023,17 @@
       "transaction_plural": "Transaktioner",
       "twice_a_month": "Två gånger i månaden",
       "update_billing": "Uppdatera fakturering",
+      "update-billing-button": {
+        "label": "Uppdatera fakturering",
+        "label_busy": "Öppnar…",
+        "label_fail": "Kunde inte öppna. Försök igen"
+      },
       "update_items": "Redigera",
+      "update-items-button": {
+        "label": "Redigera",
+        "label_busy": "Öppnar…",
+        "label_fail": "Kunde inte öppna. Försök igen"
+      },
       "undo_cancel": "Recension",
       "undo_confirm": "Kassera",
       "undo_header": "Osparade ändringar",

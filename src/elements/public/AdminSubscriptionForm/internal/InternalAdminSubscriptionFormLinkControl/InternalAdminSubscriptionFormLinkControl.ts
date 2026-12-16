@@ -4,7 +4,7 @@ import type { TemplateResult } from 'lit-html';
 
 import { ResponsiveMixin } from '../../../../../mixins/responsive';
 import { InternalControl } from '../../../../internal/InternalControl/InternalControl';
-import { handleSubscriptionLinkClick } from '../../../../../utils/open-subscription-link';
+import { hasSubscriptionAccessLink } from '../../../../../utils/open-subscription-link';
 import { html } from 'lit-html';
 
 export class InternalAdminSubscriptionFormLinkControl extends ResponsiveMixin(InternalControl) {
@@ -46,28 +46,18 @@ export class InternalAdminSubscriptionFormLinkControl extends ResponsiveMixin(In
           text=${href}
         >
         </foxy-copy-to-clipboard>
-        ${href
+        ${href && hasSubscriptionAccessLink(form?.data, 'fx:sub_access_url')
           ? html`
               <span class="text-tertiary"> &bull; </span>
-              <a
+              <foxy-internal-subscription-access-button
                 data-testid="open"
                 target="_blank"
-                class="flex-shrink-0 font-medium text-primary rounded cursor-pointer hover-underline focus-outline-none focus-ring-2 focus-ring-primary-50"
-                href=${href}
-                @click=${(evt: MouseEvent) => {
-                  // Copy URL above always gives the long-lived link meant for sharing.
-                  // Open fetches a short-lived link that skips the email step, for staff use only.
-                  handleSubscriptionLinkClick(evt, {
-                    subscription: form?.data?._links.self.href ?? '',
-                    fallback: href!,
-                    search: this.search ?? '',
-                    newTab: true,
-                    rel: 'fx:sub_access_url',
-                  });
-                }}
+                search=${this.search ?? ''}
+                infer="open"
+                href=${form?.data?._links.self.href ?? ''}
+                rel="fx:sub_access_url"
               >
-                <foxy-i18n infer="" key="open"></foxy-i18n>
-              </a>
+              </foxy-internal-subscription-access-button>
             `
           : ''}
       </div>

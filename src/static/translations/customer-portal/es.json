@@ -1007,6 +1007,11 @@
       "daily": "A diario",
       "daily_plural": "Cada {{count}} días",
       "end_subscription": "Finalizar suscripción",
+      "end-subscription-button": {
+        "label": "Finalizar suscripción",
+        "label_busy": "Abriendo…",
+        "label_fail": "No se pudo abrir. Reintentar"
+      },
       "frequency": "$t(customer.subscription-form.{{units}}, { \"count\": {{count}}, \"ns\": \"customer-portal\" })",
       "frequency_label": "Frecuencia",
       "item_plural": "Elementos",
@@ -1018,7 +1023,17 @@
       "transaction_plural": "Actas",
       "twice_a_month": "Dos veces al mes",
       "update_billing": "Actualizar facturación",
+      "update-billing-button": {
+        "label": "Actualizar facturación",
+        "label_busy": "Abriendo…",
+        "label_fail": "No se pudo abrir. Reintentar"
+      },
       "update_items": "Editar",
+      "update-items-button": {
+        "label": "Editar",
+        "label_busy": "Abriendo…",
+        "label_fail": "No se pudo abrir. Reintentar"
+      },
       "undo_cancel": "Revisar",
       "undo_confirm": "Desechar",
       "undo_header": "Cambios no guardados",

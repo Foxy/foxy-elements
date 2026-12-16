@@ -19,6 +19,7 @@ import { getByTestId } from '../../../testgen/getByTestId';
 import { getTestData } from '../../../testgen/getTestData';
 import { stub } from 'sinon';
 import { subscriptionLinkNavigation } from '../../../utils/open-subscription-link';
+import { InternalSubscriptionAccessButton } from '../../internal/InternalSubscriptionAccessButton/InternalSubscriptionAccessButton';
 
 const router = createRouter();
 
@@ -800,12 +801,13 @@ describe('InternalCustomerPortalSubscriptions', () => {
       });
     });
   });
-  describe('direct-open links', () => {
+  describe('direct-open buttons', () => {
     const accessURL = 'https://example.com/cart?sub_access=xyz';
     const modificationURL = 'https://example.com/cart?sub_access=xyz&redirect=modify';
 
-    // `fresh` decides what the re-fetched subscription contains: direct-open links or none.
-    const setup = async (fresh: 'links' | 'no-links' | 'error') => {
+    // `loaded` decides whether the loaded subscription has direct-open links,
+    // `fresh` what the subscription fetched again on click contains.
+    const setup = async (loaded: boolean, fresh: 'links' | 'error' = 'links') => {
       const customer = await getTestData('./hapi/customers/0');
       const settings = await getTestData('./portal/customer_portal_settings');
       const freshRequests: Request[] = [];
@@ -821,16 +823,14 @@ describe('InternalCustomerPortalSubscriptions', () => {
                 return evt.respondWith(Promise.resolve(new Response(null, { status: 500 })));
               }
 
-              if (fresh === 'links') {
-                const body = JSON.stringify({
-                  _links: {
-                    'fx:sub_access_url': { href: accessURL },
-                    'fx:sub_access_modification_url': { href: modificationURL },
-                  },
-                });
+              const body = JSON.stringify({
+                _links: {
+                  'fx:sub_access_url': { href: accessURL },
+                  'fx:sub_access_modification_url': { href: modificationURL },
+                },
+              });
 
-                return evt.respondWith(Promise.resolve(new Response(body)));
-              }
+              return evt.respondWith(Promise.resolve(new Response(body)));
             }
 
             const token = `0-${Date.now() + Math.pow(10, 10)}`;
@@ -849,111 +849,133 @@ describe('InternalCustomerPortalSubscriptions', () => {
 
       const form = (await getByTag(dialog, 'foxy-subscription-form')) as SubscriptionForm;
       await waitUntil(() => form.in({ idle: 'snapshot' }), undefined, { timeout: 5000 });
-      form.data = { ...form.data!, end_date: null };
+
+      const links = { ...form.data!._links } as Record<string, { href: string }>;
+      if (loaded) {
+        links['fx:sub_access_url'] = { href: `${accessURL}&expired=true` };
+        links['fx:sub_access_modification_url'] = { href: `${modificationURL}&expired=true` };
+      }
+
+      type Links = NonNullable<SubscriptionForm['data']>['_links'];
+      form.data = { ...form.data!, end_date: null, _links: links as unknown as Links };
       await form.requestUpdate();
 
-      const getLink = async (sandboxId: string, linkId: string) => {
+      const getAction = async (sandboxId: string, actionId: string) => {
         const sandbox = (await getByTestId(form, sandboxId)) as InternalSandbox;
-        const link = (await getByTestId(sandbox, linkId)) as InternalCustomerPortalLink;
-        await link.updateComplete;
-        return link.renderRoot.querySelector('a') as HTMLAnchorElement;
+        const action = (await getByTestId(sandbox, actionId)) as HTMLElement & LitElement;
+        await action.updateComplete;
+        return action;
       };
 
-      return { form, freshRequests, getLink };
+      return { form, freshRequests, getAction };
     };
 
-    const click = (anchor: HTMLAnchorElement) => {
-      const guard = (evt: Event) => evt.preventDefault();
-      window.addEventListener('click', guard);
-      const evt = new MouseEvent('click', { bubbles: true, cancelable: true, composed: true });
-      anchor.dispatchEvent(evt);
-      window.removeEventListener('click', guard);
-      return evt;
-    };
+    const actions = [
+      {
+        name: 'update billing',
+        sandbox: 'header:after',
+        id: 'header:actions:update',
+        ns: 'update-billing-button',
+        rel: 'fx:sub_access_url',
+        search: 'cart=checkout&sub_restart=auto',
+        opens: `${accessURL}&cart=checkout&sub_restart=auto`,
+      },
+      {
+        name: 'end subscription',
+        sandbox: 'header:after',
+        id: 'header:actions:end',
+        ns: 'end-subscription-button',
+        rel: 'fx:sub_access_url',
+        search: 'sub_cancel=true',
+        opens: `${accessURL}&sub_cancel=true`,
+      },
+      {
+        name: 'update items',
+        sandbox: 'items:actions:after',
+        id: 'items:actions:update',
+        ns: 'update-items-button',
+        rel: 'fx:sub_access_modification_url',
+        search: null,
+        opens: modificationURL,
+      },
+    ];
 
-    it('opens a fresh fx:sub_access_url with ?cart=checkout&sub_restart=auto on "update billing" click', async () => {
-      const assign = stub(subscriptionLinkNavigation, 'assign');
+    actions.forEach(action => {
+      it(`renders "${action.name}" as a button when the subscription has ${action.rel}`, async () => {
+        const { form, getAction } = await setup(true);
+        const button = await getAction(action.sandbox, action.id);
 
-      try {
-        const { form, freshRequests, getLink } = await setup('links');
-        const anchor = await getLink('header:after', 'header:actions:update');
-        const fallback = new URL(form.data!._links['fx:sub_token_url'].href);
-        fallback.searchParams.set('cart', 'checkout');
-        fallback.searchParams.set('sub_restart', 'auto');
+        expect(button).to.be.instanceOf(InternalSubscriptionAccessButton);
+        expect(button).to.have.attribute('href', form.data!._links.self.href);
+        expect(button).to.have.attribute('rel', action.rel);
+        expect(button).to.have.attribute('ns', `${form.ns} ${action.ns}`);
+        expect(button).to.not.have.attribute('target');
 
-        expect(anchor).to.have.attribute('href', fallback.toString());
-        expect(click(anchor).defaultPrevented).to.be.true;
+        if (action.search) {
+          expect(button).to.have.attribute('search', action.search);
+        } else {
+          expect(button).to.not.have.attribute('search');
+        }
+      });
 
-        await waitUntil(() => assign.called, undefined, { timeout: 5000 });
-        expect(assign.firstCall.args[0]).to.equal(`${accessURL}&cart=checkout&sub_restart=auto`);
-        expect(freshRequests[0].url).to.equal(form.data!._links.self.href);
-      } finally {
-        assign.restore();
-      }
+      it(`keeps "${action.name}" as a link when the subscription has no ${action.rel}`, async () => {
+        const { getAction } = await setup(false);
+        const link = await getAction(action.sandbox, action.id);
+        expect(link).to.be.instanceOf(InternalCustomerPortalLink);
+      });
+
+      it(`opens a fresh ${action.rel} on "${action.name}" click`, async () => {
+        const assign = stub(subscriptionLinkNavigation, 'assign');
+
+        try {
+          const { form, freshRequests, getAction } = await setup(true);
+          const button = (await getAction(
+            action.sandbox,
+            action.id
+          )) as InternalSubscriptionAccessButton;
+
+          button.renderRoot.querySelector('button')!.click();
+          await waitUntil(() => assign.called, undefined, { timeout: 5000 });
+          expect(assign.firstCall.args[0]).to.equal(action.opens);
+          expect(freshRequests[0].url).to.equal(form.data!._links.self.href);
+        } finally {
+          assign.restore();
+        }
+      });
     });
 
-    it('opens fx:sub_token_url with ?sub_cancel=true on "end subscription" click if the fresh response has no direct-open link', async () => {
+    it('shows an error on the button and opens nothing when the request fails', async () => {
       const assign = stub(subscriptionLinkNavigation, 'assign');
 
       try {
-        const { form, getLink } = await setup('no-links');
-        const anchor = await getLink('header:after', 'header:actions:end');
-        const fallback = new URL(form.data!._links['fx:sub_token_url'].href);
-        fallback.searchParams.set('sub_cancel', 'true');
+        const { getAction } = await setup(true, 'error');
+        const button = (await getAction(
+          'header:after',
+          'header:actions:update'
+        )) as InternalSubscriptionAccessButton;
 
-        click(anchor);
-        await waitUntil(() => assign.called, undefined, { timeout: 5000 });
-        expect(assign.firstCall.args[0]).to.equal(fallback.toString());
-      } finally {
-        assign.restore();
-      }
-    });
-
-    it('opens a fresh fx:sub_access_url with ?sub_cancel=true on "end subscription" click', async () => {
-      const assign = stub(subscriptionLinkNavigation, 'assign');
-
-      try {
-        const { getLink } = await setup('links');
-        const anchor = await getLink('header:after', 'header:actions:end');
-
-        click(anchor);
-        await waitUntil(() => assign.called, undefined, { timeout: 5000 });
-        expect(assign.firstCall.args[0]).to.equal(`${accessURL}&sub_cancel=true`);
-      } finally {
-        assign.restore();
-      }
-    });
-
-    it('opens a fresh fx:sub_access_modification_url on "update items" click', async () => {
-      const assign = stub(subscriptionLinkNavigation, 'assign');
-
-      try {
-        const { getLink } = await setup('links');
-        const anchor = await getLink('items:actions:after', 'items:actions:update');
-
-        click(anchor);
-        await waitUntil(() => assign.called, undefined, { timeout: 5000 });
-        expect(assign.firstCall.args[0]).to.equal(modificationURL);
-      } finally {
-        assign.restore();
-      }
-    });
-
-    it('opens fx:sub_modification_url on "update items" click if the request fails', async () => {
-      const assign = stub(subscriptionLinkNavigation, 'assign');
-
-      try {
-        const { form, getLink } = await setup('error');
-        const anchor = await getLink('items:actions:after', 'items:actions:update');
-
-        click(anchor);
-        await waitUntil(() => assign.called, undefined, { timeout: 5000 });
-        expect(assign.firstCall.args[0]).to.equal(
-          form.data!._links['fx:sub_modification_url'].href
+        button.renderRoot.querySelector('button')!.click();
+        await waitUntil(
+          () => button.renderRoot.querySelector('foxy-i18n')?.getAttribute('key') === 'label_fail',
+          undefined,
+          { timeout: 5000 }
         );
+
+        expect(assign).to.not.have.been.called;
       } finally {
         assign.restore();
       }
+    });
+
+    it('disables the buttons once the subscription has ended', async () => {
+      const { form, getAction } = await setup(true);
+      form.data = { ...form.data!, end_date: '2000-01-01' };
+      await form.requestUpdate();
+
+      const update = await getAction('header:after', 'header:actions:update');
+      const end = await getAction('header:after', 'header:actions:end');
+      expect(update).to.have.property('disabled', true);
+      expect(end).to.have.property('disabled', true);
     });
   });
 });

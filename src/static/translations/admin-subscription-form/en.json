@@ -177,7 +177,12 @@
         "copying": "Copying...",
         "done": "Copied to clipboard"
       },
-      "open": "Open"
+      "open": {
+        "label": "Open",
+        "label_busy": "Opening…",
+        "label_fail": "Couldn't open. Retry",
+        "label_blocked": "Pop-up blocked. Retry"
+      }
     },
     "load-on-checkout": {
       "label": "Load on checkout",
@@ -188,7 +193,12 @@
         "copying": "Copying...",
         "done": "Copied to clipboard"
       },
-      "open": "Open"
+      "open": {
+        "label": "Open",
+        "label_busy": "Opening…",
+        "label_fail": "Couldn't open. Retry",
+        "label_blocked": "Pop-up blocked. Retry"
+      }
     },
     "cancel-at-end-of-billing-period": {
       "label": "Cancel at the end of the billing period",
@@ -199,7 +209,12 @@
         "copying": "Copying...",
         "done": "Copied to clipboard"
       },
-      "open": "Open"
+      "open": {
+        "label": "Open",
+        "label_busy": "Opening…",
+        "label_fail": "Couldn't open. Retry",
+        "label_blocked": "Pop-up blocked. Retry"
+      }
     },
     "cancel-next-day": {
       "label": "Cancel the next day",
@@ -210,7 +225,12 @@
         "copying": "Copying...",
         "done": "Copied to clipboard"
       },
-      "open": "Open"
+      "open": {
+        "label": "Open",
+        "label_busy": "Opening…",
+        "label_fail": "Couldn't open. Retry",
+        "label_blocked": "Pop-up blocked. Retry"
+      }
     },
     "uoe_hint_text": "If you're making changes on behalf of the customer, you can use the Unified Order Entry password to log in as the customer on the checkout.",
     "uoe_link_text": "Go to settings >"
