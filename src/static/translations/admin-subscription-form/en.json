@@ -176,7 +176,8 @@
         "click_to_copy": "Copy URL",
         "copying": "Copying...",
         "done": "Copied to clipboard"
-      }
+      },
+      "open": "Open"
     },
     "load-on-checkout": {
       "label": "Load on checkout",
@@ -186,7 +187,8 @@
         "click_to_copy": "Copy URL",
         "copying": "Copying...",
         "done": "Copied to clipboard"
-      }
+      },
+      "open": "Open"
     },
     "cancel-at-end-of-billing-period": {
       "label": "Cancel at the end of the billing period",
@@ -196,7 +198,8 @@
         "click_to_copy": "Copy URL",
         "copying": "Copying...",
         "done": "Copied to clipboard"
-      }
+      },
+      "open": "Open"
     },
     "cancel-next-day": {
       "label": "Cancel the next day",
@@ -206,7 +209,8 @@
         "click_to_copy": "Copy URL",
         "copying": "Copying...",
         "done": "Copied to clipboard"
-      }
+      },
+      "open": "Open"
     },
     "uoe_hint_text": "If you're making changes on behalf of the customer, you can use the Unified Order Entry password to log in as the customer on the checkout.",
     "uoe_link_text": "Go to settings >"
