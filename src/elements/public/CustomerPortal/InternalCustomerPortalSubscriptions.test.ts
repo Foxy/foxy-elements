@@ -910,6 +910,8 @@ describe('InternalCustomerPortalSubscriptions', () => {
         expect(button).to.have.attribute('rel', action.rel);
         expect(button).to.have.attribute('ns', `${form.ns} ${action.ns}`);
         expect(button).to.not.have.attribute('target');
+        // Stacked like the links it replaces, one action per line.
+        expect(getComputedStyle(button).display).to.equal('block');
 
         if (action.search) {
           expect(button).to.have.attribute('search', action.search);

@@ -15,6 +15,17 @@ import { ifDefined } from 'lit-html/directives/if-defined';
 import { InferrableMixin } from '../../../mixins/inferrable';
 import { hasSubscriptionAccessLink } from '../../../utils/open-subscription-link';
 
+/**
+ * Matches the layout and type of `foxy-internal-customer-portal-link`, which sets these inside its
+ * own shadow root. Utility classes on the button would have no effect where it's rendered.
+ */
+const ACTION_BUTTON_STYLE = [
+  'display: block',
+  'font-size: var(--lumo-font-size-m, 1rem)',
+  'line-height: var(--lumo-line-height-m, 1.625)',
+  'letter-spacing: 0.025em',
+].join('; ');
+
 const Base = TranslatableMixin(ConfigurableMixin(ThemeableMixin(InferrableMixin(LitElement))));
 
 export class InternalCustomerPortalSubscriptions extends Base {
@@ -52,7 +63,7 @@ export class InternalCustomerPortalSubscriptions extends Base {
         ? html`
             <foxy-internal-subscription-access-button
               data-testid="header:actions:update"
-              class="leading-m tracking-wide text-m"
+              style=${ACTION_BUTTON_STYLE}
               search="cart=checkout&sub_restart=auto"
               lang=${host.lang}
               href=${host.data?._links.self.href ?? ''}
@@ -92,7 +103,7 @@ export class InternalCustomerPortalSubscriptions extends Base {
         ? html`
             <foxy-internal-subscription-access-button
               data-testid="header:actions:end"
-              class="leading-m tracking-wide text-m"
+              style=${ACTION_BUTTON_STYLE}
               search="sub_cancel=true"
               lang=${host.lang}
               href=${host.data?._links.self.href ?? ''}
@@ -149,7 +160,7 @@ export class InternalCustomerPortalSubscriptions extends Base {
         ? html`
             <foxy-internal-subscription-access-button
               data-testid="items:actions:update"
-              class="leading-m tracking-wide text-m"
+              style=${ACTION_BUTTON_STYLE}
               lang=${host.lang}
               href=${host.data?._links.self.href ?? ''}
               rel="fx:sub_access_modification_url"
