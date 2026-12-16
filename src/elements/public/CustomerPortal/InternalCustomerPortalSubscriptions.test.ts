@@ -17,6 +17,8 @@ import { getByKey } from '../../../testgen/getByKey';
 import { getByTag } from '../../../testgen/getByTag';
 import { getByTestId } from '../../../testgen/getByTestId';
 import { getTestData } from '../../../testgen/getTestData';
+import { stub } from 'sinon';
+import { subscriptionLinkNavigation } from '../../../utils/open-subscription-link';
 
 const router = createRouter();
 
@@ -796,6 +798,162 @@ describe('InternalCustomerPortalSubscriptions', () => {
           });
         });
       });
+    });
+  });
+  describe('direct-open links', () => {
+    const accessURL = 'https://example.com/cart?sub_access=xyz';
+    const modificationURL = 'https://example.com/cart?sub_access=xyz&redirect=modify';
+
+    // `fresh` decides what the re-fetched subscription contains: direct-open links or none.
+    const setup = async (fresh: 'links' | 'no-links' | 'error') => {
+      const customer = await getTestData('./hapi/customers/0');
+      const settings = await getTestData('./portal/customer_portal_settings');
+      const freshRequests: Request[] = [];
+      const element = await fixture<InternalCustomerPortalSubscriptions>(html`
+        <foxy-internal-customer-portal-subscriptions
+          .customer=${customer}
+          .settings=${settings}
+          @fetch=${(evt: FetchEvent) => {
+            if (evt.request.headers.get('cache-control') === 'no-cache') {
+              freshRequests.push(evt.request);
+
+              if (fresh === 'error') {
+                return evt.respondWith(Promise.resolve(new Response(null, { status: 500 })));
+              }
+
+              if (fresh === 'links') {
+                const body = JSON.stringify({
+                  _links: {
+                    'fx:sub_access_url': { href: accessURL },
+                    'fx:sub_access_modification_url': { href: modificationURL },
+                  },
+                });
+
+                return evt.respondWith(Promise.resolve(new Response(body)));
+              }
+            }
+
+            const token = `0-${Date.now() + Math.pow(10, 10)}`;
+            evt.request.headers.set('Authorization', `Bearer ${token}`);
+            router.handleEvent(evt);
+          }}
+        >
+        </foxy-internal-customer-portal-subscriptions>
+      `);
+
+      const subscriptions = (await getByTestId(element, 'subscriptions')) as Element;
+      const dialog = (await getByTag(subscriptions, 'foxy-form-dialog')) as FormDialog;
+
+      dialog.open = true;
+      dialog.href = 'https://demo.api/hapi/subscriptions/0?zoom=transaction_template:items';
+
+      const form = (await getByTag(dialog, 'foxy-subscription-form')) as SubscriptionForm;
+      await waitUntil(() => form.in({ idle: 'snapshot' }), undefined, { timeout: 5000 });
+      form.data = { ...form.data!, end_date: null };
+      await form.requestUpdate();
+
+      const getLink = async (sandboxId: string, linkId: string) => {
+        const sandbox = (await getByTestId(form, sandboxId)) as InternalSandbox;
+        const link = (await getByTestId(sandbox, linkId)) as InternalCustomerPortalLink;
+        await link.updateComplete;
+        return link.renderRoot.querySelector('a') as HTMLAnchorElement;
+      };
+
+      return { form, freshRequests, getLink };
+    };
+
+    const click = (anchor: HTMLAnchorElement) => {
+      const guard = (evt: Event) => evt.preventDefault();
+      window.addEventListener('click', guard);
+      const evt = new MouseEvent('click', { bubbles: true, cancelable: true, composed: true });
+      anchor.dispatchEvent(evt);
+      window.removeEventListener('click', guard);
+      return evt;
+    };
+
+    it('opens a fresh fx:sub_access_url with ?cart=checkout&sub_restart=auto on "update billing" click', async () => {
+      const assign = stub(subscriptionLinkNavigation, 'assign');
+
+      try {
+        const { form, freshRequests, getLink } = await setup('links');
+        const anchor = await getLink('header:after', 'header:actions:update');
+        const fallback = new URL(form.data!._links['fx:sub_token_url'].href);
+        fallback.searchParams.set('cart', 'checkout');
+        fallback.searchParams.set('sub_restart', 'auto');
+
+        expect(anchor).to.have.attribute('href', fallback.toString());
+        expect(click(anchor).defaultPrevented).to.be.true;
+
+        await waitUntil(() => assign.called, undefined, { timeout: 5000 });
+        expect(assign.firstCall.args[0]).to.equal(`${accessURL}&cart=checkout&sub_restart=auto`);
+        expect(freshRequests[0].url).to.equal(form.data!._links.self.href);
+      } finally {
+        assign.restore();
+      }
+    });
+
+    it('opens fx:sub_token_url with ?sub_cancel=true on "end subscription" click if the fresh response has no direct-open link', async () => {
+      const assign = stub(subscriptionLinkNavigation, 'assign');
+
+      try {
+        const { form, getLink } = await setup('no-links');
+        const anchor = await getLink('header:after', 'header:actions:end');
+        const fallback = new URL(form.data!._links['fx:sub_token_url'].href);
+        fallback.searchParams.set('sub_cancel', 'true');
+
+        click(anchor);
+        await waitUntil(() => assign.called, undefined, { timeout: 5000 });
+        expect(assign.firstCall.args[0]).to.equal(fallback.toString());
+      } finally {
+        assign.restore();
+      }
+    });
+
+    it('opens a fresh fx:sub_access_url with ?sub_cancel=true on "end subscription" click', async () => {
+      const assign = stub(subscriptionLinkNavigation, 'assign');
+
+      try {
+        const { getLink } = await setup('links');
+        const anchor = await getLink('header:after', 'header:actions:end');
+
+        click(anchor);
+        await waitUntil(() => assign.called, undefined, { timeout: 5000 });
+        expect(assign.firstCall.args[0]).to.equal(`${accessURL}&sub_cancel=true`);
+      } finally {
+        assign.restore();
+      }
+    });
+
+    it('opens a fresh fx:sub_access_modification_url on "update items" click', async () => {
+      const assign = stub(subscriptionLinkNavigation, 'assign');
+
+      try {
+        const { getLink } = await setup('links');
+        const anchor = await getLink('items:actions:after', 'items:actions:update');
+
+        click(anchor);
+        await waitUntil(() => assign.called, undefined, { timeout: 5000 });
+        expect(assign.firstCall.args[0]).to.equal(modificationURL);
+      } finally {
+        assign.restore();
+      }
+    });
+
+    it('opens fx:sub_modification_url on "update items" click if the request fails', async () => {
+      const assign = stub(subscriptionLinkNavigation, 'assign');
+
+      try {
+        const { form, getLink } = await setup('error');
+        const anchor = await getLink('items:actions:after', 'items:actions:update');
+
+        click(anchor);
+        await waitUntil(() => assign.called, undefined, { timeout: 5000 });
+        expect(assign.firstCall.args[0]).to.equal(
+          form.data!._links['fx:sub_modification_url'].href
+        );
+      } finally {
+        assign.restore();
+      }
     });
   });
 });

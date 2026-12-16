@@ -13,6 +13,7 @@ import { TranslatableMixin } from '../../../mixins/translatable';
 import { classMap } from '../../../utils/class-map';
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { InferrableMixin } from '../../../mixins/inferrable';
+import { handleSubscriptionLinkClick } from '../../../utils/open-subscription-link';
 
 const Base = TranslatableMixin(ConfigurableMixin(ThemeableMixin(InferrableMixin(LitElement))));
 
@@ -52,6 +53,14 @@ export class InternalCustomerPortalSubscriptions extends Base {
         data-testid="header:actions:update"
         href=${billingLink}
         ?disabled=${hasEnded || !host.in('idle')}
+        @click=${(evt: MouseEvent) => {
+          handleSubscriptionLinkClick(evt, {
+            subscription: host.data?._links.self.href ?? '',
+            fallback: billingLink,
+            search: 'cart=checkout&sub_restart=auto',
+            rel: 'fx:sub_access_url',
+          });
+        }}
       >
         <foxy-i18n lang=${host.lang} key="update_billing" ns=${host.ns}></foxy-i18n>
       </foxy-internal-customer-portal-link>
@@ -78,6 +87,14 @@ export class InternalCustomerPortalSubscriptions extends Base {
         data-testid="header:actions:end"
         href=${cancelLink}
         ?disabled=${hasEndDate || !host.in('idle')}
+        @click=${(evt: MouseEvent) => {
+          handleSubscriptionLinkClick(evt, {
+            subscription: host.data?._links.self.href ?? '',
+            fallback: cancelLink,
+            search: 'sub_cancel=true',
+            rel: 'fx:sub_access_url',
+          });
+        }}
       >
         <foxy-i18n lang=${host.lang} key="end_subscription" ns=${host.ns}></foxy-i18n>
       </foxy-internal-customer-portal-link>
@@ -122,6 +139,13 @@ export class InternalCustomerPortalSubscriptions extends Base {
         class="text-primary"
         href=${itemsLink}
         ?disabled=${hasEnded || !host.in('idle')}
+        @click=${(evt: MouseEvent) => {
+          handleSubscriptionLinkClick(evt, {
+            subscription: host.data?._links.self.href ?? '',
+            fallback: itemsLink,
+            rel: 'fx:sub_access_modification_url',
+          });
+        }}
       >
         <foxy-i18n lang=${host.lang} key="update_items" ns=${host.ns}></foxy-i18n>
       </foxy-internal-customer-portal-link>
