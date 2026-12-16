@@ -6,6 +6,7 @@ import { TranslatableMixin } from '../../../mixins/translatable';
 import { parseFrequency } from '../../../utils/parse-frequency';
 import { getSubscriptionStatus } from '../../../utils/get-subscription-status';
 import { classMap } from '../../../utils/class-map';
+import { handleSubscriptionLinkClick } from '../../../utils/open-subscription-link';
 
 export class SubscriptionsTable extends TranslatableMixin(Table, 'subscriptions-table')<Data> {
   static priceColumn: Column<Data> = {
@@ -82,12 +83,23 @@ export class SubscriptionsTable extends TranslatableMixin(Table, 'subscriptions-
 
   static subTokenURLColumn: Column<Data> = {
     cell: ctx => {
+      const fallback = ctx.data._links['fx:sub_token_url'].href;
+      const handleClick = (evt: MouseEvent) => {
+        handleSubscriptionLinkClick(evt, {
+          subscription: ctx.data._links.self.href,
+          fallback,
+          newTab: true,
+          rel: 'fx:sub_access_url',
+        });
+      };
+
       return ctx.html`
         <a
           data-testclass="links"
           target="_blank"
           class="text-m font-medium text-primary rounded hover-underline focus-outline-none focus-shadow-outline"
-          href=${ctx.data._links['fx:sub_token_url'].href}
+          href=${fallback}
+          @click=${handleClick}
         >
           <foxy-i18n
             data-testclass="i18n"

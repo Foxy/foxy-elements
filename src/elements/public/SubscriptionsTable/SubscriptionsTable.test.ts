@@ -2,7 +2,10 @@ import './index';
 
 import { Data } from './types';
 import { SubscriptionsTable } from './SubscriptionsTable';
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { stub } from 'sinon';
+import { FetchEvent } from '../NucleonElement/FetchEvent';
+import { subscriptionLinkNavigation } from '../../../utils/open-subscription-link';
 import { generateTests } from '../NucleonElement/generateTests';
 import { parseFrequency } from '../../../utils/parse-frequency';
 import { getSubscriptionStatus } from '../../../utils/get-subscription-status';
@@ -123,6 +126,83 @@ describe('SubscriptionsTable', () => {
       expect(element.renderRoot.querySelectorAll('[data-testclass~="links"]')).to.have.length(
         data._embedded['fx:subscriptions'].length
       );
+    });
+  });
+  describe('update link', () => {
+    const accessURL = 'https://example.com/cart?sub_access=xyz';
+
+    const setup = async (respond: (request: Request) => Promise<Response>) => {
+      const data = await getTestData<Data>(
+        './hapi/subscriptions?customer_id=0&zoom=transaction_template:items'
+      );
+
+      const requests: Request[] = [];
+      const wrapper = await fixture<HTMLDivElement>(html`
+        <div
+          @fetch=${(evt: FetchEvent) => {
+            requests.push(evt.request);
+            evt.respondWith(respond(evt.request));
+          }}
+        >
+          <foxy-subscriptions-table .data=${data}></foxy-subscriptions-table>
+        </div>
+      `);
+
+      const element = wrapper.firstElementChild as SubscriptionsTable;
+      await element.updateComplete;
+
+      const link = element.renderRoot.querySelector('[data-testclass~="links"]') as HTMLElement;
+      const subscription = data._embedded['fx:subscriptions'][0];
+      const guard = (evt: Event) => evt.preventDefault();
+      window.addEventListener('click', guard);
+
+      const click = () => {
+        link.dispatchEvent(
+          new MouseEvent('click', { bubbles: true, cancelable: true, composed: true })
+        );
+      };
+
+      const cleanup = () => window.removeEventListener('click', guard);
+      return { click, cleanup, link, requests, subscription };
+    };
+
+    it('opens a fresh fx:sub_access_url in a new tab on click', async () => {
+      const newWindow = { opener: window, location: { href: '' } } as unknown as Window;
+      const open = stub(subscriptionLinkNavigation, 'open').returns(newWindow);
+      const body = JSON.stringify({ _links: { 'fx:sub_access_url': { href: accessURL } } });
+      const { click, cleanup, link, requests, subscription } = await setup(() =>
+        Promise.resolve(new Response(body))
+      );
+
+      try {
+        expect(link).to.have.attribute('href', subscription._links['fx:sub_token_url'].href);
+        click();
+        expect(open.callCount).to.equal(1);
+        expect(newWindow.opener).to.be.null;
+        await waitUntil(() => newWindow.location.href !== '', undefined, { timeout: 5000 });
+        expect(newWindow.location.href).to.equal(accessURL);
+        expect(requests[0].url).to.equal(subscription._links.self.href);
+      } finally {
+        cleanup();
+        open.restore();
+      }
+    });
+
+    it('opens fx:sub_token_url in the new tab when the request fails', async () => {
+      const newWindow = { opener: window, location: { href: '' } } as unknown as Window;
+      const open = stub(subscriptionLinkNavigation, 'open').returns(newWindow);
+      const { click, cleanup, subscription } = await setup(() =>
+        Promise.resolve(new Response(null, { status: 500 }))
+      );
+
+      try {
+        click();
+        await waitUntil(() => newWindow.location.href !== '', undefined, { timeout: 5000 });
+        expect(newWindow.location.href).to.equal(subscription._links['fx:sub_token_url'].href);
+      } finally {
+        cleanup();
+        open.restore();
+      }
     });
   });
 });
