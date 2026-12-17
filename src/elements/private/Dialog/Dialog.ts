@@ -309,6 +309,7 @@ export abstract class Dialog extends Base {
    */
   async show(returnFocusTo?: HTMLElement): Promise<void> {
     this.__returnFocusTo = returnFocusTo;
+    this.__followStoreTheme();
 
     await this.__setConnected(true);
     await this.__setOpenDialogs([this, ...Dialog.openDialogs]);
@@ -320,6 +321,34 @@ export abstract class Dialog extends Base {
   /** Alias for `dialog.hide(false)`. */
   async save(): Promise<void> {
     await this.hide(false);
+  }
+
+  // The window sits in the dialog windows host, outside the element that holds the dialog, so it
+  // can't inherit that element's store theme: it takes the attribute the theme's stylesheet
+  // matches, and the theme variables set inline on the element.
+  private __followStoreTheme() {
+    const dialogWindow = Dialog.dialogWindows.get(this);
+    if (!dialogWindow) return;
+
+    let themed: HTMLElement | null = null;
+    let node: Node | null = this.parentNode;
+    while (node && !themed) {
+      if (node instanceof HTMLElement && node.hasAttribute('store-theme')) themed = node;
+      node = node instanceof ShadowRoot ? node.host : node.parentNode;
+    }
+
+    const style = dialogWindow.style;
+    Array.from(style)
+      .filter(name => name.startsWith('--'))
+      .forEach(name => style.removeProperty(name));
+
+    dialogWindow.toggleAttribute('store-theme', !!themed);
+    if (!themed) return;
+
+    const source = themed.style;
+    Array.from(source)
+      .filter(name => name.startsWith('--'))
+      .forEach(name => style.setProperty(name, source.getPropertyValue(name)));
   }
 
   private async __setOpenDialogs(newValue: Dialog[]) {
