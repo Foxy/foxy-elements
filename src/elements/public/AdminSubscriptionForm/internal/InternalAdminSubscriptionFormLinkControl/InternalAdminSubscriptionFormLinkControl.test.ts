@@ -103,7 +103,6 @@ describe('AdminSubscriptionForm', () => {
         data._links['fx:sub_token_url'].href = 'https://example.com/sub_token_url';
 
         if (withAccessLink) {
-          // @ts-expect-error SDK doesn't have types for this link yet
           data._links['fx:sub_access_url'] = { href: `${accessURL}?expired=true` };
         }
 
