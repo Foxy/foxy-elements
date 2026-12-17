@@ -1,4 +1,5 @@
 import '../../../../internal/InternalControl/index';
+import '../../../../internal/InternalSubscriptionAccessButton/index';
 import '../../../CopyToClipboard/index';
 import '../../../I18n/index';
 
