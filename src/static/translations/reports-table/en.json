@@ -10,6 +10,7 @@
   "report_name_customers": "Customers",
   "report_name_customers_ltv": "Lifetime value",
   "report_name_transactions": "Transactions",
+  "report_name_subscription_metrics": "Subscription metrics",
   "link-spinner": {
     "loading_busy": "Preparing",
     "loading_error": "Failed to create",
