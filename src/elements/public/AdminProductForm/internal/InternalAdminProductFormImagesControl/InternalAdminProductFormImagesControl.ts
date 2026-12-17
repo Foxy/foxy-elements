@@ -185,6 +185,21 @@ export class InternalAdminProductFormImagesControl extends InternalControl {
           margin: -0.5em 0 0 -0.5em;
         }
 
+        /* The first image's badge: the order matters, and the first is the one the cart shows. */
+        .pd-tile-main {
+          position: absolute;
+          bottom: 0.25rem;
+          left: 0.25rem;
+          padding: 0.125rem 0.375rem;
+          border-radius: var(--lumo-border-radius-s);
+          background: rgba(0, 0, 0, 0.55);
+          color: white;
+          font-size: var(--lumo-font-size-xxs);
+          font-weight: 500;
+          line-height: var(--lumo-line-height-xs);
+          pointer-events: none;
+        }
+
         .pd-caption {
           position: absolute;
           right: 0;
@@ -558,6 +573,11 @@ export class InternalAdminProductFormImagesControl extends InternalControl {
                   </button>
                 `}
           </div>
+          ${reorderable
+            ? html`<p class="text-xs text-secondary" data-testid="images-hint">
+                ${this.t('reorder_hint')}
+              </p>`
+            : ''}
           ${error ? html`<p class="text-xs text-error max-w-lg" role="alert">${error}</p>` : ''}
         </div>
       </foxy-internal-summary-control>
@@ -809,10 +829,17 @@ export class InternalAdminProductFormImagesControl extends InternalControl {
       draggable: 'false',
     });
 
+    const main =
+      index === 0 && images.length > 1
+        ? html`<span class="pd-tile-main" data-testid="image-main" aria-hidden="true">
+            ${this.t('main')}
+          </span>`
+        : '';
+
     if (locked) {
       return html`
         <div class="pd-tile" data-testid="image" data-index=${index} role="img" aria-label=${name}>
-          ${thumbnail}
+          ${thumbnail} ${main}
         </div>
       `;
     }
@@ -857,6 +884,7 @@ export class InternalAdminProductFormImagesControl extends InternalControl {
         >
           ${thumbnail}
         </button>
+        ${main}
         ${reorderable
           ? html`<span class="pd-tile-grip" data-testid="image-grip" aria-hidden="true">
               ${GRIP_ICON}

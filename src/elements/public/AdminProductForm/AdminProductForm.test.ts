@@ -1898,6 +1898,28 @@ describe('AdminProductForm', () => {
       expect(key(tiles()[1], 'Home').defaultPrevented, 'other keys pass').to.be.false;
     });
 
+    it('marks the first image as the main one, and says the order can be dragged', async () => {
+      const { element, control, all, settle } = await withImages();
+      const main = all('image-main');
+      expect(main, 'on one tile').to.have.length(1);
+      expect(all('image-tile')[0].contains(main[0]), 'the first').to.be.true;
+      expect(main[0].textContent!.trim()).to.equal('main');
+      expect(all('images-hint')[0].textContent!.trim()).to.equal('reorder_hint');
+
+      element.readonly = true;
+      await settle();
+      await control.requestUpdate();
+      expect(all('image-main'), 'still the main one when read-only').to.have.length(1);
+      expect(all('images-hint'), 'with nothing to drag').to.have.length(0);
+
+      element.readonly = false;
+      element.edit({ definition: { ...element.form.definition, images: [front] } });
+      await settle();
+      await control.requestUpdate();
+      expect(all('image-main'), 'one image has no order').to.have.length(0);
+      expect(all('images-hint')).to.have.length(0);
+    });
+
     it('offers no dragging for a single image, which still opens', async () => {
       const { element, control, all, settle } = await withImages();
       element.edit({ definition: { ...element.form.definition, images: [front] } });
