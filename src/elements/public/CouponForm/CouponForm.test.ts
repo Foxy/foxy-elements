@@ -515,6 +515,7 @@ describe('CouponForm', () => {
     );
 
     expect(control).to.exist;
+    expect(control).to.have.attribute('clearable');
     expect(control).to.have.attribute('min', '0');
     expect(control).to.have.attribute('step', '1');
     expect(control).to.have.attribute('layout', 'summary-item');
@@ -527,6 +528,7 @@ describe('CouponForm', () => {
     );
 
     expect(control).to.exist;
+    expect(control).to.have.attribute('clearable');
     expect(control).to.have.attribute('min', '0');
     expect(control).to.have.attribute('step', '1');
     expect(control).to.have.attribute('layout', 'summary-item');
@@ -539,6 +541,7 @@ describe('CouponForm', () => {
     );
 
     expect(control).to.exist;
+    expect(control).to.have.attribute('clearable');
     expect(control).to.have.attribute('min', '0');
     expect(control).to.have.attribute('step', '1');
     expect(control).to.have.attribute('layout', 'summary-item');

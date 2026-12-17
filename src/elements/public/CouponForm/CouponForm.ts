@@ -363,6 +363,7 @@ export class CouponForm extends Base<Data> {
           infer="number-of-uses-allowed"
           step="1"
           min="0"
+          clearable
           .getValue=${this.__usesAllowedControl.getValue}
           .setValue=${this.__usesAllowedControl.setValue}
         >
@@ -373,6 +374,7 @@ export class CouponForm extends Base<Data> {
           infer="number-of-uses-allowed-per-customer"
           step="1"
           min="0"
+          clearable
           .getValue=${this.__usesAllowedPerCustomerControl.getValue}
           .setValue=${this.__usesAllowedPerCustomerControl.setValue}
         >
@@ -383,6 +385,7 @@ export class CouponForm extends Base<Data> {
           infer="number-of-uses-allowed-per-code"
           step="1"
           min="0"
+          clearable
           .getValue=${this.__usesAllowedPerCodeControl.getValue}
           .setValue=${this.__usesAllowedPerCodeControl.setValue}
         >
