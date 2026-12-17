@@ -119,12 +119,21 @@ function itemsFormPreviewBody(snippet: string, script: string, store: string, se
 </script>`;
 }
 
+let didWarnAboutDeprecation = false;
+
+/** Lets tests observe the once-per-page warning regardless of test order. */
+export function resetDeprecationWarning(): void {
+  didWarnAboutDeprecation = false;
+}
+
 /**
  * WARNING: this element is marked as experimental and is subject to change in future releases.
  * We will not be maintaining backwards compatibility for elements in the experimental namespace.
  * If you are using this element, please make sure to use a fixed version of the package in your `package.json`.
  *
  * This element allows you to create an add-to-cart form and link for your store.
+ *
+ * @deprecated No longer maintained and will be removed in a future release.
  *
  * @element foxy-experimental-add-to-cart-builder
  */
@@ -259,6 +268,14 @@ export class ExperimentalAddToCartBuilder extends Base<Data> {
 
   connectedCallback(): void {
     super.connectedCallback();
+
+    if (!didWarnAboutDeprecation) {
+      didWarnAboutDeprecation = true;
+      console.warn(
+        'foxy-experimental-add-to-cart-builder is deprecated. It is no longer maintained and will be removed in a future release.'
+      );
+    }
+
     window.addEventListener('message', this.__handleWindowMessage);
   }
 

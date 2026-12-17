@@ -4,7 +4,10 @@ import type { FetchEvent } from '../NucleonElement/FetchEvent';
 
 import './index';
 
-import { ExperimentalAddToCartBuilder as Builder } from './ExperimentalAddToCartBuilder';
+import {
+  ExperimentalAddToCartBuilder as Builder,
+  resetDeprecationWarning,
+} from './ExperimentalAddToCartBuilder';
 import { expect, fixture, waitUntil } from '@open-wc/testing';
 import { InternalForm } from '../../internal/InternalForm/InternalForm';
 import { createRouter } from '../../../server';
@@ -31,6 +34,29 @@ describe('ExperimentalAddToCartBuilder', () => {
   // @ts-expect-error disabling ResizeObserver because it errors in test env
   before(() => (window.ResizeObserver = undefined));
   after(() => (window.ResizeObserver = OriginalResizeObserver));
+
+  const originalWarn = console.warn;
+  let warnings: unknown[][] = [];
+
+  beforeEach(() => {
+    warnings = [];
+    resetDeprecationWarning();
+    console.warn = (...args: unknown[]) => void warnings.push(args);
+  });
+
+  afterEach(() => {
+    console.warn = originalWarn;
+  });
+
+  it('warns once that it is deprecated', () => {
+    new Builder().connectedCallback();
+    new Builder().connectedCallback();
+
+    expect(warnings).to.have.length(1);
+    expect(String(warnings[0][0])).to.include(
+      'foxy-experimental-add-to-cart-builder is deprecated'
+    );
+  });
 
   it('imports and defines foxy-internal-resource-picker-control', () => {
     expect(customElements.get('foxy-internal-resource-picker-control')).to.exist;
