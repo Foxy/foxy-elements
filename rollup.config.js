@@ -21,16 +21,21 @@ const FIXED_CDN = '"https://static.www.foxycart.com/beta/foxy-elements/0.3.0"';
 // entry scripts, so this is the release's own folder wherever it is hosted.
 const OWN_FOLDER = 'new URL(".", import.meta.url).href.slice(0, -1)';
 
-// The storefront elements build apart, into a folder of their own: their
-// `foxy-product-form` has the same name as the admin product form's file.
-// They carry their translations, so a page gets the strings of the same release.
+// The storefront elements build apart but into the same folder. They carry their
+// translations, so a page gets the strings of the same release. The storefront
+// build also makes the public elements that sit on store pages, so the public
+// build leaves those out: one script per name.
+const STOREFRONT_ALSO = ['CustomerPortal', 'Donation', 'ItemsForm'];
 const builds = [
-  { input: 'src/elements/public', output: 'dist/cdn', cdn: FIXED_CDN },
-  { input: 'src/elements/storefront', output: 'dist/cdn/storefront', cdn: OWN_FOLDER },
+  { input: 'src/elements/public', output: 'dist/cdn', cdn: FIXED_CDN, skip: STOREFRONT_ALSO },
+  { input: 'src/elements/storefront', output: 'dist/cdn', cdn: OWN_FOLDER, skip: [] },
 ];
 
 export default builds.map(build => ({
-  input: [`${build.input}/*/index.ts`],
+  input: [
+    `${build.input}/*/index.ts`,
+    ...build.skip.map(name => `!${build.input}/${name}/index.ts`),
+  ],
   output: {
     dir: build.output,
     format: 'esm',
