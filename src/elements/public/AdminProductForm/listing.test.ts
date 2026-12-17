@@ -2,20 +2,17 @@ import { expect } from '@open-wc/testing';
 import { catalog, product } from './fixtures';
 import {
   collectionTree,
-  formatPriceRange,
   groupProducts,
   loadAllProducts,
-  matchesQuery,
   priceRange,
   productStockState,
   stockHolders,
   stockState,
   stockSummary,
-  variantLabel,
   variantPrice,
 } from './listing';
 
-describe('AdminProductList', () => {
+describe('listing', () => {
   describe('listing', () => {
     it('counts stock at the threshold as low, and nothing as low at a threshold of 0', () => {
       expect(stockState(null, 5)).to.equal('untracked');
@@ -60,14 +57,11 @@ describe('AdminProductList', () => {
       expect(variantPrice(tee, own)).to.equal(31.1);
     });
 
-    it('gives a parent the range of its variants prices, with trailing zeros', () => {
+    it("gives a parent the range of its variants' prices", () => {
       const tee = groupProducts(catalog())[3];
-      expect(formatPriceRange(priceRange(tee), 'USD', 'en')).to.equal('$24.95 – $27.45');
+      expect(priceRange(tee)).to.deep.equal([24.95, 27.45]);
       const mug = groupProducts(catalog())[1];
-      expect(formatPriceRange(priceRange(mug), 'USD', 'en')).to.equal('$16.40');
-      expect(formatPriceRange(priceRange(mug), null, 'en')).to.equal('16.40');
-      expect(formatPriceRange([1200, 1450], 'JPY', 'en')).to.equal('¥1,200 – ¥1,450');
-      expect(formatPriceRange([1.235, 1.235], 'KWD', 'en')).to.equal('KWD\u00a01.235');
+      expect(priceRange(mug)).to.deep.equal([16.4, 16.4]);
       const template = groupProducts(catalog())[4];
       expect(priceRange(template)).to.equal(null);
     });
@@ -84,27 +78,6 @@ describe('AdminProductList', () => {
       expect(stockSummary(groups[2], 5).state).to.equal('untracked');
       expect(stockSummary(groups[0], 5).state).to.equal('out_of_stock');
       expect(stockHolders(groups[4])).to.have.length(0);
-    });
-
-    it("finds a product by its name, its SKU or a variant's SKU", () => {
-      const tee = groupProducts(catalog())[3];
-      expect(matchesQuery(tee, 'cotton')).to.equal(true);
-      expect(matchesQuery(tee, 'tee-org-m')).to.equal(true);
-      expect(matchesQuery(tee, 'mug')).to.equal(false);
-      expect(matchesQuery(tee, '  ')).to.equal(true);
-    });
-
-    it("labels a variant by its option values' labels in the parent's order", () => {
-      const parent = product(1, {
-        definition: {
-          options: [
-            { name: 'size', values: [{ value: 'S' }] },
-            { name: 'color', values: [{ value: 'black', label: 'Black' }] },
-          ],
-        },
-      });
-      const variant = product(2, { option_values: { color: 'Black', size: 'S' } });
-      expect(variantLabel(parent, variant)).to.equal('S / Black');
     });
 
     it('loads every page of a collection', async () => {

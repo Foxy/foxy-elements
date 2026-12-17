@@ -2,7 +2,7 @@ import type { ProductDefinition } from '../types';
 import type { AdminProductForm } from '../AdminProductForm';
 import type { TemplateResult } from 'lit-html';
 
-import { groupProducts, stockSummary } from '../../AdminProductList/listing';
+import { groupProducts, stockSummary } from '../listing';
 import { editDefinition } from './fields';
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { html } from 'lit-html';

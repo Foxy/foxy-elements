@@ -19,7 +19,6 @@ const summary: Summary = {
       'images',
       'properties',
       'modifiers',
-      'storefront',
       'variants',
       'catalog',
       'tags',

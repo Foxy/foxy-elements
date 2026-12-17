@@ -5,7 +5,7 @@ import type { Data } from './types';
 import { TranslatableMixin } from '../../../mixins/translatable';
 import { ConfigurableMixin } from '../../../mixins/configurable';
 import { InternalCard } from '../../internal/InternalCard/InternalCard';
-import { collectionDepth } from '../AdminProductList/listing';
+import { collectionDepth } from '../AdminProductForm/listing';
 import { html } from 'lit-html';
 
 const NS = 'admin-product-collection-card';

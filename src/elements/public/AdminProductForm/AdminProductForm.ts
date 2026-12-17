@@ -3,7 +3,7 @@ import type { TemplateResult } from 'lit-html';
 import type { NucleonV8N } from '../NucleonElement/types';
 import type { BooleanSelector, Resource } from '@foxy.io/sdk/core';
 import type { Rels } from '@foxy.io/sdk/backend';
-import type { ListedCollection } from '../AdminProductList/listing';
+import type { ListedCollection } from './listing';
 import type { FormDialog } from '../FormDialog/FormDialog';
 import type { InternalAdminProductFormDialog } from './internal/InternalAdminProductFormDialog/InternalAdminProductFormDialog';
 import type {
@@ -39,7 +39,6 @@ import {
   inheritedModifiers,
   listPricePlaceholder,
   resetDefinition,
-  savedModifiers,
 } from './internal/inheritance';
 import {
   addsOption,
@@ -48,7 +47,7 @@ import {
   remadeCombinations,
   variantsToDelete,
 } from './internal/variants';
-import { cartHost, itemHref, orderedByPath, withParams } from './internal/links';
+import { itemHref, orderedByPath, withParams } from './internal/links';
 import { uploadImage } from './internal/upload';
 import { identifierRow, inventorySummary, renderInventory } from './internal/inventory';
 import { focusedElement, renderDeleteConfirmation } from './internal/delete-confirmation';
@@ -67,7 +66,7 @@ import {
   loadAll,
   loadAllProducts,
   productName,
-} from '../AdminProductList/listing';
+} from './listing';
 import { formStyles } from './internal/styles';
 
 const NS = 'admin-product-form';
@@ -81,7 +80,6 @@ type SectionKey =
   | 'logs'
   | 'variants'
   | 'modifiers'
-  | 'storefront'
   | 'properties'
   | 'catalog';
 
@@ -120,13 +118,11 @@ export class AdminProductForm extends Base<Data> {
       productCollections: { attribute: 'product-collections' },
       itemCategories: { attribute: 'item-categories' },
       defaultDomain: { attribute: 'default-domain' },
-      storefrontElementsHref: { attribute: 'storefront-elements-href' },
       currencyCode: { attribute: 'currency-code' },
       localeCodes: { attribute: 'locale-codes' },
       getTransactionPageHref: { attribute: false },
       getThumbnailUrl: { attribute: false },
       lowStockThreshold: { type: Number, attribute: 'low-stock-threshold' },
-      storefrontScript: { attribute: 'storefront-script' },
       inventoryHref: { attribute: 'inventory-href' },
       parentProduct: { attribute: false },
       __deleteConfirmed: { attribute: false },
@@ -239,12 +235,6 @@ export class AdminProductForm extends Base<Data> {
    */
   localeCodes: string | null = null;
 
-  /** URL of the page that sets the store's look for the storefront elements. */
-  storefrontElementsHref: string | null = null;
-
-  /** URL of the `foxy-products.js` module the storefront snippets load. No snippets without it. */
-  storefrontScript: string | null = null;
-
   /** URL of the page that lists stock for every product. */
   inventoryHref: string | null = null;
 
@@ -287,8 +277,6 @@ export class AdminProductForm extends Base<Data> {
 
   /** Whether a save was tried, after which the fields that stopped it stand out. */
   private __saveAttempted = false;
-
-  private __store: Resource<Rels.Store> | null = null;
 
   /** The currencies the store's template sets sell in, loaded as needed; null when not looked for. */
   private __currencies: TemplateSetCurrencies | null = null;
@@ -547,7 +535,6 @@ export class AdminProductForm extends Base<Data> {
     const isTemplate = this.form.product_type === 'template';
     const isVariant = this.__isVariant;
     const options = isVariant ? this.__parentOptions : this.form.definition?.options ?? [];
-    const storeHost = cartHost(this.__store, this.defaultDomain);
 
     return html`
       ${this.renderHeader()} ${this.__renderSection('general', this.__renderGeneral(), false)}
@@ -574,23 +561,6 @@ export class AdminProductForm extends Base<Data> {
         // The list draws its own title, as images do, so Reorder can sit on its line.
         false
       )}
-      ${storeHost && this.data && !isTemplate
-        ? this.__renderUnlessHidden(
-            'storefront',
-            () => html`
-              <foxy-internal-admin-product-form-storefront-control
-                infer="storefront"
-                host=${storeHost}
-                script=${ifDefined(this.storefrontScript ?? undefined)}
-                look-href=${ifDefined(this.storefrontElementsHref ?? undefined)}
-                .product=${this.data}
-                .variants=${this.variants}
-                .modifiers=${savedModifiers(this.data, this.parentProduct)}
-              >
-              </foxy-internal-admin-product-form-storefront-control>
-            `
-          )
-        : ''}
 
       <foxy-internal-async-list-control
         layout="details"
@@ -1652,16 +1622,13 @@ export class AdminProductForm extends Base<Data> {
 
     // super._fetch, so the requests go through NucleonElement's fetch event and
     // the demo router can answer them. All are best-effort: without them the
-    // form only loses placeholders, names or the add-to-cart link.
+    // form only loses placeholders or names.
     const parentHref = product?._links?.['fx:parent_product']?.href;
     const storeHref = product?._links?.['fx:store']?.href;
     const collectionsHref = this.__collectionsHref;
     const categoriesHref = this.__itemCategoriesOf(storeHref);
-    const [parent, store, collections, categories] = await Promise.all([
+    const [parent, collections, categories] = await Promise.all([
       parentHref ? super._fetch<Data>(parentHref).catch(() => null) : null,
-      storeHref && ['standalone', 'variant', 'parent'].includes(product.product_type)
-        ? super._fetch<Resource<Rels.Store>>(storeHref).catch(() => null)
-        : null,
       collectionsHref
         ? loadAll<ListedCollection>(collectionsHref, 'fx:product_collections', url =>
             super._fetch(url)
@@ -1675,7 +1642,6 @@ export class AdminProductForm extends Base<Data> {
     ]);
 
     this.parentProduct = parent;
-    this.__store = store;
     this.__currencies = this.__currenciesOf(storeHref);
     this.__collectionTrails = new Map(collectionTree(collections).map(c => [c.path, c.trail]));
     this.__categories = new Map(

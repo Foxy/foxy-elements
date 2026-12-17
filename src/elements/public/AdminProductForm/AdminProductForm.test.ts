@@ -314,79 +314,6 @@ describe('AdminProductForm', () => {
       }
     });
 
-    it('offers a plain add-to-cart link for a product without choices', async () => {
-      // A variant whose parent's only modifier it removes.
-      const router = createRouter();
-      const element = await fixture<AdminProductForm>(html`
-        <foxy-admin-product-form
-          href="https://demo.api/hapi/products/3"
-          default-domain="foxycart.com"
-          @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
-        >
-        </foxy-admin-product-form>
-      `);
-      await waitUntil(() => element.in({ idle: 'snapshot' }), '', { timeout: 5000 });
-      await element.requestUpdate();
-
-      const store = await getTestData<any>('https://demo.api/hapi/stores/0', router);
-      const host = store.use_remote_domain
-        ? store.store_domain
-        : `${store.store_domain}.foxycart.com`;
-      const link = `https://${host}/cart?sku=${encodeURIComponent(element.data!.sku)}`;
-      const storefront = element.renderRoot.querySelector(
-        'foxy-internal-admin-product-form-storefront-control'
-      ) as LitElement;
-      await storefront.updateComplete;
-      const builder = storefront.renderRoot.querySelector(
-        'foxy-internal-admin-product-form-cart-link-control'
-      ) as LitElement;
-      await builder.updateComplete;
-      const copy = builder.renderRoot
-        .querySelector('[data-testid="cart-link"]')
-        ?.querySelector('foxy-copy-to-clipboard');
-      expect(copy).to.have.attribute('text', link);
-    });
-
-    it('offers no storefront elements for a template, which is never sold', async () => {
-      const router = createRouter();
-      const element = await fixture<AdminProductForm>(html`
-        <foxy-admin-product-form
-          href="https://demo.api/hapi/products/4"
-          default-domain="foxycart.com"
-          @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
-        >
-        </foxy-admin-product-form>
-      `);
-      await waitUntil(() => element.in({ idle: 'snapshot' }), '', { timeout: 5000 });
-      await element.requestUpdate();
-      expect(
-        element.renderRoot.querySelector('foxy-internal-admin-product-form-storefront-control')
-      ).to.not.exist;
-    });
-
-    it('leaves the storefront section out altogether when its control is hidden', async () => {
-      const router = createRouter();
-      const element = await fixture<AdminProductForm>(html`
-        <foxy-admin-product-form
-          href="https://demo.api/hapi/products/0"
-          default-domain="foxycart.com"
-          @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
-        >
-        </foxy-admin-product-form>
-      `);
-      await waitUntil(() => element.in({ idle: 'snapshot' }), '', { timeout: 5000 });
-      await element.requestUpdate();
-      const section = () => element.renderRoot.querySelector('[data-testid="section-storefront"]');
-      expect(section()).to.exist;
-
-      element.setAttribute('hiddencontrols', 'storefront');
-      await element.requestUpdate();
-      expect(section(), 'no heading left over an empty section').to.not.exist;
-      expect(
-        element.renderRoot.querySelector('foxy-internal-admin-product-form-storefront-control')
-      ).to.not.exist;
-    });
-
     it('starts a new product with its basics and catalog place, and shows the rest once saved', async () => {
       const element = await fixture<AdminProductForm>(
         html`<foxy-admin-product-form></foxy-admin-product-form>`
@@ -2113,9 +2040,9 @@ describe('AdminProductForm', () => {
       expect(general.querySelector('[infer="properties"]')).to.not.exist;
       expect(general.querySelector('[infer="tags"]')).to.not.exist;
 
-      const sections = Array.from(root.querySelectorAll<HTMLElement>('[data-testid^="section-"]'))
-        .map(section => section.dataset.testid)
-        .filter(key => key !== 'section-storefront');
+      const sections = Array.from(
+        root.querySelectorAll<HTMLElement>('[data-testid^="section-"]')
+      ).map(section => section.dataset.testid);
       expect(sections).to.deep.equal([
         'section-general',
         'section-properties',
@@ -2691,7 +2618,7 @@ describe('AdminProductForm', () => {
 
     async function load(
       id: number,
-      attrs: { defaultDomain: string; storefrontScript?: string } = {
+      attrs: { defaultDomain: string } = {
         defaultDomain: 'foxycart.com',
       }
     ) {
@@ -2701,7 +2628,6 @@ describe('AdminProductForm', () => {
           href="https://demo.api/hapi/products/${id}"
           parent="https://demo.api/hapi/stores/0/products"
           default-domain=${attrs.defaultDomain}
-          storefront-script=${ifDefined(attrs.storefrontScript)}
           @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
         >
         </foxy-admin-product-form>
@@ -4461,150 +4387,6 @@ describe('AdminProductForm', () => {
       await element.requestUpdate();
       expect(element.headerSubtitleKey, 'untracked').to.equal('subtitle_variant');
       expect((element.headerSubtitleOptions as { stock: string }).stock).to.equal('');
-    });
-
-    it('builds a link once every required modifier is filled in', async () => {
-      const { element, router } = await load(0);
-      const storefront = (await control(
-        element,
-        'foxy-internal-admin-product-form-storefront-control'
-      ))!;
-      const builder = storefront.renderRoot.querySelector(
-        'foxy-internal-admin-product-form-cart-link-control'
-      ) as Control & { link?: string };
-      await builder.updateComplete;
-      expect(builder.link).to.be.undefined;
-      expect(byTestId(builder.renderRoot, 'cart-link-incomplete')).to.have.length(1);
-
-      const recipient = byTestId(builder.renderRoot, 'choice-recipient')[0] as HTMLInputElement;
-      recipient.value = 'Sam & Alex';
-      recipient.dispatchEvent(new Event('input'));
-      const delivery = byTestId(builder.renderRoot, 'choice-delivery')[0] as HTMLInputElement;
-      delivery.value = 'Pickup';
-      delivery.dispatchEvent(new Event('change'));
-      await settle(element, builder);
-
-      const store = await getTestData<any>('https://demo.api/hapi/stores/0', router);
-      const host = store.use_remote_domain
-        ? store.store_domain
-        : `${store.store_domain}.foxycart.com`;
-      const link = `https://${host}/cart?sku=WIDGET-001&recipient=Sam%20%26%20Alex&delivery=Pickup`;
-      expect(builder.link).to.equal(link);
-      const copy = byTestId(builder.renderRoot, 'cart-link')[0].querySelector(
-        'foxy-copy-to-clipboard'
-      );
-      expect(copy).to.have.attribute('text', link);
-
-      const engraving = byTestId(builder.renderRoot, 'choice-engraving')[0] as HTMLInputElement;
-      engraving.value = 'J+K';
-      engraving.dispatchEvent(new Event('input'));
-      expect(builder.link).to.equal(
-        `https://${host}/cart?sku=WIDGET-001&engraving=J%2BK&recipient=Sam%20%26%20Alex&delivery=Pickup`
-      );
-    });
-
-    it("has the merchant pick a variant for a parent's link or button, never the parent", async () => {
-      const { element } = await load(1, {
-        defaultDomain: 'foxycart.com',
-        storefrontScript: 'https://cdn.example/foxy-products.js',
-      });
-      const storefront = (await control(
-        element,
-        'foxy-internal-admin-product-form-storefront-control'
-      ))!;
-      const root = storefront.renderRoot;
-      const builder = () =>
-        root.querySelector('foxy-internal-admin-product-form-cart-link-control') as
-          | (Control & { link?: string; sku: string; modifiers: { name: string }[] })
-          | null;
-
-      expect(builder(), 'no link for the parent itself').to.not.exist;
-      expect(byTestId(root, 'storefront-pick-variant')).to.have.length(1);
-
-      const select = byTestId(root, 'variant-select')[0] as HTMLSelectElement;
-      expect(Array.from(select.options).map(o => o.value)).to.deep.equal([
-        '',
-        ...element.variants.map(v => v.sku),
-      ]);
-      select.value = 'TSHIRT-RED-L';
-      select.dispatchEvent(new Event('change'));
-      await settle(element, storefront);
-
-      expect(builder()!.sku).to.equal('TSHIRT-RED-L');
-      // An optional modifier is offered for prefill, and the link doesn't wait for it.
-      expect(builder()!.modifiers.map(m => m.name)).to.deep.equal(['gift_wrap']);
-      await builder()!.updateComplete;
-      expect(builder()!.link).to.match(/\/cart\?sku=TSHIRT-RED-L$/);
-
-      byTestId(root, 'kind-button')[0].click();
-      await settle(element, storefront);
-      expect(byTestId(root, 'snippet')[0].textContent).to.contain('<foxy-product-link store="');
-      expect(byTestId(root, 'snippet')[0].textContent).to.contain('sku="TSHIRT-RED-L"');
-
-      byTestId(root, 'kind-form')[0].click();
-      await settle(element, storefront);
-      const snippet = byTestId(root, 'snippet')[0].textContent!;
-      expect(snippet).to.contain(
-        '<script type="module" src="https://cdn.example/foxy-products.js">'
-      );
-      expect(snippet).to.contain('sku="TSHIRT" show-quantity></foxy-product-form>');
-      expect(byTestId(root, 'variant-select')).to.have.length(0);
-
-      byTestId(root, 'kind-page')[0].click();
-      await settle(element, storefront);
-      expect(byTestId(root, 'snippet')[0].textContent).to.contain('<foxy-product-page ');
-    });
-
-    it('opens the prefill for a required modifier with the link, which waits for it', async () => {
-      const { element } = await load(0);
-      const storefront = (await control(
-        element,
-        'foxy-internal-admin-product-form-storefront-control'
-      ))!;
-      const builder = storefront.renderRoot.querySelector(
-        'foxy-internal-admin-product-form-cart-link-control'
-      ) as Control & { link?: string };
-      await builder.updateComplete;
-      expect(byTestId(builder.renderRoot, 'choice-recipient')).to.have.length(1);
-      expect(builder.link).to.be.undefined;
-      // Without the script's URL only the link is offered.
-      expect(byTestId(storefront.renderRoot, 'kind-form')).to.have.length(0);
-    });
-
-    it('offers the storefront kinds as one group of radio buttons', async () => {
-      const { element } = await load(0, {
-        defaultDomain: 'foxycart.com',
-        storefrontScript: 'https://cdn.example/foxy-products.js',
-      });
-      const storefront = (await control(
-        element,
-        'foxy-internal-admin-product-form-storefront-control'
-      ))!;
-      const root = storefront.renderRoot;
-      const inputs = () =>
-        Array.from(root.querySelectorAll<HTMLInputElement>('[role="radiogroup"] input'));
-
-      expect(inputs().map(input => input.type)).to.deep.equal(Array(5).fill('radio'));
-      expect(new Set(inputs().map(input => input.name)).size).to.equal(1);
-      expect(inputs().map(input => input.checked)).to.deep.equal([
-        true,
-        false,
-        false,
-        false,
-        false,
-      ]);
-      expect(root.querySelector('[role="radio"]'), 'no button posing as a radio').to.not.exist;
-
-      inputs()[2].click();
-      await settle(element, storefront);
-      expect(inputs().map(input => input.checked)).to.deep.equal([
-        false,
-        false,
-        true,
-        false,
-        false,
-      ]);
-      expect(byTestId(root, 'snippet')[0].textContent).to.contain('<foxy-product-form ');
     });
 
     it("fills a new product's placeholders from the template picked, and empties them when it goes", async () => {

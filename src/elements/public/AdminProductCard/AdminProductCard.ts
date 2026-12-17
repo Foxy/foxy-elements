@@ -11,7 +11,7 @@ import {
   currencyFormat,
   formatPrice,
   productStockState,
-} from '../AdminProductList/listing';
+} from '../AdminProductForm/listing';
 import { html, svg } from 'lit-html';
 
 const NS = 'admin-product-card';

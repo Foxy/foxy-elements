@@ -311,14 +311,6 @@ export function defaultSkuCode(value: string): string {
   return value.toUpperCase().replace(/[^A-Z0-9]+/g, '-');
 }
 
-/** `https://{host}/cart?sku=…&name=value…`, every name and value percent-encoded. */
-export function buildCartLink(host: string, sku: string, params: [string, string][] = []): string {
-  const query = [['sku', sku], ...params]
-    .map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`)
-    .join('&');
-  return `https://${host}/cart?${query}`;
-}
-
 /** The API's default SKU pattern: the parent's SKU, then each option's code in declared order. */
 export function defaultSkuPattern(options: ProductOption[]): string {
   return ['{parent}', ...options.map(option => `{${option.name}}`)].join('-');

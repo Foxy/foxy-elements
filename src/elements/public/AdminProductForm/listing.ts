@@ -1,6 +1,6 @@
-import type { Data, ProductDefinition } from '../AdminProductForm/types';
+import type { Data, ProductDefinition } from './types';
 
-import { findValue, isBlank } from '../AdminProductForm/catalog';
+import { findValue, isBlank } from './catalog';
 import { getResourceId } from '@foxy.io/sdk/core';
 
 export type StockState = 'in_stock' | 'low_stock' | 'out_of_stock' | 'untracked';
@@ -80,21 +80,6 @@ export function productLabel(product: Data | null | undefined): string {
   const name = product ? productName(product) : '';
   const sku = product?.sku ?? '';
   return name && sku && name !== sku ? `${name} (${sku})` : name || sku;
-}
-
-/** A variant's option values as "S / Black", in the order its parent declares the options. */
-export function variantLabel(parent: Data | null, variant: Data): string {
-  const values = variant.option_values ?? {};
-  const options = compiledOrOwn(parent, 'options') ?? [];
-  const names = options.length ? options.map(option => option.name) : Object.keys(values);
-  const labels = names
-    .filter(name => values[name] !== undefined)
-    .map(name => {
-      const option = options.find(o => o.name === name);
-      const value = findValue(option?.values, values[name]);
-      return value?.label || value?.value || values[name];
-    });
-  return labels.join(' / ');
 }
 
 /**
@@ -194,66 +179,6 @@ export function stockSummary(group: ProductGroup, threshold: number): StockSumma
   return { state, units, out, low, holders: holders.length };
 }
 
-export type SortColumn = 'name' | 'sku' | 'type' | 'collection' | 'template' | 'price' | 'stock';
-
-export const TYPE_FILTERS = ['all', 'standalone', 'parent', 'template'] as const;
-
-export type TypeFilter = (typeof TYPE_FILTERS)[number];
-
-/** What the Type column says: a product with variants is a parent whatever the API calls it. */
-export function groupType(group: ProductGroup): Exclude<TypeFilter, 'all'> {
-  if (group.variants.length) return 'parent';
-  return group.product.product_type === 'template' ? 'template' : 'standalone';
-}
-
-/**
- * The groups ordered by a column. Price orders by the lowest price and stock
- * by units, with products that have neither last in both directions, as are
- * products without a collection or a template when ordered by those. Ties
- * keep the order the groups came in, which is by name. `labels` gives the
- * text a product shows in the Collection and Template columns.
- */
-export function sortGroups(
-  groups: readonly ProductGroup[],
-  column: SortColumn,
-  descending: boolean,
-  labels: Partial<Record<'collection' | 'template', (group: ProductGroup) => string>> = {}
-): ProductGroup[] {
-  const text: Record<'name' | 'sku' | 'type', (group: ProductGroup) => string> = {
-    name: group => productTitle(group.product),
-    sku: group => group.product.sku,
-    type: groupType,
-  };
-  const amount = (group: ProductGroup): number | null => {
-    if (column === 'price') return priceRange(group)?.[0] ?? null;
-    return unitsOf(stockHolders(group));
-  };
-  const sign = descending ? -1 : 1;
-
-  return [...groups].sort((a, b) => {
-    if (column === 'price' || column === 'stock') {
-      const [x, y] = [amount(a), amount(b)];
-      if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
-      return sign * (x - y);
-    }
-    if (column === 'collection' || column === 'template') {
-      const [x, y] = [labels[column]?.(a) ?? '', labels[column]?.(b) ?? ''];
-      if (!x || !y) return x === y ? 0 : x ? -1 : 1;
-      return sign * collator.compare(x, y);
-    }
-    return sign * collator.compare(text[column](a), text[column](b));
-  });
-}
-
-/** Whether the product's name or SKU, or one of its variants' SKUs, contains the query. */
-export function matchesQuery(group: ProductGroup, query: string): boolean {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return true;
-  return [productName(group.product), group.product.sku, ...group.variants.map(v => v.sku)].some(
-    text => text.toLowerCase().includes(needle)
-  );
-}
-
 /**
  * Formats amounts in `currency` with that currency's own decimals ("¥1,200",
  * "KWD 1.235"). `null` when the code or `lang` isn't one Intl knows.
@@ -278,17 +203,6 @@ export function formatPrice(amount: number, currency: string | null, lang: strin
   } catch {
     return amount.toFixed(2);
   }
-}
-
-export function formatPriceRange(
-  range: [number, number] | null,
-  currency: string | null,
-  lang: string
-): string {
-  if (!range) return '';
-  const [min, max] = range;
-  const low = formatPrice(min, currency, lang);
-  return min === max ? low : `${low} – ${formatPrice(max, currency, lang)}`;
 }
 
 const PAGE_SIZE = 200;
@@ -325,18 +239,6 @@ export function loadAllProducts(
   return loadAll<Data>(href, 'fx:products', fetchPage);
 }
 
-/** What a `fx:products` collection answers with, for products that were loaded page by page. */
-export function productsData(href: string, products: Data[]): Record<string, unknown> {
-  return {
-    _links: { self: { href } },
-    _embedded: { 'fx:products': products },
-    total_items: products.length,
-    returned_items: products.length,
-    offset: 0,
-    limit: products.length,
-  };
-}
-
 /** What the list needs of a product collection. */
 export interface ListedCollection {
   id: number;
@@ -368,19 +270,4 @@ export function collectionTree(
         trail: trail.filter(Boolean).join(' › ') || collection.name,
       };
     });
-}
-
-/** `''` is any collection, `'none'` is no collection, else a collection's id. */
-export function matchesCollection(
-  group: ProductGroup,
-  filter: string,
-  collections: readonly ListedCollection[]
-): boolean {
-  if (!filter) return true;
-  const own = collections.find(collection => collection.id === group.product.collection_id);
-  if (filter === 'none') return !own;
-  const chosen = collections.find(collection => String(collection.id) === filter);
-  if (!chosen || !own) return false;
-  // A collection holds what its sub-collections hold.
-  return own.path === chosen.path || own.path.startsWith(`${chosen.path}/`);
 }

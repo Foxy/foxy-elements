@@ -1051,10 +1051,6 @@
     "catalog": {
       "title": "Catalog",
       "description": "Who makes it, and how it's organized and listed."
-    },
-    "storefront": {
-      "title": "Storefront elements",
-      "description": "Code for your site, or a link for email and social posts, that adds this product to the cart."
     }
   },
   "variant-dialog": {
@@ -1067,45 +1063,5 @@
     "undo_message": "You haven’t saved your changes. What would you like to do with them?",
     "undo_cancel": "Review",
     "undo_confirm": "Discard"
-  },
-  "storefront": {
-    "kind_label": "Type",
-    "kind_link": "Add-to-cart link",
-    "kind_button": "Buy button",
-    "kind_form": "Product form",
-    "kind_tile": "Tile",
-    "kind_page": "Full page",
-    "hint_link": "A plain URL for emails, texts and social posts. It adds one SKU to the cart.",
-    "hint_button": "One button on your site that adds one SKU.",
-    "hint_form": "Options, modifiers, quantity and the button.",
-    "hint_tile": "Photo, name, price and button, for a grid.",
-    "hint_page": "Everything about this product on one page.",
-    "variant_label_link": "Variant the link adds",
-    "variant_label_button": "Variant the button adds",
-    "variant_placeholder": "Choose a variant",
-    "pick_variant": "Choose a variant: the cart can't ask the shopper for options, so a link or a button adds one variant.",
-    "no_variants": "This product has options but no variants yet. Create its variants, then come back for a link.",
-    "look_note": "Uses your store's look",
-    "look_link": "Customize in Storefront elements",
-    "copy-code": {
-      "click_to_copy": "Copy code",
-      "copying": "Copying…",
-      "done": "Copied",
-      "failed_to_copy": "Failed to copy"
-    },
-    "cart-link-builder": {
-      "label": "Add-to-cart link",
-      "helper_text": "Make the shopper's choices to get a link that adds this product with them. Uses the saved product.",
-      "required": "Required",
-      "optional": "Optional",
-      "leave_out": "Leave out",
-      "incomplete": "Choose a value for every option and fill in every required modifier to see the link.",
-      "copy": {
-        "failed_to_copy": "Failed to copy",
-        "click_to_copy": "Copy link",
-        "copying": "Copying…",
-        "done": "Copied"
-      }
-    }
   }
 }

@@ -5,7 +5,7 @@ import type { Data } from './types';
 
 import { TranslatableMixin } from '../../../mixins/translatable';
 import { TwoLineCard } from '../CustomFieldCard/TwoLineCard';
-import { productLabel } from '../AdminProductList/listing';
+import { productLabel } from '../AdminProductForm/listing';
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { html } from 'lit-html';
 

@@ -1,4 +1,4 @@
-import type { Data as Product } from '../AdminProductForm/types';
+import type { Data as Product } from './types';
 import type { FetchEvent } from '../NucleonElement/FetchEvent';
 
 const BASE = 'https://demo.api/hapi';

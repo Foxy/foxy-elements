@@ -1,7 +1,7 @@
 import type { Data, ProductDefinition, ProductModifier } from '../types';
 
-import { isRemoval, mergeModifiers } from '../catalog';
-import { compiledOrOwn } from '../../AdminProductList/listing';
+import { isRemoval } from '../catalog';
+import { compiledOrOwn } from '../listing';
 
 /** Fields the API replaces as one when a product sets any of them. */
 const PRICING_GROUP = ['price', 'list_price', 'prices', 'list_prices'];
@@ -19,16 +19,6 @@ export function inheritedModifiers(parent: Data | null): ProductModifier[] {
   if (!parent) return [];
   const modifiers = compiledOrOwn(parent, 'modifiers') ?? [];
   return modifiers.filter(m => !isRemoval(m)) as ProductModifier[];
-}
-
-/** The modifiers the storefront offers for a saved product: compiled, or merged by hand. */
-export function savedModifiers(data: Data | null, parent: Data | null): ProductModifier[] {
-  if (!data) return [];
-  return (data.compiled_definition?.modifiers?.filter(m => !isRemoval(m)) ??
-    mergeModifiers(
-      inheritedModifiers(parent),
-      data.definition?.modifiers ?? []
-    )) as ProductModifier[];
 }
 
 /** Whether the product sets any of the pricing group. */

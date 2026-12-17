@@ -78,8 +78,6 @@ export { AdminProductCard } from './AdminProductCard/AdminProductCard';
 export { AdminProductCollectionCard } from './AdminProductCollectionCard/AdminProductCollectionCard';
 export { AdminProductCollectionForm } from './AdminProductCollectionForm/AdminProductCollectionForm';
 export { AdminProductForm } from './AdminProductForm/AdminProductForm';
-export { AdminProductInventory } from './AdminProductInventory/AdminProductInventory';
-export { AdminProductList } from './AdminProductList/AdminProductList';
 export { AdminProductStockRuleCard } from './AdminProductStockRuleCard/AdminProductStockRuleCard';
 export { AdminProductStockRuleForm } from './AdminProductStockRuleForm/AdminProductStockRuleForm';
 export { AdminProductLogCard } from './AdminProductLogCard/AdminProductLogCard';

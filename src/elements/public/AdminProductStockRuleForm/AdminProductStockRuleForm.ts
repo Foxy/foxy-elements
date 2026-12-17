@@ -9,7 +9,7 @@ import { TranslatableMixin } from '../../../mixins/translatable';
 import { BooleanSelector, getResourceId } from '@foxy.io/sdk/core';
 import { InternalForm } from '../../internal/InternalForm/InternalForm';
 import { ifDefined } from 'lit-html/directives/if-defined';
-import { productLabel } from '../AdminProductList/listing';
+import { productLabel } from '../AdminProductForm/listing';
 import { html } from 'lit-html';
 
 const NS = 'admin-product-stock-rule-form';

@@ -3,7 +3,6 @@ import type { ProductModifier, ProductOption } from './types';
 import { expect } from '@open-wc/testing';
 import {
   allCombinations,
-  buildCartLink,
   combinationKey,
   defaultSkuPattern,
   isReservedName,
@@ -175,17 +174,6 @@ describe('AdminProductForm catalog rules', () => {
     const fit = { name: 'fit', values: [{ value: 'relaxed fit' }] };
     expect(skuForCombination('{parent}/{fit}', 'TEE', [fit], { fit: 'relaxed fit' })).to.equal(
       'TEE/RELAXED-FIT'
-    );
-  });
-
-  it('percent-encodes every name and value in a cart link', () => {
-    expect(
-      buildCartLink('acme.foxycart.com', 'TEE&ORG', [
-        ['color', 'Natural (undyed)'],
-        ['engraving', 'J+K 4ever & 100%'],
-      ])
-    ).to.equal(
-      'https://acme.foxycart.com/cart?sku=TEE%26ORG&color=Natural%20(undyed)&engraving=J%2BK%204ever%20%26%20100%25'
     );
   });
 });

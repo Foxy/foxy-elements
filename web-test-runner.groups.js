@@ -252,14 +252,6 @@ export const groups = [
     files: './src/elements/public/AdminProductForm/**/*.test.ts',
   },
   {
-    name: 'foxy-admin-product-inventory',
-    files: './src/elements/public/AdminProductInventory/**/*.test.ts',
-  },
-  {
-    name: 'foxy-admin-product-list',
-    files: './src/elements/public/AdminProductList/**/*.test.ts',
-  },
-  {
     name: 'foxy-admin-product-log-card',
     files: './src/elements/public/AdminProductLogCard/**/*.test.ts',
   },
