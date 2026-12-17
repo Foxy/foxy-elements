@@ -22,6 +22,7 @@ export class InternalNumberControl extends InternalEditableControl {
       step: { type: Number },
       min: { type: Number },
       max: { type: Number },
+      clearable: { type: Boolean },
       __isErrorVisible: { attribute: false },
     };
   }
@@ -62,6 +63,13 @@ export class InternalNumberControl extends InternalEditableControl {
   min: number | null = null;
 
   max: number | null = null;
+
+  /**
+   * In the `summary-item` layout, clearing the input writes `null` to the value
+   * when this is set. Otherwise clearing the input leaves the value unchanged.
+   * Only enable it where the host's setter handles `null`.
+   */
+  clearable = false;
 
   private __isErrorVisible = false;
 
@@ -148,7 +156,7 @@ export class InternalNumberControl extends InternalEditableControl {
               const newValue = parseFloat(this.__inputText);
               if (!isNaN(newValue)) {
                 this._value = newValue;
-              } else if (this.__inputText === '' && !input.validity.badInput) {
+              } else if (this.clearable && this.__inputText === '' && !input.validity.badInput) {
                 // the field was cleared (as opposed to holding a partial number like "-")
                 this._value = null;
               }
