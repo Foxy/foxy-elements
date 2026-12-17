@@ -32,16 +32,16 @@ export const groups = [
     files: './src/elements/internal/InternalCheckboxGroupControl/**/*.test.ts',
   },
   {
+    name: 'foxy-internal-color-control',
+    files: './src/elements/internal/InternalColorControl/**/*.test.ts',
+  },
+  {
     name: 'foxy-internal-confirm-dialog',
     files: './src/elements/internal/InternalConfirmDialog/**/*.test.ts',
   },
   {
     name: 'foxy-internal-control',
     files: './src/elements/internal/InternalControl/**/*.test.ts',
-  },
-  {
-    name: 'foxy-internal-color-control',
-    files: './src/elements/internal/InternalColorControl/**/*.test.ts',
   },
   {
     name: 'foxy-internal-date-control',
@@ -108,6 +108,10 @@ export const groups = [
     files: './src/elements/internal/InternalSelectControl/**/*.test.ts',
   },
   {
+    name: 'foxy-internal-slider-control',
+    files: './src/elements/internal/InternalSliderControl/**/*.test.ts',
+  },
+  {
     name: 'foxy-internal-source-control',
     files: './src/elements/internal/InternalSourceControl/**/*.test.ts',
   },
@@ -118,10 +122,6 @@ export const groups = [
   {
     name: 'foxy-internal-summary-control',
     files: './src/elements/internal/InternalSummaryControl/**/*.test.ts',
-  },
-  {
-    name: 'foxy-internal-slider-control',
-    files: './src/elements/internal/InternalSliderControl/**/*.test.ts',
   },
   {
     name: 'foxy-internal-switch-control',
@@ -234,6 +234,50 @@ export const groups = [
   {
     name: 'foxy-address-form',
     files: './src/elements/public/AddressForm/**/*.test.ts',
+  },
+  {
+    name: 'foxy-admin-product-card',
+    files: './src/elements/public/AdminProductCard/**/*.test.ts',
+  },
+  {
+    name: 'foxy-admin-product-collection-card',
+    files: './src/elements/public/AdminProductCollectionCard/**/*.test.ts',
+  },
+  {
+    name: 'foxy-admin-product-collection-form',
+    files: './src/elements/public/AdminProductCollectionForm/**/*.test.ts',
+  },
+  {
+    name: 'foxy-admin-product-form',
+    files: './src/elements/public/AdminProductForm/**/*.test.ts',
+  },
+  {
+    name: 'foxy-admin-product-inventory',
+    files: './src/elements/public/AdminProductInventory/**/*.test.ts',
+  },
+  {
+    name: 'foxy-admin-product-list',
+    files: './src/elements/public/AdminProductList/**/*.test.ts',
+  },
+  {
+    name: 'foxy-admin-product-log-card',
+    files: './src/elements/public/AdminProductLogCard/**/*.test.ts',
+  },
+  {
+    name: 'foxy-admin-product-stock-rule-card',
+    files: './src/elements/public/AdminProductStockRuleCard/**/*.test.ts',
+  },
+  {
+    name: 'foxy-admin-product-stock-rule-form',
+    files: './src/elements/public/AdminProductStockRuleForm/**/*.test.ts',
+  },
+  {
+    name: 'foxy-admin-product-tag-card',
+    files: './src/elements/public/AdminProductTagCard/**/*.test.ts',
+  },
+  {
+    name: 'foxy-admin-product-tag-form',
+    files: './src/elements/public/AdminProductTagForm/**/*.test.ts',
   },
   {
     name: 'foxy-admin-subscription-card',
@@ -520,50 +564,6 @@ export const groups = [
     files: './src/elements/public/PasskeyForm/**/*.test.ts',
   },
   {
-    name: 'foxy-product-card',
-    files: './src/elements/public/ProductCard/**/*.test.ts',
-  },
-  {
-    name: 'foxy-product-collection-card',
-    files: './src/elements/public/ProductCollectionCard/**/*.test.ts',
-  },
-  {
-    name: 'foxy-product-collection-form',
-    files: './src/elements/public/ProductCollectionForm/**/*.test.ts',
-  },
-  {
-    name: 'foxy-product-form',
-    files: './src/elements/public/ProductForm/**/*.test.ts',
-  },
-  {
-    name: 'foxy-product-inventory',
-    files: './src/elements/public/ProductInventory/**/*.test.ts',
-  },
-  {
-    name: 'foxy-product-list',
-    files: './src/elements/public/ProductList/**/*.test.ts',
-  },
-  {
-    name: 'foxy-product-log-card',
-    files: './src/elements/public/ProductLogCard/**/*.test.ts',
-  },
-  {
-    name: 'foxy-product-stock-rule-card',
-    files: './src/elements/public/ProductStockRuleCard/**/*.test.ts',
-  },
-  {
-    name: 'foxy-product-stock-rule-form',
-    files: './src/elements/public/ProductStockRuleForm/**/*.test.ts',
-  },
-  {
-    name: 'foxy-product-tag-card',
-    files: './src/elements/public/ProductTagCard/**/*.test.ts',
-  },
-  {
-    name: 'foxy-product-tag-form',
-    files: './src/elements/public/ProductTagForm/**/*.test.ts',
-  },
-  {
     name: 'foxy-payment-card',
     files: './src/elements/public/PaymentCard/**/*.test.ts',
   },
@@ -786,10 +786,6 @@ export const groups = [
   {
     name: 'storefront-theme-preview',
     files: './src/elements/storefront/ThemePreview/**/*.test.ts',
-  },
-  {
-    name: 'storefront-products',
-    files: './src/elements/storefront/Products/**/*.test.ts',
   },
   {
     name: 'storefront-lib',
