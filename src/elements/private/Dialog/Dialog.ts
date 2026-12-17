@@ -11,6 +11,7 @@ import { FetchEvent } from '../../public/NucleonElement/FetchEvent';
 import { ThemeableMixin } from '../../../mixins/themeable';
 import { TranslatableMixin } from '../../../mixins/translatable';
 import { classMap } from '../../../utils/class-map';
+import { shareStoreTheme } from '../../../utils/share-store-theme';
 import { InferrableMixin } from '../../../mixins/inferrable';
 
 const Base = TranslatableMixin(ConfigurableMixin(ThemeableMixin(InferrableMixin(LitElement))));
@@ -324,31 +325,10 @@ export abstract class Dialog extends Base {
   }
 
   // The window sits in the dialog windows host, outside the element that holds the dialog, so it
-  // can't inherit that element's store theme: it takes the attribute the theme's stylesheet
-  // matches, and the theme variables set inline on the element.
+  // can't inherit that element's store theme.
   private __followStoreTheme() {
     const dialogWindow = Dialog.dialogWindows.get(this);
-    if (!dialogWindow) return;
-
-    let themed: HTMLElement | null = null;
-    let node: Node | null = this.parentNode;
-    while (node && !themed) {
-      if (node instanceof HTMLElement && node.hasAttribute('store-theme')) themed = node;
-      node = node instanceof ShadowRoot ? node.host : node.parentNode;
-    }
-
-    const style = dialogWindow.style;
-    Array.from(style)
-      .filter(name => name.startsWith('--'))
-      .forEach(name => style.removeProperty(name));
-
-    dialogWindow.toggleAttribute('store-theme', !!themed);
-    if (!themed) return;
-
-    const source = themed.style;
-    Array.from(source)
-      .filter(name => name.startsWith('--'))
-      .forEach(name => style.setProperty(name, source.getPropertyValue(name)));
+    if (dialogWindow) shareStoreTheme(this, dialogWindow);
   }
 
   private async __setOpenDialogs(newValue: Dialog[]) {

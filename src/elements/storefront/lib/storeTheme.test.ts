@@ -221,6 +221,15 @@ describe('applyStoreTheme', () => {
     expect(plain.matches(STORE_THEME_SELECTOR)).to.equal(false);
   });
 
+  it('themes a dropdown menu with store-theme and not one without', () => {
+    const host = mount(
+      '<vaadin-select-overlay store-theme></vaadin-select-overlay><vaadin-select-overlay></vaadin-select-overlay>'
+    );
+    const [themed, plain] = [...host.children];
+    expect(themed.matches(STORE_THEME_SELECTOR)).to.equal(true);
+    expect(plain.matches(STORE_THEME_SELECTOR)).to.equal(false);
+  });
+
   it('themes a theme preview with store-theme', () => {
     const host = mount('<foxy-theme-preview store-theme></foxy-theme-preview>');
     expect(host.firstElementChild!.matches(STORE_THEME_SELECTOR)).to.equal(true);

@@ -178,9 +178,7 @@ describe('foxy-donation part tokens', () => {
 
   it('draws the amount box as a contrast-5pct panel with contrast-10pct dividers by default', async () => {
     const { group, choice } = await render();
-    expect(css(group.shadowRoot!.querySelector('.overflow-hidden')!).backgroundColor).to.equal(
-      'rgb(5, 5, 5)'
-    );
+    expect(css(group).backgroundColor).to.equal('rgb(5, 5, 5)');
 
     expect(css(choice.querySelector('.border-t:not(.hidden)')!).borderTopColor).to.equal(
       'rgb(10, 10, 10)'
@@ -192,13 +190,32 @@ describe('foxy-donation part tokens', () => {
       '--lumo-panel-background: rgb(1, 2, 3); --lumo-panel-divider-color: rgb(4, 5, 6)'
     );
 
-    expect(css(group.shadowRoot!.querySelector('.overflow-hidden')!).backgroundColor).to.equal(
-      'rgb(1, 2, 3)'
-    );
+    expect(css(group).backgroundColor).to.equal('rgb(1, 2, 3)');
 
     expect(css(choice.querySelector('.border-t:not(.hidden)')!).borderTopColor).to.equal(
       'rgb(4, 5, 6)'
     );
+  });
+
+  it('labels the amounts as its other fields are labelled', async () => {
+    const { donation } = await render();
+    donation.comment = '';
+    await donation.updateComplete;
+    await new Promise(resolve => setTimeout(resolve, 50));
+    const textArea = donation.shadowRoot!.querySelector('[data-testid="comment"]')!;
+    const field = css(textArea.shadowRoot!.querySelector('[part="label"]')!);
+    const label = css(donation.shadowRoot!.querySelector('[data-testid="amount-label"]')!);
+
+    for (const prop of [
+      'fontSize',
+      'fontWeight',
+      'color',
+      'lineHeight',
+      'paddingBottom',
+      'marginLeft',
+    ] as const) {
+      expect(label[prop], prop).to.equal(field[prop]);
+    }
   });
 
   it('colors the selected amount with the option tokens', async () => {

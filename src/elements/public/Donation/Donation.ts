@@ -1,13 +1,13 @@
 import { ScopedElementsMap } from '@open-wc/scoped-elements';
 import '../../internal/InternalButton/index';
 import '@vaadin/vaadin-text-field/vaadin-text-area';
-import { CSSResultArray, PropertyDeclarations } from 'lit-element';
+import { CSSResultArray, PropertyDeclarations, css } from 'lit-element';
 import { html, TemplateResult } from 'lit-html';
 import { Translatable } from '../../../mixins/translatable';
 import { backdropStyles } from '../../../utils/lumo-part-styles';
 import { parseDuration } from '../../../utils/parse-duration';
 import { CheckboxChangeEvent, ChoiceChangeEvent, DropdownChangeEvent } from '../../private/events';
-import { Checkbox, Choice, Dropdown, ErrorScreen, Group, I18N } from '../../private/index';
+import { Checkbox, Choice, Dropdown, ErrorScreen, I18N } from '../../private/index';
 import { DonationChangeEvent } from './DonationChangeEvent';
 import { DonationSubmitEvent } from './DonationSubmitEvent';
 import { StoreThemeFollower, storeHost } from '../../storefront/lib/StoreThemeFollower';
@@ -44,7 +44,22 @@ interface DonationEventsMap {
 export class Donation extends Translatable {
   /** @readonly */
   public static get styles(): CSSResultArray {
-    return [super.styles, backdropStyles];
+    return [
+      super.styles,
+      backdropStyles,
+      // As a Lumo field labels itself, so the amounts' label matches the comment's and the cause's.
+      css`
+        .amount-label {
+          margin: 0;
+          padding-bottom: 0.5em;
+          color: var(--lumo-secondary-text-color);
+          font-family: var(--lumo-font-family);
+          font-size: var(--lumo-font-size-s);
+          font-weight: 500;
+          line-height: 1;
+        }
+      `,
+    ];
   }
 
   /** @readonly */
@@ -57,7 +72,6 @@ export class Donation extends Translatable {
       'x-dropdown': Dropdown,
       'x-checkbox': Checkbox,
       'x-choice': Choice,
-      'x-group': Group,
       'x-i18n': I18N,
     };
   }
@@ -307,8 +321,14 @@ export class Donation extends Translatable {
       <section>
         ${this.amounts && this.amounts.length > 0
           ? html`
-              <x-group frame>
-                <x-i18n ns=${this.ns} lang=${this.lang} key="amount" slot="header"></x-i18n>
+              <h3 class="amount-label" id="amount-label" data-testid="amount-label">
+                <x-i18n ns=${this.ns} lang=${this.lang} key="amount"></x-i18n>
+              </h3>
+              <div
+                class="rounded bg-panel overflow-hidden"
+                role="group"
+                aria-labelledby="amount-label"
+              >
                 <x-choice
                   ?custom=${!!this.custom?.includes('amount')}
                   .getText=${(v: string) => this.__translateAmount(parseFloat(v))}
@@ -326,7 +346,7 @@ export class Donation extends Translatable {
                   }}
                 >
                 </x-choice>
-              </x-group>
+              </div>
 
               <slot name="amount" class="block my-m"></slot>
             `
