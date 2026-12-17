@@ -302,6 +302,8 @@ export class ProductForm extends Base<Data> {
   /** Stops following changes to the variants made in their own dialogs. */
   private __untrackVariants: (() => void) | null = null;
 
+  private readonly __slotObserver = new MutationObserver(() => this.requestUpdate());
+
   /** Whether this form is telling the variants list to reload, which it needn't hear itself. */
   private __sharingVariants = false;
 
@@ -472,15 +474,31 @@ export class ProductForm extends Base<Data> {
 
   /**
    * Offers to drop everything the product changes from its parent or template, so it
-   * follows it again everywhere at once.
+   * follows it again everywhere at once. Anything put into the `header:actions:after`
+   * slot or template goes on the same line.
    */
   renderHeaderActions(data: Data): TemplateResult | null {
+    const base = super.renderHeaderActions(data);
+    const reset = this.__renderResetAction();
+    const after = this.__hasHeaderActionsAfter
+      ? this.renderTemplateOrSlot('header:actions:after')
+      : null;
+    if (!reset && !after) return base;
+    return html`${reset}${base}${after}`;
+  }
+
+  // The header renders its actions line only when there's something on it, so it has
+  // to see slotted content come and go.
+  private get __hasHeaderActionsAfter() {
+    const name = 'header:actions:after';
+    return !!this.templates[name] || !!this.querySelector(`:scope > [slot="${name}"]`);
+  }
+
+  private __renderResetAction() {
     const reset = resetDefinition(this.parentProduct, this.form.definition);
     const parent = this.parentProduct;
-    if (!reset || !parent || this.disabled || this.readonly) {
-      return super.renderHeaderActions(data);
-    }
-    if (this.hiddenSelector.matches('header:reset', true)) return super.renderHeaderActions(data);
+    if (!reset || !parent || this.disabled || this.readonly) return null;
+    if (this.hiddenSelector.matches('header:reset', true)) return null;
 
     return html`
       <foxy-internal-button
@@ -490,7 +508,6 @@ export class ProductForm extends Base<Data> {
       >
         ${this.t(`header.reset_${parent.product_type === 'template' ? 'template' : 'parent'}`)}
       </foxy-internal-button>
-      ${super.renderHeaderActions(data)}
     `;
   }
 
@@ -1402,6 +1419,7 @@ export class ProductForm extends Base<Data> {
 
   connectedCallback(): void {
     super.connectedCallback();
+    this.__slotObserver.observe(this, { childList: true });
     // A variant changed, added or deleted in its own dialog changes what the
     // options here can remove, and what's still missing.
     this.__untrackVariants = ProductForm.Rumour(this.group).track(update => {
@@ -1421,6 +1439,7 @@ export class ProductForm extends Base<Data> {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.__slotObserver.disconnect();
     this.__untrackVariants?.();
     this.__untrackVariants = null;
   }

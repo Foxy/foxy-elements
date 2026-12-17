@@ -3886,6 +3886,28 @@ describe('ProductForm', () => {
       expect(button(), 'not on a read-only form').to.not.exist;
     });
 
+    it('puts slotted header actions on the reset line, and the line only when there are any', async () => {
+      const { element } = await load(2);
+      const line = () =>
+        element.renderRoot.querySelector('h2 slot[name="header:actions:after"]')?.parentElement;
+      expect(line(), 'nothing slotted').to.not.exist;
+
+      const action = document.createElement('button');
+      action.slot = 'header:actions:after';
+      element.append(action);
+      await waitUntil(() => !!line(), undefined, { timeout: 5000 });
+
+      element.edit({
+        definition: { ...element.form.definition, price: 9.5 } as Data['definition'],
+      });
+      await element.requestUpdate();
+      const reset = element.renderRoot.querySelector('[data-testid="reset-overrides"]');
+      expect(reset?.parentElement).to.equal(line());
+
+      action.remove();
+      await waitUntil(() => !line(), undefined, { timeout: 5000 });
+    });
+
     it('lists inherited modifiers as its own, and removes or changes one here by name', async () => {
       const { element } = await load(2);
       const modifiers = (await control(element, 'foxy-internal-product-form-modifiers-control'))!;
