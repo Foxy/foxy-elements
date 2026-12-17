@@ -56,12 +56,34 @@ const ITEMS_FORM_HEIGHT_MESSAGE = 'foxy-items-form-preview-height';
 const ITEMS_FORM_MAX_HEIGHT = 4000;
 
 // Runs inside the sandboxed preview frame, which the parent can't read directly.
-// The items form has Lumo's light colours, so its page stays light whatever the
-// system's colour scheme, unlike the plain HTML form's.
+// The page starts light whatever the system's colour scheme, unlike the plain
+// HTML form's, until the store's theme gives it the form's own colours.
 const itemsFormPageCSS = `<style>
-  html { color-scheme: light; background: #fff; }
+  html { color-scheme: light; background: #fff; transition: background-color 0.2s; }
   body { margin: 0; padding: 1rem; }
 </style>`;
+
+// The store's theme arrives after the form, as a style in the head. The page
+// takes the form's card colour with a little of its text colour, so that light
+// text from a dark theme stays readable and the form stands out from the page.
+const itemsFormThemeScript = `<script>
+  const paint = () => {
+    const form = document.querySelector('foxy-items-form');
+    if (!form) return;
+    const style = getComputedStyle(form);
+    const surface = style.getPropertyValue('--lumo-base-color').trim();
+    const text = style.getPropertyValue('--lumo-header-text-color').trim();
+    if (!surface || !text) return;
+    const root = document.documentElement.style;
+    root.background = 'color-mix(in srgb, ' + surface + ' 95%, ' + text + ')';
+    root.color = text;
+  };
+  new MutationObserver(paint).observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+  });
+</script>`;
 
 const itemsFormHeightScript = `<script>
   const post = () => {
@@ -354,7 +376,7 @@ export class ExperimentalAddToCartBuilder extends Base<Data> {
                           <iframe
                             id="itemsFormPreview"
                             sandbox="allow-scripts allow-forms allow-popups"
-                            srcdoc="${itemsFormPageCSS}${itemsFormPreviewHtml}${itemsFormHeightScript}"
+                            srcdoc="${itemsFormPageCSS}${itemsFormPreviewHtml}${itemsFormHeightScript}${itemsFormThemeScript}"
                             style="margin: calc(-1 * (0.625em + (var(--lumo-border-radius) / 4) - 1px))"
                             class="flex-1 transition-all filter"
                           >

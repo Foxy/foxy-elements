@@ -1506,6 +1506,7 @@ describe('ExperimentalAddToCartBuilder', () => {
         `<script type="module" src="${SCRIPT_URL}">`
       );
       expect(iframe.getAttribute('srcdoc')).to.include('foxy-items-form-preview-height');
+      expect(iframe.getAttribute('srcdoc')).to.include("getPropertyValue('--lumo-base-color')");
 
       const code = element.renderRoot.querySelector('[infer="preview"] code')!.textContent!;
       expect(code).to.include(`<script type="module" src="${SCRIPT_URL}"></script>`);
@@ -1600,8 +1601,8 @@ describe('ExperimentalAddToCartBuilder', () => {
         expect(srcdoc).to.not.include('\u2028');
         expect(srcdoc).to.not.include('\u2029');
         expect(srcdoc).to.not.include('alert(1)</script>');
-        // The snippet's script, the settings script and the height script: no more.
-        expect(srcdoc.match(/<\/script>/g)).to.have.length(3);
+        // The snippet's script, the settings script, the height script and the theme script: no more.
+        expect(srcdoc.match(/<\/script>/g)).to.have.length(4);
       });
     });
 
