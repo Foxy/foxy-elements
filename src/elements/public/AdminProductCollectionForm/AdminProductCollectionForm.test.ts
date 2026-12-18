@@ -7,6 +7,7 @@ import { FetchEvent } from '../NucleonElement/FetchEvent';
 import { createRouter } from '../../../server/index';
 import { InternalForm } from '../../internal/InternalForm/InternalForm';
 import { NucleonElement } from '../NucleonElement/NucleonElement';
+import { getResourceId } from '@foxy.io/sdk/core';
 
 describe('AdminProductCollectionForm', () => {
   it('imports and registers foxy-internal-text-control', () => {
@@ -159,6 +160,36 @@ describe('AdminProductCollectionForm', () => {
           'https://demo.api/hapi/product_collections/1'
         );
       }
+    });
+
+    it('offers neither the collection itself nor one beneath it as its parent', async () => {
+      const router = createRouter();
+      const collections = 'https://demo.api/hapi/product_collections?store_id=0';
+      const element = await fixture<AdminProductCollectionForm>(html`
+        <foxy-admin-product-collection-form
+          product-collections=${collections}
+          @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
+        ></foxy-admin-product-collection-form>
+      `);
+      const picker = element.renderRoot.querySelector(
+        'foxy-internal-resource-picker-control[infer="parent"]'
+      ) as HTMLElement & { extendFilter: ((params: URLSearchParams) => void) | null };
+      const offered = async () => {
+        const url = new URL(collections);
+        picker.extendFilter?.(url.searchParams);
+        const response = await router.handleRequest(new Request(url.toString()))!.handlerPromise;
+        const page = await response.json();
+        return page._embedded['fx:product_collections'].map((c: Data) =>
+          getResourceId(c._links.self.href)
+        );
+      };
+
+      expect(await offered(), 'a new one can go anywhere').to.deep.equal([0, 1, 2, 3]);
+
+      // Apparel (1) holds Shirts (2); All Products (0) and Accessories (3) are elsewhere.
+      element.href = 'https://demo.api/hapi/product_collections/1';
+      await waitUntil(() => element.in({ idle: 'snapshot' }), '', { timeout: 5000 });
+      expect(await offered()).to.deep.equal([0, 3]);
     });
 
     describe('item category', () => {

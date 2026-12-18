@@ -70,6 +70,14 @@ export class AdminProductCollectionForm extends Base<Data> {
     return list ? itemHref(list, 'product_collections', id) : undefined;
   };
 
+  // A collection can't sit under itself or under one of its own descendants.
+  private readonly __extendParentFilter = (params: URLSearchParams) => {
+    const data = this.data;
+    if (!data) return;
+    params.set('id:not', String(getResourceId(data._links.self.href)));
+    params.set('path:not', `${data.path}/*`);
+  };
+
   // Fills the slug from the name while it's empty or still the one made from the name.
   // A saved slug stays as it is: changing it changes this collection's path and its
   // children's.
@@ -137,6 +145,7 @@ export class AdminProductCollectionForm extends Base<Data> {
           .itemProps=${{ '.indent': true }}
           .getValue=${this.__parentGetValue}
           .setValue=${this.__parentSetValue}
+          .extendFilter=${this.__extendParentFilter}
         >
         </foxy-internal-resource-picker-control>
         <foxy-internal-resource-picker-control
