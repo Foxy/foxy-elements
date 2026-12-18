@@ -1682,7 +1682,16 @@ export class AdminProductForm extends Base<Data> {
   // Validation runs inside the state machine, so these read only the form they're given and fields.
   private __pendingBy(form: Partial<Data>, withNew = true): PendingCombination[] {
     const declined = new Set(this.__declined ?? []);
-    const ticked = this.__ticked ?? [];
+    const looked = this.__lookupFor(form)?.remade ?? [];
+    const remadeKeys = new Set(looked.map(p => combinationKey(p.values)));
+    // A tick made before Save looked the variants up doesn't know what they carry, so a re-make
+    // of the same combination wins over it.
+    const ticked = (this.__ticked ?? []).filter(
+      p =>
+        p.carry ||
+        declined.has(combinationKey(p.values)) ||
+        !remadeKeys.has(combinationKey(p.values))
+    );
     const taken = new Set(ticked.map(p => combinationKey(p.values)));
     const take = (list: PendingCombination[]) =>
       list.filter(({ values }) => {
@@ -1691,7 +1700,7 @@ export class AdminProductForm extends Base<Data> {
         taken.add(key);
         return true;
       });
-    const remade = take(this.__lookupFor(form)?.remade ?? []);
+    const remade = take(looked);
     const makeNew = withNew && (this.__makeNew ?? true);
     const made = makeNew ? take(this.__newCombinationsBy(form).list) : [];
     return [...remade, ...made, ...ticked];
@@ -2497,12 +2506,13 @@ export class AdminProductForm extends Base<Data> {
       // pending, with what they carry; the rest is looked up again on the next Save.
       if (deleted.length) {
         const keys = new Set(deleted.flatMap(variant => lookup?.sources.get(variant) ?? []));
-        const tickedKeys = new Set(ticked.map(p => combinationKey(p.values)));
+        const tickedKeys = new Set(ticked.filter(p => p.carry).map(p => combinationKey(p.values)));
         const back = pending.filter(p => {
           const key = combinationKey(p.values);
           return p.remade && keys.has(key) && !tickedKeys.has(key);
         });
-        this.__ticked = [...back, ...ticked];
+        const backKeys = new Set(back.map(p => combinationKey(p.values)));
+        this.__ticked = [...back, ...ticked.filter(p => !backKeys.has(combinationKey(p.values)))];
         this.__deleteConfirmed = '';
         this.__shareVariantsChanged();
       }

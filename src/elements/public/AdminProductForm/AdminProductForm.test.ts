@@ -6503,6 +6503,34 @@ describe('AdminProductForm', () => {
             expect(byTestId(element.renderRoot, 'add-variants-too-large')).to.have.length(1);
           });
 
+          it('keeps what a re-made variant carries when its combination is also picked', async () => {
+            const { element, router } = await load(1);
+            await patch(router, 2, { definition: { price: '30.00' } });
+            const sent = record(element);
+            element.edit({
+              definition: {
+                ...element.form.definition,
+                options: [...optionsOf(element), material],
+              },
+            });
+            await element.requestUpdate();
+            for (const option of optionsOf(element)) {
+              await pick(element, option.name, ...option.values.map(v => v.value));
+            }
+            submit(element).click();
+            await waitUntil(() => !!result(element), 'a result', { timeout: 5000 });
+            await save(element);
+
+            const posts = sent.filter(request => request.method === 'POST');
+            const bodies = await Promise.all(posts.map(request => request.json()));
+            const every = optionsOf(element).reduce((n, o) => n * o.values.length, 1);
+            expect(bodies, 'each combination once').to.have.length(every);
+            // Blue in S is the priced variant: one re-make for each material.
+            const priced = bodies.filter(body => body.definition?.price === '30.00');
+            expect(priced.map(body => body.option_values.color)).to.deep.equal(['Blue', 'Blue']);
+            expect(priced.map(body => body.option_values.size)).to.deep.equal(['S', 'S']);
+          });
+
           it('makes the slice of a product with no saved values without asking the API', async () => {
             const router = createRouter();
             const element = await fixture<AdminProductForm>(html`
