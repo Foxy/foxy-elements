@@ -435,7 +435,7 @@ export class InternalAdminProductFormCurrenciesControl extends InternalControl {
     return !wrong;
   }
 
-  /** Done puts the dialog's rows in the form, dropping the empty ones; anything else drops them. */
+  /** Done puts the dialog's rows in the form, trimmed, dropping the empty ones; anything else drops them. */
   private __handleHide(cancelled: boolean) {
     const rows = this.__rows;
     this.__isOpen = false;
@@ -448,7 +448,7 @@ export class InternalAdminProductFormCurrenciesControl extends InternalControl {
     const form = this.nucleon as AdminProductForm | null;
     const amounts = (field: 'price' | 'list') =>
       rows.reduce<Amounts | undefined>(
-        (all, row) => withAmount(all, row.code, row[field]),
+        (all, row) => withAmount(all, row.code, row[field].trim()),
         undefined
       );
     const prices = amounts('price');

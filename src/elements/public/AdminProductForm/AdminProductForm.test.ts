@@ -7252,6 +7252,16 @@ describe('AdminProductForm', () => {
       );
     });
 
+    it('keeps an amount without the spaces typed around it, as price changes are kept', async () => {
+      const { element, click, type } = await mount({
+        definition: { prices: { EUR: '17.40' } },
+      });
+      await click('other-currencies');
+      await type('currency-price-EUR', ' 18.25 ');
+      await click('save-button');
+      expect(element.form.definition?.prices?.EUR).to.equal('18.25');
+    });
+
     it('drops edits on Cancel', async () => {
       const { element, click, type, dialog, settle } = await mount({
         definition: { prices: { EUR: '17.40' } },
