@@ -10,7 +10,7 @@ import {
   optionValuesPattern,
   skuForCombination,
 } from './catalog';
-import { Data } from './types';
+import { Data, ProductDefinition } from './types';
 import { variantStockCache } from '../AdminProductCard/variant-stock';
 import type { FetchEvent } from '../NucleonElement/FetchEvent';
 import type { LitElement } from 'lit-element';
@@ -6495,6 +6495,26 @@ describe('AdminProductForm', () => {
           };
           const result = (element: AdminProductForm) =>
             element.renderRoot.querySelector('[data-testid="add-variants-result"]');
+
+          it('labels each group and value as the shopper sees them', async () => {
+            const { element } = await load(1);
+            const definition = JSON.parse(
+              JSON.stringify(element.form.definition)
+            ) as ProductDefinition;
+            const size = definition.options!.find(o => o.name === 'size')!;
+            size.label = 'Shirt size';
+            size.values[0].label = 'Small (S)';
+            element.edit({ definition });
+            await element.requestUpdate();
+
+            const sizes = group(element, 'size') as Group & { label: string };
+            expect(sizes.label).to.equal('Shirt size');
+            expect(sizes.options[0]).to.deep.equal({
+              rawLabel: 'Small (S)',
+              value: size.values[0].value,
+            });
+            expect(sizes.options[1].rawLabel).to.equal(size.values[1].value);
+          });
 
           it('adds the chosen slice, skipping variants that exist', async () => {
             const { element } = await load(1);

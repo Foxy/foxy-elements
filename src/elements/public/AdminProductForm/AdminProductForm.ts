@@ -1109,9 +1109,9 @@ export class AdminProductForm extends Base<Data> {
           return html`
             <foxy-internal-checkbox-group-control
               infer=${`add-${option.name}`}
-              .label=${option.name}
+              .label=${option.label || option.name}
               .helperText=${''}
-              .options=${values.map(({ value }) => ({ rawLabel: value, value }))}
+              .options=${values.map(({ value, label }) => ({ rawLabel: label || value, value }))}
               .getValue=${() =>
                 (this.__addPicks[option.name] ?? []).filter(v => values.some(o => o.value === v))}
               .setValue=${(picked: string[]) => {
