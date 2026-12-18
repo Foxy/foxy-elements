@@ -1567,10 +1567,12 @@ export class AdminProductForm extends Base<Data> {
     let list: Data[];
 
     this.__lookingUp = true;
+    if (this.status?.key === 'variants_lookup_failed') this.status = null;
     try {
       list = await this.__affectedVariants(form);
     } catch {
       // Without them it can't tell what the save deletes, so nothing is saved.
+      this.status = { key: 'variants_lookup_failed', type: 'error' };
       return;
     } finally {
       this.__lookingUp = false;
@@ -1582,8 +1584,10 @@ export class AdminProductForm extends Base<Data> {
     const variants = { options: saved, list };
     const adding = addsOption(variants, edited);
     const added = edited.filter(e => !saved.some(s => s.name === e.name));
-    // Each variant grows into one combination per added one; too many to build refuses the save.
-    const count = list.length * (added.length ? countCombinations(added) : 1);
+    // Each variant grows into one combination per added option, or none when an option is taken
+    // away; too many to build refuses the save.
+    const removing = saved.some(s => !edited.some(e => e.name === s.name));
+    const count = removing ? 0 : list.length * (added.length ? countCombinations(added) : 1);
     const sources = new Map<Data, string[]>();
     const tooMany = count > LIMITS.variants;
     this.__lookup = {

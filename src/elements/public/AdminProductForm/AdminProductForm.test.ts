@@ -5279,6 +5279,136 @@ describe('AdminProductForm', () => {
         expect(reads.filter(url => Number(url.searchParams.get('limit') ?? 20) > 20)).to.be.empty;
       });
 
+      it('shows an error and saves nothing when the variants lookup fails, then saves on the next try', async () => {
+        const { element } = await load(1);
+        let failing = true;
+        element.addEventListener(
+          'fetch',
+          evt => {
+            const { request } = evt as FetchEvent;
+            const url = new URL(request.url);
+            const lookup =
+              url.searchParams.has('option_values') && url.searchParams.get('limit') !== '1';
+            if (!failing || request.method !== 'GET' || !lookup) return;
+            (evt as FetchEvent).respondWith(Promise.resolve(new Response('{}', { status: 500 })));
+          },
+          { capture: true }
+        );
+        const sent = record(element);
+        const [color, size] = optionsOf(element);
+        element.edit({
+          definition: {
+            ...element.form.definition,
+            options: [{ ...color, values: color.values.filter(v => v.value !== 'Red') }, size],
+          },
+        });
+
+        element.submit();
+        await waitUntil(() => element.status?.key === 'variants_lookup_failed', 'the error', {
+          timeout: 5000,
+        });
+        await element.requestUpdate();
+        expect(element.status!.type).to.equal('error');
+        expect(byTestId(element.renderRoot, 'status')).to.have.length(1);
+        expect(confirmation(element).open, 'not asked').to.be.false;
+        expect(element.in('busy')).to.be.false;
+        expect(sent).to.be.empty;
+
+        failing = false;
+        await save(element);
+        expect(element.status).to.be.null;
+        expect(sent.map(line)).to.deep.equal(['PATCH /hapi/products/1']);
+        expect(element.in({ idle: { snapshot: 'clean' } })).to.be.true;
+      });
+
+      describe('with 100 variants', () => {
+        /** Product 1 with 25 colours in 4 sizes, every combination made. */
+        async function loadHundred() {
+          const router = createRouter();
+          const product = await getTestData<Data>('https://demo.api/hapi/products/1', router);
+          const [color, size] = product.definition.options!;
+          const others = Array.from({ length: 23 }, (_, i) => `Shade ${i + 3}`);
+          const colours = ['Blue', 'Red', ...others];
+          await patch(router, 1, {
+            definition: {
+              ...product.definition,
+              options: [{ ...color, values: colours.map(value => ({ value })) }, size],
+            },
+          });
+          const variants = 'https://demo.api/hapi/products?inherit_from_id=1&product_type=variant';
+          for (const c of colours) {
+            for (const { value: s } of size.values) {
+              if ((c === 'Blue' && s === 'S') || (c === 'Red' && s === 'L')) continue;
+              const sku = `TSHIRT-${c}-${s}`.toUpperCase().replace(/ /g, '');
+              const body = JSON.stringify({ sku, option_values: { color: c, size: s } });
+              await router.handleRequest(new Request(variants, { method: 'POST', body }))
+                ?.handlerPromise;
+            }
+          }
+          await patch(router, 1, { variant_count: 100 });
+
+          const element = await fixture<AdminProductForm>(html`
+            <foxy-admin-product-form
+              href="https://demo.api/hapi/products/1"
+              parent="https://demo.api/hapi/stores/0/products"
+              @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
+            >
+            </foxy-admin-product-form>
+          `);
+          await waitUntil(() => element.in({ idle: 'snapshot' }), '', { timeout: 5000 });
+          return { element, router };
+        }
+
+        async function saveAll(element: AdminProductForm, router: ReturnType<typeof createRouter>) {
+          const sent = record(element);
+          element.submit();
+          const dialog = await asked(element);
+          expect(byTestId(dialog, 'deleting')).to.have.length(20);
+          expect(element.variantsToDelete).to.have.length(100);
+          expect(element.variantLimitLeft).to.equal(250);
+          expect(element.errors).to.not.include('combinations:v8n_too_many');
+          byTestId(dialog, 'delete-confirm')[0].click();
+          await waitUntil(() => element.in({ idle: { snapshot: 'clean' } }), 'saved', {
+            timeout: 20000,
+          });
+          expect(sent.filter(r => r.method === 'DELETE')).to.have.length(100);
+          expect(sent.filter(r => r.method === 'PATCH')).to.have.length(1);
+          expect(sent.filter(r => r.method === 'POST')).to.be.empty;
+          expect(await variantsOf(router)).to.be.empty;
+        }
+
+        it('saves an option swapped for another', async () => {
+          const { element, router } = await loadHundred();
+          const [color] = optionsOf(element);
+          const fit = {
+            name: 'fit',
+            values: [{ value: 'Slim' }, { value: 'Regular' }, { value: 'Relaxed' }],
+          };
+          element.edit({ definition: { ...element.form.definition, options: [color, fit] } });
+          await saveAll(element, router);
+          expect(element.data!.definition.options!.map(o => o.name)).to.deep.equal([
+            'color',
+            'fit',
+          ]);
+        });
+
+        it("saves a change of an option's name", async () => {
+          const { element, router } = await loadHundred();
+          const [color, size] = optionsOf(element);
+          element.edit({
+            definition: {
+              ...element.form.definition,
+              options: [color, { ...size, name: 'garment_size' }],
+            },
+          });
+          await saveAll(element, router);
+          expect(element.data!.definition.options!.map(o => o.name)).to.deep.equal([
+            'color',
+            'garment_size',
+          ]);
+        });
+      });
+
       describe('adding an option to live variants', () => {
         const addMaterial = (element: AdminProductForm) =>
           element.edit({

@@ -956,6 +956,10 @@
     "carry_warning": "Some variants are waiting to be made again with their prices, names and images. Save before you leave, or those fields are lost.",
     "v8n_too_many": "A product can have up to 250 variants. Untick some combinations or delete some variants to save."
   },
+  "status": {
+    "close": "Close",
+    "variants_lookup_failed": "Couldn't look up the variants this change deletes, so nothing was saved. Try again."
+  },
   "delete-variants": {
     "header": "Delete variants",
     "close": "Close",
