@@ -1024,6 +1024,7 @@ export class AdminProductForm extends Base<Data> {
       >
       </foxy-internal-admin-product-form-options-control>
 
+      ${this.__renderPending()} ${this.__renderMakeNew()}
       ${this.__isNewProduct || !(this.savedOptions.length || this.data?.variant_count)
         ? ''
         : html`
@@ -1050,7 +1051,6 @@ export class AdminProductForm extends Base<Data> {
             >
             </foxy-internal-async-list-control>
           `}
-      ${this.__renderMakeNew()} ${this.__renderPending()}
     `;
   }
 
@@ -1059,14 +1059,13 @@ export class AdminProductForm extends Base<Data> {
    * otherwise how many they'd be and how many fit.
    */
   private __renderMakeNew(): TemplateResult | string {
-    const { count } = this.__newCombinationsBy(this.form);
+    const { count, room } = this.__newCombinationsBy(this.form);
     if (!count) return '';
-    const room = Math.max(0, LIMITS.variants - (this.form.variant_count ?? 0));
 
     if (count > room) {
       return html`
         <p class="text-s text-secondary" role="note" data-testid="make-new-too-many">
-          ${this.t('make-new.too_many', { count, left: room })}
+          ${this.t('make-new.too_many', { count, left: Math.max(0, room) })}
         </p>
       `;
     }
@@ -1492,7 +1491,7 @@ export class AdminProductForm extends Base<Data> {
   }
 
   // Validation runs inside the state machine, so these read only the form they're given and fields.
-  private __pendingBy(form: Partial<Data>): PendingCombination[] {
+  private __pendingBy(form: Partial<Data>, withNew = true): PendingCombination[] {
     const declined = new Set(this.__declined ?? []);
     const ticked = this.__ticked ?? [];
     const taken = new Set(ticked.map(p => combinationKey(p.values)));
@@ -1504,7 +1503,8 @@ export class AdminProductForm extends Base<Data> {
         return true;
       });
     const remade = take(this.__lookupFor(form)?.remade ?? []);
-    const made = this.__makeNew ?? true ? take(this.__newCombinationsBy(form).list) : [];
+    const makeNew = withNew && (this.__makeNew ?? true);
+    const made = makeNew ? take(this.__newCombinationsBy(form).list) : [];
     return [...remade, ...made, ...ticked];
   }
 
@@ -1517,9 +1517,13 @@ export class AdminProductForm extends Base<Data> {
   /**
    * The combinations of the values the edit adds to the options, and how many there are: every
    * combination on a product with no saved options. A renamed value isn't new, since its variants
-   * are re-made instead. They are built only when they fit the limit with the saved variants.
+   * are re-made instead. They are built only when they fit the limit left, `room`.
    */
-  private __newCombinationsBy(form: Partial<Data>): { count: number; list: PendingCombination[] } {
+  private __newCombinationsBy(form: Partial<Data>): {
+    count: number;
+    room: number;
+    list: PendingCombination[];
+  } {
     // Options being edited may have no values yet, or a value not typed in.
     const named = (options: ProductOption[] = []) =>
       options.map(o => ({
@@ -1527,19 +1531,21 @@ export class AdminProductForm extends Base<Data> {
         values: (o.values ?? []).filter(v => typeof v?.value === 'string'),
       }));
     const edited = named(form.definition?.options);
-    if (!edited.length || !this.__makesVariants(form)) return { count: 0, list: [] };
+    if (!edited.length || !this.__makesVariants(form)) return { count: 0, room: 0, list: [] };
 
     const saved = withRenames(named(this.__savedDefinitionOptions), edited);
-    const room = LIMITS.variants - (form.variant_count ?? 0);
+    // The variants the edit keeps, and what else is pending, leave this much room.
+    const kept = (form.variant_count ?? 0) - this.__deletedByEdit(form);
+    const room = LIMITS.variants - kept - this.__pendingBy(form, false).length;
     const key = JSON.stringify([saved, edited, room]);
     const memo = this.__newMemo;
     const count = newCombinationCount(saved, edited);
-    if (memo?.key === key) return { count, list: memo.list };
+    if (memo?.key === key) return { count, room, list: memo.list };
 
     const fits = count > 0 && count <= room;
     const list = fits ? newCombinations(saved, edited).map(values => ({ values })) : [];
     this.__newMemo = { key, list };
-    return { count, list };
+    return { count, room, list };
   }
 
   private __variantLimitLeftBy(form: Partial<Data>): number {

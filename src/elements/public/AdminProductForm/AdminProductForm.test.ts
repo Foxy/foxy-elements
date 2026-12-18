@@ -6227,6 +6227,80 @@ describe('AdminProductForm', () => {
           }
         });
 
+        it('lists the variants to make above the switch, and the saved variants last', async () => {
+          const { element } = await load(1);
+          addValues(element, 'size', '3XL');
+          await element.requestUpdate();
+          const section = element.renderRoot.querySelector('[data-testid="section-variants"]')!;
+          const order = ['variants-summary', 'pending-list', 'make-new', 'variants-list'].map(
+            id => section.querySelector(`[data-testid="${id}"]`)!
+          );
+          order.forEach((node, index) => expect(node, `${index}`).to.exist);
+          for (let i = 1; i < order.length; i++) {
+            const follows = order[i - 1].compareDocumentPosition(order[i]);
+            expect(follows & Node.DOCUMENT_POSITION_FOLLOWING, `${i}`).to.be.ok;
+          }
+        });
+
+        it('fits the new combinations in the room the removed values leave', async () => {
+          const { element, router } = await load(1);
+          Object.defineProperty(element, 't', {
+            value: (key: string, options?: unknown) => key + JSON.stringify(options ?? {}),
+          });
+          // Taken as how many variants use M, which the demo API has none of.
+          let usingM = 3;
+          element.addEventListener(
+            'fetch',
+            evt => {
+              const url = new URL((evt as FetchEvent).request.url);
+              if (url.searchParams.get('option_values') !== optionValuesPattern({ size: 'M' }))
+                return;
+              const body = JSON.stringify({ total_items: usingM });
+              (evt as FetchEvent).respondWith(Promise.resolve(new Response(body)));
+            },
+            { capture: true }
+          );
+          await patch(router, 1, { variant_count: 250 });
+          element.refresh();
+          await waitUntil(() => element.data?.variant_count === 250, '', { timeout: 5000 });
+
+          const [color, size] = optionsOf(element);
+          element.edit({
+            definition: {
+              ...element.form.definition,
+              options: [
+                color,
+                { ...size, values: [...size.values.filter(v => v.value !== 'M'), { value: 'XL' }] },
+              ],
+            },
+          });
+          await waitUntil(() => !!makeNew(element), 'the 3 XLs fit where the 3 Ms were', {
+            timeout: 5000,
+          });
+          expect(element.pendingCombinations).to.have.length(3);
+
+          usingM = 2;
+          element.discard();
+          await element.updateComplete;
+          element.edit({
+            definition: {
+              ...element.form.definition,
+              options: [
+                color,
+                { ...size, values: [...size.values.filter(v => v.value !== 'M'), { value: 'XL' }] },
+              ],
+            },
+          });
+          await waitUntil(() => byTestId(element.renderRoot, 'make-new-too-many').length > 0, '', {
+            timeout: 5000,
+          });
+          expect(makeNew(element)).to.not.exist;
+          const note = byTestId(element.renderRoot, 'make-new-too-many')[0];
+          expect(note.textContent).to.contain('"count":3');
+          expect(note.textContent).to.contain('"left":2');
+          expect(element.pendingCombinations).to.be.empty;
+        });
+
         it('pages the pending list 20 at a time', async () => {
           const { element } = await load(1);
           addValues(element, 'size', ...Array.from({ length: 15 }, (_, i) => `${i + 3}XL`));
