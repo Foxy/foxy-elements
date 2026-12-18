@@ -77,6 +77,7 @@ import {
   productName,
 } from './listing';
 import { formStyles } from './internal/styles';
+import { INLINE_ICONS, addRow } from './internal/rows';
 
 const NS = 'admin-product-form';
 
@@ -690,6 +691,23 @@ export class AdminProductForm extends Base<Data> {
         .content=${() => this.__renderDeleteConfirmation()}
       >
       </foxy-internal-admin-product-form-dialog>
+
+      <foxy-internal-admin-product-form-dialog
+        infer="add-variants"
+        data-testid="add-variants-dialog"
+        header="header"
+        save-key="submit"
+        alert
+        closable
+        editable
+        .saveDisabled=${this.__addSaveDisabled}
+        .beforeSave=${() => {
+          void this.__addAndClose();
+          return false;
+        }}
+        .content=${() => this.__renderAddVariantsDialog()}
+      >
+      </foxy-internal-admin-product-form-dialog>
     `;
   }
 
@@ -1081,14 +1099,16 @@ export class AdminProductForm extends Base<Data> {
     });
   }
 
-  /** Lets the merchant choose values of each option, and make the variants they give. */
-  private __renderAddVariants(): TemplateResult | string {
-    const form = this.form;
+  /** The options Add variants offers: those with a value to pick, while the form makes variants. */
+  private __addOptions(form: Partial<Data>): ProductOption[] {
     const options = (form.definition?.options ?? []).filter(
       o => !isBlank(o.name) && (o.values ?? []).some(v => typeof v?.value === 'string')
     );
-    if (!options.length || !this.__makesVariants(form)) return '';
+    return options.length && this.__makesVariants(form) ? options : [];
+  }
 
+  /** How many combinations the picks make, and whether they fit the room the product has. */
+  private __addTotals(form: Partial<Data>): { count: number; fits: boolean } {
     const count = countCombinations(this.__addSlice(form));
     // Variants that exist already take no room, and at most all those the product has do.
     const fits =
@@ -1096,30 +1116,99 @@ export class AdminProductForm extends Base<Data> {
       Math.max(0, this.variantLimitLeft) +
         (form.variant_count ?? 0) +
         this.__pendingBy(form).length;
+    return { count, fits };
+  }
+
+  private get __addSaveDisabled(): boolean {
+    const { count, fits } = this.__addTotals(this.form);
+    return !count || !fits || this.__adding || this.disabled || this.readonly;
+  }
+
+  private get __addDialog(): InternalAdminProductFormDialog | null {
+    return this.renderRoot.querySelector('[data-testid="add-variants-dialog"]');
+  }
+
+  /** The row that opens Add variants, while there are values to pick. */
+  private __renderAddVariants(): TemplateResult | string {
+    if (!this.__addOptions(this.form).length) return '';
+    return addRow({
+      testid: 'add-variants',
+      text: this.t('add-variants.label'),
+      disabled: this.disabled || this.readonly,
+      onClick: opener => this.__openAddVariants(opener),
+    });
+  }
+
+  private async __openAddVariants(opener: HTMLElement) {
+    this.__addPicks = {};
+    this.__addResult = null;
+    await this.updateComplete;
+    await this.__addDialog?.showOnce(opener);
+  }
+
+  /** Adds, and closes the dialog when it all went in. Otherwise the result line says what didn't. */
+  private async __addAndClose() {
+    await this.__addVariants();
     const result = this.__addResult;
+    if (result && result.added > 0 && result.left === 0) await this.__addDialog?.hide();
+  }
+
+  /** A round tick, filled while the value is picked. The chip is the control. */
+  private __pickCheck() {
+    return svg`<svg class="pd-pick-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${INLINE_ICONS.done}></path></svg>`;
+  }
+
+  private __togglePick(option: ProductOption, value: string) {
+    const picked = this.__addPicks[option.name] ?? [];
+    this.__addPicks = {
+      ...this.__addPicks,
+      [option.name]: picked.includes(value) ? picked.filter(v => v !== value) : [...picked, value],
+    };
+    this.__addResult = null;
+  }
+
+  /** What the Add variants dialog shows: a group of chips for each option, and what the picks make. */
+  private __renderAddVariantsDialog(): TemplateResult {
+    const form = this.form;
+    const options = this.__addOptions(form);
+    if (!options.length) return html``;
+
+    const { count, fits } = this.__addTotals(form);
+    const result = this.__addResult;
+    const locked = this.__adding || this.disabled || this.readonly;
 
     return html`
-      <foxy-internal-summary-control
-        infer="add-variants"
-        layout="details"
-        data-testid="add-variants"
-      >
-        ${options.map(option => {
-          const values = option.values.filter(v => typeof v?.value === 'string');
+      <div class="grid gap-m">
+        ${options.map((option, index) => {
+          const picked = this.__addPicks[option.name] ?? [];
           return html`
-            <foxy-internal-checkbox-group-control
-              infer=${`add-${option.name}`}
-              .label=${option.label || option.name}
-              .helperText=${''}
-              .options=${values.map(({ value, label }) => ({ rawLabel: label || value, value }))}
-              .getValue=${() =>
-                (this.__addPicks[option.name] ?? []).filter(v => values.some(o => o.value === v))}
-              .setValue=${(picked: string[]) => {
-                this.__addPicks = { ...this.__addPicks, [option.name]: picked };
-                this.__addResult = null;
-              }}
-            >
-            </foxy-internal-checkbox-group-control>
+            <div role="group" aria-labelledby=${`add-variants-label-${index}`} class="grid gap-xs">
+              <span id=${`add-variants-label-${index}`} class="text-s text-secondary">
+                ${option.label || option.name}
+              </span>
+              <div class="pd-pick-chips">
+                ${option.values
+                  .filter(v => typeof v?.value === 'string')
+                  .map(({ value, label }) => {
+                    const on = picked.includes(value);
+                    return html`
+                      <button
+                        type="button"
+                        class="pd-pick ${on ? 'pd-pick-on' : ''}"
+                        aria-pressed=${on ? 'true' : 'false'}
+                        data-testid="add-variants-chip"
+                        data-option=${option.name}
+                        data-value=${value}
+                        ?disabled=${locked}
+                        @click=${() => this.__togglePick(option, value)}
+                      >
+                        ${this.__pickCheck()}
+                        <span class="pd-pick-label">${label || value}</span>
+                      </button>
+                    `;
+                  })}
+              </div>
+            </div>
           `;
         })}
         <p class="text-s text-secondary" data-testid="add-variants-count">
@@ -1143,15 +1232,7 @@ export class AdminProductForm extends Base<Data> {
               </p>
             `
           : ''}
-        <foxy-internal-button
-          theme="primary"
-          data-testid="add-variants-submit"
-          ?disabled=${!count || !fits || this.__adding || this.disabled || this.readonly}
-          @click=${() => this.__addVariants()}
-        >
-          ${this.t('add-variants.submit')}
-        </foxy-internal-button>
-      </foxy-internal-summary-control>
+      </div>
     `;
   }
 
@@ -1606,6 +1687,8 @@ export class AdminProductForm extends Base<Data> {
       this.__syncPendingEdit();
     }
     keepFromAutofill(this.renderRoot);
+    // The dialog draws outside the form, so it redraws only when told to.
+    if (this.__addDialog?.open) this.__addDialog.requestUpdate();
     this.__syncTemplate();
     this.__syncVariantCounts();
     this.__syncPendingList();

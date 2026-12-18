@@ -1,13 +1,6 @@
-export type Option = (
-  | {
-      /** I18n label key for the checkbox. */
-      label: string;
-    }
-  | {
-      /** Translated label text. */
-      rawLabel: string;
-    }
-) & {
+export type Option = {
+  /** I18n label key for the checkbox. */
+  label: string;
   /** Checkbox value. */
   value: string;
 };

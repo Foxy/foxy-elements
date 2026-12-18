@@ -6476,25 +6476,48 @@ describe('AdminProductForm', () => {
         });
 
         describe('add variants', () => {
-          type Group = HTMLElement & {
-            options: { rawLabel: string; value: string }[];
-            setValue: (value: string[]) => void;
-            updateComplete: Promise<unknown>;
+          type AddDialog = LitElement & {
+            open: boolean;
+            renderRoot: ShadowRoot;
+            saveDisabled: boolean;
+            hide: (cancelled?: boolean) => Promise<void>;
           };
-          type Details = HTMLElement & { open: boolean };
 
-          const addBox = (element: AdminProductForm) =>
-            element.renderRoot.querySelector<Details>('[data-testid="add-variants"]');
-          const group = (element: AdminProductForm, name: string) =>
-            addBox(element)!.querySelector<Group>(`[infer="add-${name}"]`)!;
+          const trigger = (element: AdminProductForm) =>
+            element.renderRoot.querySelector<HTMLButtonElement>('[data-testid="add-variants"]');
+          const dialog = (element: AdminProductForm) =>
+            element.renderRoot.querySelector<AddDialog>('[data-testid="add-variants-dialog"]')!;
+          const chips = (element: AdminProductForm, name?: string) =>
+            Array.from(
+              dialog(element).renderRoot.querySelectorAll<HTMLButtonElement>(
+                '[data-testid="add-variants-chip"]'
+              )
+            ).filter(chip => !name || chip.dataset.option === name);
+          const chip = (element: AdminProductForm, name: string, value: string) =>
+            chips(element, name).find(c => c.dataset.value === value)!;
           const submit = (element: AdminProductForm) =>
-            element.renderRoot.querySelector<HTMLElement>('[data-testid="add-variants-submit"]')!;
-          const pick = async (element: AdminProductForm, name: string, ...values: string[]) => {
-            group(element, name).setValue(values);
-            await element.requestUpdate();
-          };
+            dialog(element).renderRoot.querySelector<HTMLElement>('[data-testid="save-button"]')!;
           const result = (element: AdminProductForm) =>
-            element.renderRoot.querySelector('[data-testid="add-variants-result"]');
+            byTestId(element.renderRoot, 'add-variants-result')[0];
+
+          const open = async (element: AdminProductForm) => {
+            await element.requestUpdate();
+            trigger(element)!.click();
+            await waitUntil(() => dialog(element).open, 'the dialog', { timeout: 3000 });
+            await dialog(element).updateComplete;
+          };
+          // The dialog redraws after the form has, so wait for both.
+          const settle = async (element: AdminProductForm) => {
+            await element.updateComplete;
+            await dialog(element).updateComplete;
+          };
+          const pick = async (element: AdminProductForm, name: string, ...values: string[]) => {
+            if (!dialog(element).open) await open(element);
+            for (const value of values) {
+              chip(element, name, value).click();
+              await settle(element);
+            }
+          };
 
           it('labels each group and value as the shopper sees them', async () => {
             const { element } = await load(1);
@@ -6505,29 +6528,87 @@ describe('AdminProductForm', () => {
             size.label = 'Shirt size';
             size.values[0].label = 'Small (S)';
             element.edit({ definition });
-            await element.requestUpdate();
+            await open(element);
 
-            const sizes = group(element, 'size') as Group & { label: string };
-            expect(sizes.label).to.equal('Shirt size');
-            expect(sizes.options[0]).to.deep.equal({
-              rawLabel: 'Small (S)',
-              value: size.values[0].value,
-            });
-            expect(sizes.options[1].rawLabel).to.equal(size.values[1].value);
+            const groups = Array.from(
+              dialog(element).renderRoot.querySelectorAll<HTMLElement>('[role="group"]')
+            );
+            const sizes = groups.find(g => g.querySelector('[data-option="size"]'))!;
+            const heading = dialog(element).renderRoot.getElementById(
+              sizes.getAttribute('aria-labelledby')!
+            )!;
+            expect(heading.textContent!.trim()).to.equal('Shirt size');
+            expect(chip(element, 'size', size.values[0].value).textContent).to.contain('Small (S)');
+            expect(chip(element, 'size', size.values[1].value).textContent).to.contain(
+              size.values[1].value
+            );
           });
 
-          it('adds the chosen slice, skipping variants that exist', async () => {
+          it('opens a dialog from a row, and lists each option as a group of chips', async () => {
             const { element } = await load(1);
             await element.requestUpdate();
-            const box = addBox(element)!;
-            expect(box).to.have.attribute('layout', 'details');
-            expect(box).to.have.attribute('infer', 'add-variants');
-            expect(box.open).to.not.be.ok;
-            expect(group(element, 'color').options.map(o => o.value)).to.deep.equal([
+            expect(trigger(element)).to.have.attribute('aria-haspopup', 'dialog');
+            expect(dialog(element)).to.have.attribute('infer', 'add-variants');
+            expect(dialog(element).open).to.be.false;
+
+            await open(element);
+            expect(chips(element, 'color').map(c => c.dataset.value)).to.deep.equal([
               'Blue',
               'Red',
               'Natural',
             ]);
+            expect(chips(element, 'size').length).to.be.greaterThan(1);
+            expect(chips(element).every(c => c.getAttribute('aria-pressed') === 'false')).to.be
+              .true;
+          });
+
+          it('sets aria-pressed and the count when a chip is clicked', async () => {
+            const { element } = await load(1);
+            Object.defineProperty(element, 't', {
+              value: (key: string, options?: unknown) => key + JSON.stringify(options ?? {}),
+            });
+            await open(element);
+            const count = () => byTestId(element.renderRoot, 'add-variants-count')[0].textContent!;
+            expect(count()).to.contain('"count":0');
+
+            await pick(element, 'size', 'S');
+            await pick(element, 'color', 'Blue', 'Red');
+            expect(chip(element, 'size', 'S')).to.have.attribute('aria-pressed', 'true');
+            expect(chip(element, 'size', 'M')).to.have.attribute('aria-pressed', 'false');
+            expect(count()).to.contain('"count":2');
+
+            chip(element, 'color', 'Red').click();
+            await settle(element);
+            expect(chip(element, 'color', 'Red')).to.have.attribute('aria-pressed', 'false');
+            expect(count()).to.contain('"count":1');
+          });
+
+          it('disables Add until something is picked', async () => {
+            const { element } = await load(1);
+            await open(element);
+            expect(submit(element)).to.have.attribute('disabled');
+            await pick(element, 'size', 'S');
+            expect(submit(element)).to.have.attribute('disabled');
+            await pick(element, 'color', 'Blue');
+            expect(submit(element)).to.not.have.attribute('disabled');
+            chip(element, 'color', 'Blue').click();
+            await settle(element);
+            expect(submit(element)).to.have.attribute('disabled');
+          });
+
+          it('disables the row and the chips while the form is disabled', async () => {
+            const { element } = await load(1);
+            await open(element);
+            expect(chips(element).every(c => !c.disabled)).to.be.true;
+            element.disabled = true;
+            await settle(element);
+            expect(trigger(element)).to.have.attribute('disabled');
+            expect(chips(element).every(c => c.disabled)).to.be.true;
+          });
+
+          it('adds the chosen slice, skipping variants that exist', async () => {
+            const { element } = await load(1);
+            await open(element);
             expect(submit(element)).to.have.attribute('disabled');
 
             // Blue in S exists, and Red in L isn't in the slice.
@@ -6557,6 +6638,68 @@ describe('AdminProductForm', () => {
             );
           });
 
+          it('closes after everything was added', async () => {
+            const { element } = await load(1);
+            await pick(element, 'size', 'M');
+            await pick(element, 'color', 'Natural');
+            submit(element).click();
+            await waitUntil(() => !dialog(element).open, 'the dialog to close', { timeout: 5000 });
+            expect(element.pendingCombinations).to.deep.equal([{ values: naturalM }]);
+          });
+
+          it('closes when the rest was added, though some already existed', async () => {
+            const { element } = await load(1);
+            await pick(element, 'size', 'S');
+            await pick(element, 'color', 'Blue', 'Natural');
+            submit(element).click();
+            await waitUntil(() => !dialog(element).open, 'the dialog to close', { timeout: 5000 });
+            expect(element.pendingCombinations).to.deep.equal([
+              { values: { color: 'Natural', size: 'S' } },
+            ]);
+          });
+
+          it('stays open when nothing new was added', async () => {
+            const { element } = await load(1);
+            await pick(element, 'size', 'S');
+            await pick(element, 'color', 'Blue');
+            submit(element).click();
+            await waitUntil(() => !!result(element), 'a result', { timeout: 5000 });
+            await settle(element);
+            expect(dialog(element).open).to.be.true;
+            expect(element.pendingCombinations).to.be.empty;
+          });
+
+          it('stays open with the result when the picks do not fit the room left', async () => {
+            const { element } = await load(1);
+            Object.defineProperty(element, 'variantLimitLeft', {
+              configurable: true,
+              get: () => 1,
+            });
+            await pick(element, 'size', 'M');
+            await pick(element, 'color', 'Red', 'Natural');
+            submit(element).click();
+            await waitUntil(() => !!result(element), 'a result', { timeout: 5000 });
+            await settle(element);
+            expect(element.pendingCombinations).to.be.empty;
+            expect(dialog(element).open).to.be.true;
+          });
+
+          it('opens with no picks, even after a previous add', async () => {
+            const { element } = await load(1);
+            await pick(element, 'size', 'S');
+            await pick(element, 'color', 'Blue', 'Natural');
+            submit(element).click();
+            await waitUntil(() => !!result(element), 'a result', { timeout: 5000 });
+            await dialog(element).hide(true);
+            await waitUntil(() => !dialog(element).open, 'the dialog to close');
+
+            await open(element);
+            expect(chips(element).every(c => c.getAttribute('aria-pressed') === 'false')).to.be
+              .true;
+            expect(result(element)).to.not.exist;
+            expect(submit(element)).to.have.attribute('disabled');
+          });
+
           it('shows a message and ticks nothing when the lookup fails', async () => {
             const { element } = await load(1);
             element.addEventListener(
@@ -6573,7 +6716,6 @@ describe('AdminProductForm', () => {
               },
               { capture: true }
             );
-            await element.requestUpdate();
             await pick(element, 'size', 'S', 'M');
             await pick(element, 'color', 'Blue', 'Natural');
             submit(element).click();
@@ -6585,11 +6727,13 @@ describe('AdminProductForm', () => {
               }
             );
             await element.requestUpdate();
+            await dialog(element).updateComplete;
 
             expect(element.status!.type).to.equal('error');
             expect(byTestId(element.renderRoot, 'status')).to.have.length(1);
             expect(element.pendingCombinations).to.be.empty;
             expect(result(element)).to.not.exist;
+            expect(dialog(element).open).to.be.true;
             expect(submit(element)).to.not.have.attribute('disabled');
           });
 
@@ -6602,7 +6746,7 @@ describe('AdminProductForm', () => {
             await pick(element, 'size', 'M');
             await pick(element, 'color', 'Natural');
             submit(element).click();
-            await waitUntil(() => !!result(element), 'a result', { timeout: 5000 });
+            await waitUntil(() => !dialog(element).open, 'the dialog to close', { timeout: 5000 });
             expect(element.pendingCombinations).to.deep.equal([{ values: naturalM }]);
           });
 
@@ -6706,7 +6850,7 @@ describe('AdminProductForm', () => {
               { capture: true }
             );
             submit(element).click();
-            await waitUntil(() => !!result(element), 'a result', { timeout: 5000 });
+            await waitUntil(() => !dialog(element).open, 'the dialog to close', { timeout: 5000 });
             expect(asked, asked.join()).to.be.empty;
             expect(
               element.pendingCombinations.map(p => combinationKey(p.values)).sort()

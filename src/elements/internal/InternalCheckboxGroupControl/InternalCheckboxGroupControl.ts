@@ -54,9 +54,7 @@ export class InternalCheckboxGroupControl extends InternalEditableControl {
                 }, [] as string[]);
               }}
             >
-              ${'label' in option
-                ? html`<foxy-i18n infer="" key=${option.label}></foxy-i18n>`
-                : option.rawLabel}
+              <foxy-i18n infer="" key=${option.label}></foxy-i18n>
             </vaadin-checkbox>
           `
         )}

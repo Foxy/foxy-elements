@@ -1124,7 +1124,7 @@
   },
   "add-variants": {
     "label": "Add variants",
-    "helper_text": "",
+    "header": "Add variants",
     "makes": "Makes {{count}} combination",
     "makes_plural": "Makes {{count}} combinations",
     "submit": "Add",

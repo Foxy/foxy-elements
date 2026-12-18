@@ -237,4 +237,66 @@ export const rowStyles = css`
     color: var(--lumo-disabled-text-color);
     cursor: default;
   }
+
+  .pd-pick-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .pd-pick {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    box-sizing: border-box;
+    max-width: 100%;
+    min-height: 2rem;
+    padding: 0 0.625rem;
+    border: 1px dashed var(--lumo-contrast-30pct);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--lumo-secondary-text-color);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .pd-pick:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .pd-pick:focus-visible {
+    outline: 2px solid var(--lumo-primary-color-50pct);
+    outline-offset: 2px;
+  }
+
+  .pd-pick-label {
+    overflow-wrap: anywhere;
+  }
+
+  .pd-pick-on {
+    border-style: solid;
+    border-color: var(--lumo-primary-color-50pct);
+    background: var(--lumo-base-color);
+    color: var(--lumo-body-text-color);
+    font-weight: 500;
+  }
+
+  .pd-pick-check {
+    flex-shrink: 0;
+    box-sizing: border-box;
+    width: 1rem;
+    height: 1rem;
+    padding: 0.125rem;
+    border: 1px solid var(--lumo-contrast-40pct);
+    border-radius: 50%;
+    color: transparent;
+  }
+
+  .pd-pick-on .pd-pick-check {
+    border-color: var(--lumo-primary-color);
+    background: var(--lumo-primary-color);
+    color: var(--lumo-primary-contrast-color);
+  }
 `;

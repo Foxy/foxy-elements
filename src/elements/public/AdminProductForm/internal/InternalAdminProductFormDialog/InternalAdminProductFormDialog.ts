@@ -1,6 +1,7 @@
 import type { CSSResultArray, PropertyDeclarations, TemplateResult } from 'lit-element';
 import type { NucleonElement } from '../../../NucleonElement/NucleonElement';
 
+import { BooleanSelector } from '@foxy.io/sdk/core';
 import { rowStyles } from '../styles';
 import { Dialog } from '../../../../private/Dialog/Dialog';
 import { html } from 'lit-element';
@@ -21,6 +22,7 @@ export class InternalAdminProductFormDialog extends Dialog {
       content: { attribute: false },
       beforeSave: { attribute: false },
       nucleon: { attribute: false },
+      saveDisabled: { attribute: false },
     };
   }
 
@@ -36,6 +38,15 @@ export class InternalAdminProductFormDialog extends Dialog {
 
   /** The form the controls in the panel belong to. */
   nucleon: NucleonElement<any> | null = null;
+
+  /** Disables Save. The dialog's own disabled controls are replaced whenever the form updates. */
+  saveDisabled = false;
+
+  get disabledSelector(): BooleanSelector {
+    const selector = super.disabledSelector;
+    if (!this.saveDisabled || selector.matches('save-button', true)) return selector;
+    return new BooleanSelector(`${selector.toString()} save-button`);
+  }
 
   render(): TemplateResult {
     return super.render(() => this.content?.() ?? html``);
