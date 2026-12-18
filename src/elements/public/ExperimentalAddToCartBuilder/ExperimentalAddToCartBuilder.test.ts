@@ -1573,7 +1573,7 @@ describe('ExperimentalAddToCartBuilder', () => {
         },
       };
 
-      const render = async (storeSettings: object | null) => {
+      const render = async (storeSettings: Record<string, unknown> | null) => {
         const element = await create(STAND_IN_URL);
         element.storeSettings = storeSettings;
         await selectItemsForm(element, [mug]);
@@ -1589,7 +1589,8 @@ describe('ExperimentalAddToCartBuilder', () => {
             resolve(evt.data.log);
           };
           window.addEventListener('message', listener);
-          iframe.srcdoc = iframe.srcdoc;
+          // Setting srcdoc again, even to the same markup, loads the frame again.
+          iframe.setAttribute('srcdoc', iframe.srcdoc);
         });
       };
 

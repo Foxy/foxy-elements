@@ -107,7 +107,12 @@ function toScriptJson(value: unknown): string {
 // markup stays in a template until the items form script has loaded (so its settings listener
 // exists) and the settings are handed over, because the items form requests them as soon as
 // it connects.
-function itemsFormPreviewBody(snippet: string, script: string, store: string, settings: object) {
+function itemsFormPreviewBody(
+  snippet: string,
+  script: string,
+  store: string,
+  settings: Record<string, unknown>
+) {
   const detail = toScriptJson({ store, settings });
   return `<template id="snippet">${snippet}</template>
 <script type="module">
@@ -177,7 +182,7 @@ export class ExperimentalAddToCartBuilder extends Base<Data> {
    * What the store's public product settings endpoint serves. When set, the items form preview is
    * given it instead of requesting it, since a sandboxed frame can't reach the store's catalog.
    */
-  storeSettings: object | null = null;
+  storeSettings: Record<string, unknown> | null = null;
 
   private readonly __signingSeparator = `--${Date.now()}${(Math.random() * 100000).toFixed(0)}--`;
 
