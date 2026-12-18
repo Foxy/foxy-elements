@@ -3100,13 +3100,13 @@ describe('AdminProductForm', () => {
           })
         );
       const list = byTestId(options.renderRoot, 'option-chips')[0];
-      const shift = (chip: HTMLElement) => new DOMMatrix(getComputedStyle(chip).transform).m41;
+      // Where the slide ends, not where its transition has got to, which depends on frames.
+      const shift = (chip: HTMLElement) => new DOMMatrix(chip.style.transform).m41;
       drag('dragstart', chips()[0]);
       await settle(element, options);
       expect(chips()[0]).to.have.class('pd-option-chip-dragging');
       drag('dragover', list, sizeAt.right - 2);
       await settle(element, options);
-      await new Promise(resolve => setTimeout(resolve, 200));
       expect(chips()[1]).to.have.class('pd-option-chip-sorting');
       expect(shift(chips()[1]), 'Size slides to where Colour was').to.be.closeTo(
         colourAt.left - sizeAt.left,
@@ -3292,15 +3292,23 @@ describe('AdminProductForm', () => {
       expect(dialog.header).to.equal('value_header');
       expect(dialog).to.have.attribute('save-key', 'save');
       expect(textRow(options, 'value-value').value()).to.equal('M');
-      (dialog as unknown as { hide: (c: boolean) => Promise<void> }).hide(true);
+      await (dialog as unknown as { hide: (c: boolean) => Promise<void> }).hide(true);
       await settle(element, options);
 
+      // The field takes focus once the dialog has shown, which waits for its transition, or
+      // for a fallback of 2s when the page draws no frames.
+      const shown = new Promise(resolve =>
+        dialog.addEventListener('show', resolve, { once: true })
+      );
       byTestId(list, 'add-option-value')[0].click();
       await settle(element, options);
       expect(dialog.header).to.equal('new_value');
       expect(dialog).to.have.attribute('save-key', 'create');
+      await shown;
       await waitUntil(
-        () => valueRoot(options).activeElement?.getAttribute('data-testid') === 'value-value'
+        () => valueRoot(options).activeElement?.getAttribute('data-testid') === 'value-value',
+        'the new value takes focus',
+        { timeout: 5000 }
       );
     });
 
