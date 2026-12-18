@@ -39,7 +39,8 @@ export function offeredModifiers(product: CatalogProduct, state: PurchaseState):
 /**
  * Modifier values for a new list of modifiers: what the shopper already
  * entered for those still offered, and the first declared value for an
- * optional choice that has none.
+ * optional choice that has none. A choice is kept only if the new list
+ * declares its value: a variant can declare other values under the same name.
  */
 export function modifierValues(
   modifiers: ProductModifier[],
@@ -47,7 +48,10 @@ export function modifierValues(
 ): Record<string, string> {
   const values: Record<string, string> = {};
   for (const modifier of modifiers) {
-    const kept = previous[modifier.name];
+    let kept = previous[modifier.name];
+    if (kept !== undefined && modifier.type === 'select') {
+      kept = modifier.values?.find(v => v.value.toLowerCase() === kept!.toLowerCase())?.value;
+    }
     if (kept !== undefined) values[modifier.name] = kept;
     else if (modifier.type === 'select' && !modifier.required && modifier.values?.length) {
       values[modifier.name] = modifier.values[0].value;

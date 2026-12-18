@@ -371,6 +371,16 @@ describe('choices', () => {
     expect(modifierValues([{ ...modifiers[1], required: true }])).to.deep.equal({});
   });
 
+  it("drops a choice the new list doesn't declare, as a variant with other values under that name", () => {
+    const giftWrap = engravedMug.definition.modifiers!.find(({ name }) => name === 'gift_wrap')!;
+    const boxed = { ...giftWrap, values: [{ value: 'Kraft box' }, { value: 'Velvet pouch' }] };
+    expect(modifierValues([boxed], { gift_wrap: 'Yes' })).to.deep.equal({ gift_wrap: 'Kraft box' });
+    expect(modifierValues([{ ...boxed, required: true }], { gift_wrap: 'Yes' })).to.deep.equal({});
+    expect(modifierValues([boxed], { gift_wrap: 'velvet pouch' })).to.deep.equal({
+      gift_wrap: 'Velvet pouch',
+    });
+  });
+
   it("adds modifier amounts in the shopper's currency", () => {
     expect(livePrice(teeParent, state, null)).to.deep.equal({
       price: 31.45,
