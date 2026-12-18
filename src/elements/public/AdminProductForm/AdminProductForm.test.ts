@@ -5304,6 +5304,24 @@ describe('AdminProductForm', () => {
         expect(element.in({ idle: { snapshot: 'clean' } })).to.be.true;
       });
 
+      it('asks before deleting variants even when the product reads no variant count', async () => {
+        const { element } = await load(1);
+        element.data = { ...element.data!, variant_count: 0 };
+        expect(element.form.variant_count).to.equal(0);
+        const [color, size] = optionsOf(element);
+        element.edit({
+          definition: {
+            ...element.form.definition,
+            options: [{ ...color, values: color.values.filter(v => v.value !== 'Red') }, size],
+          },
+        });
+
+        element.submit();
+        const dialog = await asked(element);
+        expect(byTestId(dialog, 'delete-confirm')).to.have.length(1);
+        expect(element.variantsToDelete.map(v => v.sku)).to.deep.equal(['TSHIRT-RED-L']);
+      });
+
       describe('with 100 variants', () => {
         /** Product 1 with 25 colours in 4 sizes, every combination made. */
         async function loadHundred() {

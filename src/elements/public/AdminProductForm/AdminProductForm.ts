@@ -1800,7 +1800,8 @@ export class AdminProductForm extends Base<Data> {
 
   /** Whether saving the edit deletes or re-makes variants, so Save looks them up first. */
   private __affectsVariants(form: Partial<Data>): boolean {
-    if (!form.variant_count || !this.data) return false;
+    // The count can lag behind the variants, so the link decides, not the count.
+    if (!this.data?._links['fx:product_variants']?.href) return false;
     return this.__changesOptions(form) || this.__removedValues(form).length > 0;
   }
 
