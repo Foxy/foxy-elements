@@ -115,7 +115,7 @@ function compareBytes(a: string, b: string): number {
   return 0;
 }
 
-// Prints JSON the way the API's database does, since wildcard filters match against that text:
+// Prints JSON the way the API does, since wildcard filters match against that text:
 // keys by byte length then byte order, `": "` after a key and `", "` between members.
 function printJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(printJson).join(', ')}]`;
