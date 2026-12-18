@@ -13,6 +13,7 @@ import {
   modifierValues,
   offeredModifiers,
   presetModifiers,
+  purchasePrice,
   PurchaseState,
   quantityBounds,
 } from './choices';
@@ -25,7 +26,7 @@ import {
   ProductOption,
   valueStates,
 } from './options';
-import { formatPrice, productName, productPrice } from './price';
+import { formatPrice, productName } from './price';
 import { ProductElement } from './ProductElement';
 import { buttonText, priceContent, priceParts, productImage, stockNote } from './render';
 import { BUTTON, INPUT, NOTE_TONES } from './styles';
@@ -338,7 +339,7 @@ export abstract class PurchaseElement extends ProductElement {
 
   /** The currency the chosen product's amounts are in, or the parent's until one is chosen. */
   private get __currency(): string | null {
-    return productPrice(this.chosen ?? this.purchased!, this.requestedCurrency).currency;
+    return purchasePrice(this.chosen ?? this.purchased!, this.requestedCurrency).currency;
   }
 
   private __money(amount: number, currency = this.__currency): string {
@@ -487,7 +488,7 @@ export abstract class PurchaseElement extends ProductElement {
       ROWS,
       variants.map(variant => {
         const name = variant.definition.name ?? variant.display_name ?? variant.sku;
-        const { price, currency } = productPrice(variant, this.requestedCurrency);
+        const { price, currency } = purchasePrice(variant, this.requestedCurrency);
         return {
           value: variant.sku,
           checked: variant.sku === this.state.variantSku,
@@ -622,7 +623,7 @@ export abstract class PurchaseElement extends ProductElement {
           )
         )
         .map(variant => {
-          const { price, currency } = productPrice(variant, this.requestedCurrency);
+          const { price, currency } = purchasePrice(variant, this.requestedCurrency);
           return price === null ? null : this.__money(price, currency);
         })
     );

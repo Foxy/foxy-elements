@@ -18,6 +18,7 @@ import {
   livePrice,
   modifierValues,
   offeredModifiers,
+  purchasePrice,
   quantityBounds,
 } from './choices';
 import {
@@ -393,6 +394,29 @@ describe('choices', () => {
       currency: 'EUR',
     });
     expect(livePrice(teeParent, { ...state, choices: { color: 'Black' } }, null)).to.be.null;
+  });
+
+  it("prices in the catalog's currency a product whose modifier has no amount in the shopper's", () => {
+    // Natural L's monogram costs 5.00 in the catalog's currency only, though the variant has a EUR price.
+    const monogrammed = { ...naturalLarge, modifiers: { monogram: 'JF' } };
+    expect(livePrice(teeParent, monogrammed, 'EUR')).to.deep.equal({
+      price: 29.95,
+      listPrice: null,
+      currency: 'USD',
+    });
+    expect(livePrice(teeParent, { ...naturalLarge, modifiers: {} }, 'EUR')?.currency).to.equal(
+      'USD'
+    );
+    const naturalLargeVariant = teeParent._embedded!.variants!.find(
+      ({ sku }) => sku === 'TEE-ORG-NAT-L'
+    )!;
+    expect(purchasePrice(naturalLargeVariant, 'EUR')).to.deep.equal({
+      price: 24.95,
+      listPrice: null,
+      currency: 'USD',
+    });
+    const blackSmallVariant = teeParent._embedded!.variants![0];
+    expect(purchasePrice(blackSmallVariant, 'EUR').currency).to.equal('EUR');
   });
 
   it('leaves out empty modifiers and a quantity of one', () => {

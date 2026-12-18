@@ -1,6 +1,7 @@
 import { amountIn, productPrice } from './price';
+import type { ProductPrice } from './price';
 import { hasOptionControls, productModifiers, productOptions, variantFor } from './options';
-import type { CatalogProduct, ProductModifier } from './types';
+import type { Amount, CatalogProduct, PriceMap, ProductModifier } from './types';
 
 export interface PurchaseState {
   /** Option name to chosen value, for a parent with option controls. */
@@ -101,6 +102,25 @@ export function modifierAmount(
 }
 
 /**
+ * The product's price as `productPrice` gives it, unless one of its
+ * modifiers has an amount with no counterpart in that currency: then in the
+ * catalog's currency. The cart converts such an amount at a rate the catalog
+ * doesn't give, so it can't be added to a price in another currency. Every
+ * declared amount counts, chosen or not, so the currency doesn't change
+ * while the shopper chooses.
+ */
+export function purchasePrice(product: CatalogProduct, requested: string | null): ProductPrice {
+  const own = productPrice(product, requested);
+  if (own.currency === (product.currency_code ?? null)) return own;
+  const inOwn = ({ price_mod, price_mods }: { price_mod?: Amount; price_mods?: PriceMap }) =>
+    !Number(price_mod) || price_mods?.[own.currency!] !== undefined;
+  const priced = productModifiers(product).every(modifier =>
+    modifier.type === 'select' ? (modifier.values ?? []).every(inOwn) : inOwn(modifier)
+  );
+  return priced ? own : productPrice(product, null);
+}
+
+/**
  * One unit's price with the chosen modifiers, as the cart will compute it,
  * the list price beside it when it's higher, and the currency they are in.
  * `null` while no variant is chosen.
@@ -112,7 +132,7 @@ export function livePrice(
 ): { price: number; listPrice: number | null; currency: string | null } | null {
   const chosen = chosenProduct(product, state);
   if (!chosen) return null;
-  const { price, listPrice, currency } = productPrice(chosen, requested);
+  const { price, listPrice, currency } = purchasePrice(chosen, requested);
   if (price === null) return null;
   const extra = productModifiers(chosen).reduce(
     (sum, modifier) => sum + modifierAmount(modifier, state.modifiers[modifier.name], currency),

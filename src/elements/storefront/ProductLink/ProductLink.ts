@@ -216,7 +216,7 @@ export class ProductLink extends ProductElement {
         price: live?.price,
         quantity: this.quantity,
       });
-      this.addStarted(analyticsDetail([item], currency));
+      this.addStarted(analyticsDetail([item], live ? live.currency : currency));
     };
 
     return html`<a class=${className} part="link" rel="nofollow" href=${href} @click=${onClick}
