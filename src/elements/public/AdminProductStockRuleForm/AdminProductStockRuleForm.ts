@@ -10,6 +10,7 @@ import { BooleanSelector, getResourceId } from '@foxy.io/sdk/core';
 import { InternalForm } from '../../internal/InternalForm/InternalForm';
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { productLabel } from '../AdminProductForm/listing';
+import { itemHref } from '../AdminProductForm/internal/links';
 import { html } from 'lit-html';
 
 const NS = 'admin-product-stock-rule-form';
@@ -48,14 +49,13 @@ export class AdminProductStockRuleForm extends Base<Data> {
 
   private __targetLoaderId = 'targetLoader';
 
-  // The picker works in hrefs; the rule stores target_product_id. A product's
-  // href is /products/{id} beside /stores/{id}.
+  // The picker works in hrefs; the rule stores target_product_id.
   private readonly __targetGetValue = () => {
     const id = this.form.target_product_id;
     if (!id) return undefined;
     const target = this.data?._links['fx:target_product']?.href;
     if (target) return target;
-    if (this.products) return new URL(`../../products/${id}`, this.products).toString();
+    if (this.products) return itemHref(this.products, 'products', id);
   };
 
   private readonly __targetSetValue = (href: string) => {

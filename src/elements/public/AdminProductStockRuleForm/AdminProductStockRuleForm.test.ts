@@ -113,6 +113,23 @@ describe('AdminProductStockRuleForm', () => {
     expect(picker.getValue()).to.equal('https://demo.api/hapi/products/3');
   });
 
+  it("shows the target beside the store's products, wherever their collection sits", async () => {
+    for (const products of [
+      'https://demo.api/hapi/products?store_id=0',
+      'https://demo.api/hapi/stores/0/products?limit=20',
+    ]) {
+      const element = await fixture<AdminProductStockRuleForm>(html`
+        <foxy-admin-product-stock-rule-form products=${products}>
+        </foxy-admin-product-stock-rule-form>
+      `);
+      const picker =
+        element.renderRoot.querySelector<InternalResourcePickerControl>('[infer="target"]')!;
+
+      element.edit({ target_product_id: 3 });
+      expect(picker.getValue(), products).to.equal('https://demo.api/hapi/products/3');
+    }
+  });
+
   it('defaults the multiplier to 1', async () => {
     const element = await fixture<AdminProductStockRuleForm>(html`
       <foxy-admin-product-stock-rule-form></foxy-admin-product-stock-rule-form>
