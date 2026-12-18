@@ -1,4 +1,4 @@
-import type { PropertyDeclarations, TemplateResult } from 'lit-element';
+import type { CSSResultArray, PropertyDeclarations, TemplateResult } from 'lit-element';
 import type { CollectionPage, NucleonElement } from '../../public/index';
 import type { BulkAction, SwipeAction } from './types';
 import type { InternalSummaryControl } from '../InternalSummaryControl/InternalSummaryControl';
@@ -15,9 +15,22 @@ import { InternalEditableControl } from '../InternalEditableControl/InternalEdit
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { classMap } from '../../../utils/class-map';
 import { render } from 'lit-html';
-import { html, svg } from 'lit-element';
+import { css, html, svg } from 'lit-element';
 
 export class InternalAsyncListControl extends InternalEditableControl {
+  static get styles(): CSSResultArray {
+    return [
+      ...super.styles,
+      css`
+        /* Level with the top of the card beside it, not with its last line. */
+        vaadin-checkbox[data-async-list-control]::part(checkbox) {
+          align-self: flex-start;
+          margin-top: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px);
+        }
+      `,
+    ];
+  }
+
   static get properties(): PropertyDeclarations {
     return {
       ...super.properties,
@@ -164,7 +177,7 @@ export class InternalAsyncListControl extends InternalEditableControl {
     if (this.__isSelecting) {
       return html`
         <vaadin-checkbox
-          class=${classMap({ 'block w-full': true, 'bg-contrast-5': this.layout === 'details' })}
+          class="block w-full bg-contrast-5"
           style="padding-left: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)"
           data-async-list-control
           ?disabled=${this.disabled || !!this.__activeBulkAction}
@@ -381,14 +394,14 @@ export class InternalAsyncListControl extends InternalEditableControl {
           `
         : html`
             <div class="flex gap-s items-center justify-between font-medium">
-              <span class="text-body mr-auto text-l">
+              <span class="text-body mr-auto text-l leading-s">
                 ${this.label && this.label !== 'label' ? this.label : ''}
               </span>
               ${actions}
             </div>
 
             <div
-              class="text-secondary text-s"
+              class="text-secondary text-s leading-s"
               ?hidden=${!this.helperText || this.helperText === 'helper_text'}
             >
               ${this.helperText}
@@ -576,6 +589,7 @@ export class InternalAsyncListControl extends InternalEditableControl {
         : html`
             <foxy-internal-button
               theme="tertiary-inline"
+              class="ml-xs"
               ?disabled=${this.disabled}
               @click=${(evt: Event) => {
                 evt.preventDefault();
@@ -593,7 +607,7 @@ export class InternalAsyncListControl extends InternalEditableControl {
             >
               <foxy-i18n infer="pagination" key="create_button_text"></foxy-i18n>
               ${this.createIcon
-                ? svg`<svg data-testid="create-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" style="display: inline-block; width: 1em; height: 1em; margin-left: 0.25em; vertical-align: -0.125em"><path d="M8 3v10M3 8h10"></path></svg>`
+                ? svg`<svg data-testid="create-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" style="display: inline-block; width: 1em; height: 1em; margin-left: 0.125em; vertical-align: -0.125em"><path d="M8 3v10M3 8h10"></path></svg>`
                 : ''}
             </foxy-internal-button>
           `,

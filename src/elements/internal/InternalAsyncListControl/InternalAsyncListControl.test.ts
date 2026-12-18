@@ -1527,6 +1527,7 @@ describe('InternalAsyncListControl', () => {
       );
 
       expect(item).to.have.property('localName', 'vaadin-checkbox');
+      expect(item).to.have.class('bg-contrast-5');
       expect(item).to.not.have.attribute('checked');
 
       const card = item.querySelector('foxy-attribute-card')!;
