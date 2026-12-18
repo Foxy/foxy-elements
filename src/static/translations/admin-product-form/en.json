@@ -950,7 +950,8 @@
   },
   "status": {
     "close": "Close",
-    "variants_lookup_failed": "Couldn't look up the variants this change deletes, so nothing was saved. Try again."
+    "variants_lookup_failed": "Couldn't look up the variants this change deletes, so nothing was saved. Try again.",
+    "variants_add_lookup_failed": "Couldn't look up the variants that exist, so none were added. Try again."
   },
   "delete-variants": {
     "header": "Delete variants",

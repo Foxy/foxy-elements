@@ -1166,8 +1166,16 @@ export class AdminProductForm extends Base<Data> {
 
     this.__adding = true;
     this.__addResult = null;
+    if (this.status?.key === 'variants_add_lookup_failed') this.status = null;
     try {
-      const existing = await this.__existingIn(slice);
+      let existing: Set<string>;
+      try {
+        existing = await this.__existingIn(slice);
+      } catch {
+        // Without what exists, it can't tell which combinations are new, so none is ticked.
+        this.status = { key: 'variants_add_lookup_failed', type: 'error' };
+        return;
+      }
       const pending = new Set(this.pendingCombinations.map(p => combinationKey(p.values)));
       const inPending = [...pending].filter(key => this.__inSlice(key, slice)).length;
       const left = Math.max(0, this.variantLimitLeft);

@@ -6537,6 +6537,42 @@ describe('AdminProductForm', () => {
             );
           });
 
+          it('shows a message and ticks nothing when the lookup fails', async () => {
+            const { element } = await load(1);
+            element.addEventListener(
+              'fetch',
+              evt => {
+                const { request } = evt as FetchEvent;
+                const url = new URL(request.url);
+                const lookup =
+                  url.searchParams.has('option_values') && url.searchParams.get('limit') !== '1';
+                if (request.method !== 'GET' || !lookup) return;
+                (evt as FetchEvent).respondWith(
+                  Promise.resolve(new Response('{}', { status: 500 }))
+                );
+              },
+              { capture: true }
+            );
+            await element.requestUpdate();
+            await pick(element, 'size', 'S', 'M');
+            await pick(element, 'color', 'Blue', 'Natural');
+            submit(element).click();
+            await waitUntil(
+              () => element.status?.key === 'variants_add_lookup_failed',
+              'the error',
+              {
+                timeout: 5000,
+              }
+            );
+            await element.requestUpdate();
+
+            expect(element.status!.type).to.equal('error');
+            expect(byTestId(element.renderRoot, 'status')).to.have.length(1);
+            expect(element.pendingCombinations).to.be.empty;
+            expect(result(element)).to.not.exist;
+            expect(submit(element)).to.not.have.attribute('disabled');
+          });
+
           it('makes a combination again that was set not to be made', async () => {
             const { element } = await load(1);
             element.tickCombination(naturalM);
