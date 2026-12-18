@@ -12,7 +12,8 @@ export const formStyles = css`
 
   /* The dialog has no box of its own, so the spacing around it gives it no gap after the
      form. A stylesheet, since a dialog resets its own inline display on every update. */
-  [data-testid='delete-confirmation'] {
+  [data-testid='delete-confirmation'],
+  [data-testid='add-variants-dialog'] {
     display: contents;
   }
 

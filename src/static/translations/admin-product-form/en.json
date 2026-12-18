@@ -1125,6 +1125,7 @@
   "add-variants": {
     "label": "Add variants",
     "header": "Add variants",
+    "cancel": "Cancel",
     "makes": "Makes {{count}} combination",
     "makes_plural": "Makes {{count}} combinations",
     "submit": "Add",

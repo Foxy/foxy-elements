@@ -6768,6 +6768,21 @@ describe('AdminProductForm', () => {
             ]);
           });
 
+          it('says only what exists when nothing new was added', async () => {
+            const { element } = await load(1);
+            Object.defineProperty(element, 't', {
+              value: (key: string, options?: unknown) => key + JSON.stringify(options ?? {}),
+            });
+            await element.requestUpdate();
+            await pick(element, 'size', 'S');
+            await pick(element, 'color', 'Blue');
+            submit(element).click();
+            await waitUntil(() => !!result(element), 'a result', { timeout: 5000 });
+            const text = result(element)!.textContent!;
+            expect(text).to.not.contain('result_added');
+            expect(text).to.contain('result_existing{"count":1}');
+          });
+
           it('disables Add for a slice over the limit', async () => {
             const { element } = await load(1);
             const values = (prefix: string) =>

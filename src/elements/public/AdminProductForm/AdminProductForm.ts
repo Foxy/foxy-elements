@@ -76,7 +76,7 @@ import {
   loadAllProducts,
   productName,
 } from './listing';
-import { formStyles } from './internal/styles';
+import { formStyles, rowStyles } from './internal/styles';
 import { INLINE_ICONS, addRow } from './internal/rows';
 
 const NS = 'admin-product-form';
@@ -175,7 +175,7 @@ export class AdminProductForm extends Base<Data> {
   }
 
   static get styles(): CSSResultArray {
-    return [...super.styles, formStyles];
+    return [...super.styles, rowStyles, formStyles];
   }
 
   static get v8n(): NucleonV8N<Data> {
@@ -1224,7 +1224,7 @@ export class AdminProductForm extends Base<Data> {
         ${result
           ? html`
               <p class="text-s" role="status" data-testid="add-variants-result">
-                ${this.t('add-variants.result_added', { count: result.added })}
+                ${result.added ? this.t('add-variants.result_added', { count: result.added }) : ''}
                 ${result.existing
                   ? this.t('add-variants.result_existing', { count: result.existing })
                   : ''}
