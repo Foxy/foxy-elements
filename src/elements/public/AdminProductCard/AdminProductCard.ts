@@ -236,7 +236,9 @@ export class AdminProductCard extends Base<Data> {
               : ''}
             ${!this.wide && data.sku
               ? html`
-                  <span aria-hidden="true">&bull;</span>
+                  ${isParent || Number.isFinite(price)
+                    ? html`<span aria-hidden="true" data-testid="sku-separator">&bull;</span>`
+                    : ''}
                   <span class="truncate min-w-0" data-testid="sku">${data.sku}</span>
                 `
               : ''}

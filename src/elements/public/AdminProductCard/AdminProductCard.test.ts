@@ -225,6 +225,15 @@ describe('AdminProductCard', () => {
       expect((await getByTestId(wide, 'sku-column'))?.textContent).to.contain('WIDGET-001');
     });
 
+    it('puts a bullet before the SKU only after a price or a variant count', async () => {
+      const bullet = async (data: Partial<Data>) =>
+        getByTestId(await renderWith({ sku: 'WIDGET-001', ...data }), 'sku-separator');
+
+      expect(await bullet({ definition: { price: undefined } } as any)).to.not.exist;
+      expect(await bullet({ definition: { price: '12.34' } } as any)).to.exist;
+      expect(await bullet({ product_type: 'parent', variant_count: 3 })).to.exist;
+    });
+
     it('shows the variant count for a parent with variants, instead of a price', async () => {
       const element = await renderWith({ product_type: 'parent', variant_count: 3 });
       const count = await getByTestId(element, 'variant-count');
