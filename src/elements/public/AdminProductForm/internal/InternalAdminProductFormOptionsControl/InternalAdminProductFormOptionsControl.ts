@@ -1,4 +1,4 @@
-import type { Data, ProductOption, ProductOptionValue } from '../../types';
+import type { ProductOption, ProductOptionValue } from '../../types';
 import type { AdminProductForm } from '../../AdminProductForm';
 import type { CSSResultArray, LitElement, PropertyDeclarations, TemplateResult } from 'lit-element';
 import type { InternalAdminProductFormDialog } from '../InternalAdminProductFormDialog/InternalAdminProductFormDialog';
