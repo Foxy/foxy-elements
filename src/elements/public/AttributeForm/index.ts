@@ -4,6 +4,7 @@ import '../../internal/InternalForm/index';
 
 import { AttributeForm } from './AttributeForm';
 
-customElements.define('foxy-attribute-form', AttributeForm);
+if (!customElements.get('foxy-attribute-form'))
+  customElements.define('foxy-attribute-form', AttributeForm);
 
 export { AttributeForm };

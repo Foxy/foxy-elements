@@ -6,6 +6,7 @@ import '../../public/I18n/index';
 
 import { InternalRadioGroupControl as Control } from './InternalRadioGroupControl';
 
-customElements.define('foxy-internal-radio-group-control', Control);
+if (!customElements.get('foxy-internal-radio-group-control'))
+  customElements.define('foxy-internal-radio-group-control', Control);
 
 export { Control as InternalRadioGroupControl };

@@ -3,6 +3,6 @@ import '../Spinner/index';
 
 import { Table } from './Table';
 
-customElements.define('foxy-table', Table);
+if (!customElements.get('foxy-table')) customElements.define('foxy-table', Table);
 
 export { Table };

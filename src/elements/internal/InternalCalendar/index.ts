@@ -4,6 +4,7 @@ import '@polymer/iron-icon';
 
 import { InternalCalendar } from './InternalCalendar';
 
-customElements.define('foxy-internal-calendar', InternalCalendar);
+if (!customElements.get('foxy-internal-calendar'))
+  customElements.define('foxy-internal-calendar', InternalCalendar);
 
 export { InternalCalendar };

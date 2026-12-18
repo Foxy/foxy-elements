@@ -1,5 +1,6 @@
 import { SwipeActions } from './SwipeActions';
 
-customElements.define('foxy-swipe-actions', SwipeActions);
+if (!customElements.get('foxy-swipe-actions'))
+  customElements.define('foxy-swipe-actions', SwipeActions);
 
 export { SwipeActions };

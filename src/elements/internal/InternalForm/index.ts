@@ -11,6 +11,7 @@ import '../../public/I18n/index';
 
 import { InternalForm } from './InternalForm';
 
-customElements.define('foxy-internal-form', InternalForm);
+if (!customElements.get('foxy-internal-form'))
+  customElements.define('foxy-internal-form', InternalForm);
 
 export { InternalForm };

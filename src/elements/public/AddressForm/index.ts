@@ -5,6 +5,7 @@ import '../../internal/InternalForm/index';
 
 import { AddressForm } from './AddressForm';
 
-customElements.define('foxy-address-form', AddressForm);
+if (!customElements.get('foxy-address-form'))
+  customElements.define('foxy-address-form', AddressForm);
 
 export { AddressForm };

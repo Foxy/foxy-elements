@@ -4,6 +4,7 @@ import '../InternalControl/index';
 
 import { InternalDeleteControl } from './InternalDeleteControl';
 
-customElements.define('foxy-internal-delete-control', InternalDeleteControl);
+if (!customElements.get('foxy-internal-delete-control'))
+  customElements.define('foxy-internal-delete-control', InternalDeleteControl);
 
 export { InternalDeleteControl };

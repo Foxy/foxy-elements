@@ -6,6 +6,7 @@ import '../../public/I18n/index';
 
 import { InternalSelectControl as Control } from './InternalSelectControl';
 
-customElements.define('foxy-internal-select-control', Control);
+if (!customElements.get('foxy-internal-select-control'))
+  customElements.define('foxy-internal-select-control', Control);
 
 export { Control as InternalSelectControl };

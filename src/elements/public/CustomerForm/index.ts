@@ -9,6 +9,7 @@ import './internal/InternalCustomerFormLegalNoticeControl/index';
 
 import { CustomerForm } from './CustomerForm';
 
-customElements.define('foxy-customer-form', CustomerForm);
+if (!customElements.get('foxy-customer-form'))
+  customElements.define('foxy-customer-form', CustomerForm);
 
 export { CustomerForm };

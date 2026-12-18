@@ -7,6 +7,13 @@ import { I18n } from './I18n';
 import { fake } from 'sinon';
 
 describe('I18n', () => {
+  it('keeps the first definition when a second copy of the module loads', async () => {
+    const first = customElements.get('foxy-i18n');
+    // The query string makes the browser evaluate the module again, as a second build would.
+    await import('./index.ts?second-copy' as string);
+    expect(customElements.get('foxy-i18n')).to.equal(first);
+  });
+
   it('exposes shared i18next instance as static property', () => {
     expect(I18n).to.have.property('i18next');
   });

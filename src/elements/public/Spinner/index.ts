@@ -4,6 +4,6 @@ import '../I18n/index';
 
 import { Spinner } from './Spinner';
 
-customElements.define('foxy-spinner', Spinner);
+if (!customElements.get('foxy-spinner')) customElements.define('foxy-spinner', Spinner);
 
 export { Spinner };

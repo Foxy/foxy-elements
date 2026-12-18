@@ -361,4 +361,5 @@ export abstract class Dialog extends Base {
   }
 }
 
-customElements.define('foxy-dialog-window', DialogWindow);
+if (!customElements.get('foxy-dialog-window'))
+  customElements.define('foxy-dialog-window', DialogWindow);

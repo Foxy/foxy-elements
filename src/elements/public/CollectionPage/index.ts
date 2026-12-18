@@ -2,6 +2,7 @@ import '../Spinner/index';
 
 import { CollectionPage } from './CollectionPage';
 
-customElements.define('foxy-collection-page', CollectionPage);
+if (!customElements.get('foxy-collection-page'))
+  customElements.define('foxy-collection-page', CollectionPage);
 
 export { CollectionPage };

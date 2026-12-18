@@ -6,6 +6,7 @@ import '../I18n/index';
 
 import { CopyToClipboard } from './CopyToClipboard';
 
-customElements.define('foxy-copy-to-clipboard', CopyToClipboard);
+if (!customElements.get('foxy-copy-to-clipboard'))
+  customElements.define('foxy-copy-to-clipboard', CopyToClipboard);
 
 export { CopyToClipboard };

@@ -10,6 +10,7 @@ import '../I18n/index';
 
 import { PaymentMethodCard } from './PaymentMethodCard';
 
-customElements.define('foxy-payment-method-card', PaymentMethodCard);
+if (!customElements.get('foxy-payment-method-card'))
+  customElements.define('foxy-payment-method-card', PaymentMethodCard);
 
 export { PaymentMethodCard };
