@@ -236,12 +236,10 @@ export class InternalAdminProductFormCombinationsControl extends InternalControl
     const variant = chip.state === 'sold' ? chip.variant : undefined;
     const editable = !!variant || (chip.state === 'new' && canMake);
 
-    // A click makes the combination, or deletes it again; both wait for Save.
+    // A click makes the combination on Save, or doesn't. Saved variants are removed from the list.
     const toggle = () => {
       if (chip.state === 'off') form.tickCombination(chip.values);
       else if (chip.state === 'new') form.untickCombination(chip.values);
-      else if (chip.state === 'sold') form.markVariantForDeletion(href);
-      else form.unmarkVariantForDeletion(href);
     };
 
     return html`
@@ -300,23 +298,14 @@ export class InternalAdminProductFormCombinationsControl extends InternalControl
     return html`<span class="pd-stock-count">${level}</span>`;
   }
 
-  /** Every combination of the options, with the variant that sells it and what the save does. */
+  /** Every combination of the options, and whether the save makes it. The form no longer loads its variants. */
   private __chips(form: AdminProductForm, options: ProductOption[]): Chip[] {
-    const variants = new Map(form.variants.map(v => [combinationKey(v.option_values ?? {}), v]));
     const pending = new Set(form.pendingCombinations.map(p => combinationKey(p.values)));
-    const marked = form.variantsMarkedForDeletion;
 
     return allCombinations(options).map(values => {
       const key = combinationKey(values);
-      const variant = variants.get(key);
-      const state: ChipState = variant
-        ? marked.includes(variant._links.self.href)
-          ? 'deleted'
-          : 'sold'
-        : pending.has(key)
-        ? 'new'
-        : 'off';
-      return { values, key, state, variant };
+      const state: ChipState = pending.has(key) ? 'new' : 'off';
+      return { values, key, state };
     });
   }
 

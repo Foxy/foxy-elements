@@ -3,10 +3,13 @@ import type { Data } from '../types';
 
 import { html } from 'lit-html';
 
+/** How many of the variants it deletes the dialog names; it counts the rest. */
+const LISTED = 20;
+
 /**
  * The body of the dialog that asks before a save deletes variants: those it re-makes from
- * others, those it deletes for good with their stock, then Go back or Delete and save. Its
- * classes are in the row styles, which the form's dialogs have.
+ * others, those it deletes for good with their stock (the first 20, then how many more), then
+ * Go back or Delete and save. Its classes are in the row styles, which the form's dialogs have.
  */
 export function renderDeleteConfirmation(params: {
   t: (key: string, options?: Record<string, unknown>) => string;
@@ -37,19 +40,26 @@ export function renderDeleteConfirmation(params: {
         ? html`
             <p class="text-s">${t('delete-variants.message')}</p>
             <ul class="pd-delete-list">
-              ${deleting.map(
-                variant => html`
-                  <li data-testid="deleting">
-                    <span class="pd-mono">${variant.sku}</span> ·
-                    ${variant.stock_level === null || variant.stock_level === undefined
-                      ? t('delete-variants.untracked')
-                      : variant.stock_level === 0
-                      ? t('delete-variants.no_stock')
-                      : t('delete-variants.in_stock', { count: variant.stock_level })}
-                  </li>
-                `
-              )}
+              ${deleting
+                .slice(0, LISTED)
+                .map(
+                  variant => html`
+                    <li data-testid="deleting">
+                      <span class="pd-mono">${variant.sku}</span> ·
+                      ${variant.stock_level === null || variant.stock_level === undefined
+                        ? t('delete-variants.untracked')
+                        : variant.stock_level === 0
+                        ? t('delete-variants.no_stock')
+                        : t('delete-variants.in_stock', { count: variant.stock_level })}
+                    </li>
+                  `
+                )}
             </ul>
+            ${deleting.length > LISTED
+              ? html`<p class="text-s" data-testid="deleting-more">
+                  ${t('delete-variants.more', { count: deleting.length - LISTED })}
+                </p>`
+              : ''}
           `
         : ''}
       <!-- One above the other: the confirm button's label is too long to share a line. -->

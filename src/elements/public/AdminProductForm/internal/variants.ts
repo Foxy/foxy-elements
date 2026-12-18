@@ -3,7 +3,7 @@ import type { Combination } from '../catalog';
 
 import { combinationKey, findValue, withOption } from '../catalog';
 
-/** The active variants of a product that has any, with the options they were loaded for. */
+/** Variants of a product, with the saved options they were made from. */
 export type LoadedVariants = { options: ProductOption[]; list: Data[] };
 
 /** The combination with each value as the options declare it, or `null` if one isn't theirs. */
@@ -28,14 +28,12 @@ export function declaredCombination(
 /**
  * The combinations to make again because of how the options were edited: for each variant,
  * one per value of an option added to the saved ones, and one under the new value of a value
- * renamed at the same position. Each carries the fields its variant sets. A variant in
- * `marked` goes, and isn't made again. `sources`, when given, gets the keys each variant
- * grows into.
+ * renamed at the same position. Each carries the fields its variant sets. `sources`, when
+ * given, gets the keys each variant grows into.
  */
 export function remadeCombinations(
   variants: LoadedVariants | null,
   edited: ProductOption[],
-  marked: readonly string[],
   sources?: Map<Data, string[]>
 ): PendingCombination[] {
   const saved = variants?.options ?? [];
@@ -47,8 +45,6 @@ export function remadeCombinations(
   const added = addsOption(variants, edited);
 
   for (const variant of list) {
-    if (marked.includes(variant._links.self.href)) continue;
-
     let combinations: Combination[] = [{}];
     let changed = added;
     let gone = false;
@@ -127,22 +123,13 @@ export function addsOption(variants: LoadedVariants | null, edited: ProductOptio
 }
 
 /**
- * The variants a save deletes: those the merchant marked, those using an option or a value
- * the edited options no longer have, and all of them when an option is added, since that
- * re-makes every variant.
+ * The variants a save deletes: those using an option or a value the edited options no longer
+ * have, and all of them when an option is added, since that re-makes every variant.
  */
-export function variantsToDelete(
-  variants: LoadedVariants | null,
-  edited: ProductOption[],
-  marked: readonly string[]
-): Data[] {
+export function variantsToDelete(variants: LoadedVariants | null, edited: ProductOption[]): Data[] {
   const list = variants?.list ?? [];
   if (!list.length) return [];
-
+  if (addsOption(variants, edited)) return list;
   const lost = lostVariants(variants, edited);
-  const adding = addsOption(variants, edited);
-
-  return list.filter(
-    variant => adding || lost.includes(variant) || marked.includes(variant._links.self.href)
-  );
+  return list.filter(variant => lost.includes(variant));
 }

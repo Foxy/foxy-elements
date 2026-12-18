@@ -966,6 +966,7 @@
     "untracked": "stock not tracked",
     "no_stock": "no stock",
     "in_stock": "{{count}} in stock",
+    "more": "and {{count}} more",
     "cancel": "Go back",
     "button": "Delete {{count}} variant and save",
     "button_plural": "Delete {{count}} variants and save"
