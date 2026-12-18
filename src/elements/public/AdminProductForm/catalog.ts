@@ -399,16 +399,21 @@ function compareBytes(a: string, b: string): number {
   return 0;
 }
 
+/** What `JSON.stringify` writes in place of a character: `\"`, `\\`, `\n` and `\uXXXX`. */
+const JSON_ESCAPE = /\\(?:u[0-9a-fA-F]{4}|["\\bfnrt])/g;
+
 /**
  * A wildcard filter for `option_values` that matches variants holding all of `values`.
- * The API matches it against the stored JSON as the database prints it, so names go by
- * byte length then byte order, and the text is escaped as JSON with non-ASCII left as is.
+ * The API matches it against the JSON it prints option values as, with names in byte length
+ * then byte order, and non-ASCII left as is.
+ * How the API reads a backslash in a filter isn't known, so each JSON escape is a wildcard.
  * A value with `*` in it is a wildcard too, so confirm matches with `hasOptionValues`.
  */
 export function optionValuesPattern(values: Record<string, string>): string {
+  const text = (part: string) => JSON.stringify(part).replace(JSON_ESCAPE, '*');
   const parts = Object.entries(values)
     .sort(([a], [b]) => compareBytes(a, b))
-    .map(([name, value]) => `${JSON.stringify(name)}: ${JSON.stringify(value)}`);
+    .map(([name, value]) => `${text(name)}: ${text(value)}`);
   return parts.length ? `*${parts.join('*')}*` : '';
 }
 

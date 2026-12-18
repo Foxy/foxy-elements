@@ -1,5 +1,8 @@
 import type { ProductModifier, ProductOption } from './types';
 
+import type { HandleResult } from 'service-worker-router';
+
+import { createRouter } from '../../../server/hapi/index';
 import { expect } from '@open-wc/testing';
 import {
   allCombinations,
@@ -243,7 +246,7 @@ describe('combinations', () => {
       values: values.map(value => ({ value })),
     });
 
-    it('builds a pattern in the database key order', () => {
+    it('builds a pattern in the order the API prints option values in', () => {
       expect(optionValuesPattern({ size: 'M', colour: 'Black' })).to.equal(
         '*"size": "M"*"colour": "Black"*'
       );
@@ -258,9 +261,28 @@ describe('combinations', () => {
       expect(optionValuesPattern({ é: '1', zz: '2' })).to.equal('*"zz": "2"*"é": "1"*');
     });
 
-    it('escapes quotes and backslashes, and leaves non-ASCII as is', () => {
-      expect(optionValuesPattern({ size: '5" \\ wide' })).to.equal('*"size": "5\\" \\\\ wide"*');
+    it('matches any text in place of a JSON escape, and leaves non-ASCII as is', () => {
+      expect(optionValuesPattern({ size: '5" \\ wide' })).to.equal('*"size": "5* * wide"*');
+      expect(optionValuesPattern({ size: 'a\nb' })).to.equal('*"size": "a*b"*');
+      expect(optionValuesPattern({ 'a"b': '1' })).to.equal('*"a*b": "1"*');
       expect(optionValuesPattern({ size: 'Ø' })).to.equal('*"size": "Ø"*');
+    });
+
+    it('finds a variant whose value holds a quote', async () => {
+      const router = createRouter();
+      const base = 'https://demo.api/hapi/products';
+      const run = (url: string, init?: RequestInit) =>
+        (router.handleRequest(new Request(url, init)) as HandleResult).handlerPromise;
+      const body = { sku: 'INCH-32', option_values: { size: '32"' } };
+      await run(`${base}?inherit_from_id=1&product_type=variant`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+
+      const pattern = optionValuesPattern({ size: '32"' });
+      const query = `sku=INCH-32&product_type=variant&option_values=${encodeURIComponent(pattern)}`;
+      const page = await (await run(`${base}?limit=1&${query}`)).json();
+      expect(page.total_items).to.equal(1);
     });
 
     it('gives an empty pattern for no values', () => {
