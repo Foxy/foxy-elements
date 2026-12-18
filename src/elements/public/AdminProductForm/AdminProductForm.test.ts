@@ -4356,10 +4356,10 @@ describe('AdminProductForm', () => {
       const options = section.querySelector('foxy-internal-admin-product-form-options-control')!;
       expect(options).to.exist;
       expect(section.querySelector('[data-testid="variant-dialog"]')).to.not.exist;
-      // The summary line heads the section, then the options.
-      const summary = section.querySelector('[data-testid="variants-summary"]');
-      expect(section.firstElementChild).to.equal(summary ?? options);
-      if (summary) expect(summary.nextElementSibling).to.equal(options);
+      // The saved variants head the section, then the options.
+      const list = section.querySelector('[data-testid="variants-list"]');
+      expect(section.firstElementChild).to.equal(list ?? options);
+      if (list) expect(list.nextElementSibling).to.equal(options);
       expect(
         element.renderRoot.querySelectorAll('foxy-internal-admin-product-form-options-control')
       ).to.have.length(1);
@@ -4389,6 +4389,61 @@ describe('AdminProductForm', () => {
         expect(other.renderRoot.querySelector('[data-testid="section-variants"]'), `${id}`).to.not
           .exist;
       }
+    });
+
+    it('heads the Variants section with the saved variants, and drops the section title', async () => {
+      const { element } = await load(1);
+      Object.defineProperty(element, 't', {
+        value: (key: string, options?: unknown) => key + JSON.stringify(options ?? {}),
+      });
+      element.requestUpdate();
+      await element.updateComplete;
+
+      const section = element.renderRoot.querySelector('[data-testid="section-variants"]')!;
+      const list = section.querySelector<HTMLElement & { label: string; helperText: string }>(
+        '[data-testid="variants-list"]'
+      )!;
+      const options = section.querySelector('foxy-internal-admin-product-form-options-control')!;
+      expect(section.firstElementChild).to.equal(list);
+      expect(list.compareDocumentPosition(options) & Node.DOCUMENT_POSITION_FOLLOWING).to.be.ok;
+      expect(list.label).to.equal(
+        `variants-list.label_count${JSON.stringify({ count: element.data!.variant_count })}`
+      );
+      expect(list.helperText).to.contain('sections.variants.description');
+      expect(section.getAttribute('label')).to.equal('');
+      expect(section.getAttribute('helper-text')).to.equal('');
+      expect(section.querySelector('[data-testid="variants-summary"]')).to.not.exist;
+    });
+
+    it('adds the low and out of stock counts to the list description when there are any', async () => {
+      const { element } = await load(1);
+      Object.defineProperty(element, 't', {
+        value: (key: string, options?: unknown) => key + JSON.stringify(options ?? {}),
+      });
+      const list = () =>
+        element.renderRoot.querySelector<HTMLElement & { helperText: string }>(
+          '[data-testid="variants-list"]'
+        )!;
+
+      const stock = element as unknown as { __variantStock: unknown };
+      stock.__variantStock = { low: 0, out: 0, in: 0 };
+      element.requestUpdate();
+      await element.updateComplete;
+      expect(list().helperText).to.not.contain('summary_');
+
+      stock.__variantStock = { low: 2, out: 1, in: 0 };
+      element.requestUpdate();
+      await element.updateComplete;
+      expect(list().helperText).to.contain('sections.variants.summary_low{"count":2}');
+      expect(list().helperText).to.contain(' \u00b7 sections.variants.summary_out{"count":1}');
+    });
+
+    it('keeps the section title and description without options or variants', async () => {
+      const { element } = await load(0);
+      const section = element.renderRoot.querySelector('[data-testid="section-variants"]')!;
+      expect(section.querySelector('[data-testid="variants-list"]')).to.not.exist;
+      expect(section.getAttribute('label')).to.not.equal('');
+      expect(section.getAttribute('helper-text')).to.not.equal('');
     });
 
     it("tells only a template's kind in the subtitle, its stock or not", async () => {
@@ -4701,6 +4756,9 @@ describe('AdminProductForm', () => {
       }
 
       type List = HTMLElement & {
+        label: string;
+        helperText: string;
+        createHandler: ((opener: HTMLElement) => void) | null;
         updateComplete: Promise<unknown>;
         renderRoot: ShadowRoot;
         first: string;
@@ -4753,7 +4811,6 @@ describe('AdminProductForm', () => {
         const list = listOf(element)!;
         await listed(list, 20);
 
-        expect(list).to.have.attribute('hide-create-button');
         const card = cardsOf(list)[0];
         (card.closest('button') as HTMLButtonElement).click();
         await list.updateComplete;
@@ -4879,12 +4936,12 @@ describe('AdminProductForm', () => {
         await waitUntil(() => !!element.variantStock, 'the stock counts', { timeout: 5000 });
         expect(element.variantStock).to.deep.equal({ low, out, in: 0 });
 
-        const summary = element.renderRoot.querySelector('[data-testid="variants-summary"]')!;
-        await waitUntil(() => summary.textContent!.includes('summary_out'), 'the summary', {
+        const list = listOf(element)!;
+        await waitUntil(() => list.helperText.includes('summary_out'), 'the description', {
           timeout: 3000,
         });
-        expect(summary.textContent).to.contain('summary_total');
-        expect(summary.textContent).to.contain('summary_low');
+        expect(list.helperText).to.contain('summary_low');
+        expect(list.label).to.contain('label_count');
 
         const stockReads = variantReads(element, requests).filter(url =>
           [...url.searchParams.keys()].some(key => key.startsWith('stock_level:'))
@@ -4944,9 +5001,7 @@ describe('AdminProductForm', () => {
         });
         await waitUntil(() => stockReads() > before, 'the stock counted again', { timeout: 5000 });
         expect(element.variantLimitLeft).to.equal(226);
-        expect(
-          element.renderRoot.querySelector('[data-testid="variants-summary"]')!.textContent
-        ).to.contain('summary_total');
+        expect(listOf(element)!.label).to.contain('label_count');
       });
 
       it('never loads every variant when the form opens', async () => {
@@ -6256,18 +6311,14 @@ describe('AdminProductForm', () => {
           }
         });
 
-        it('lists the variants to make above the switch, and the saved variants last', async () => {
+        it('lists the saved variants first, then the variants to make above the switch', async () => {
           const { element } = await load(1);
           addValues(element, 'size', '3XL');
           await element.requestUpdate();
           const section = element.renderRoot.querySelector('[data-testid="section-variants"]')!;
-          const order = [
-            'variants-summary',
-            'pending-list',
-            'make-new',
-            'variants-list',
-            'add-variants',
-          ].map(id => section.querySelector(`[data-testid="${id}"]`)!);
+          const order = ['variants-list', 'pending-list', 'make-new'].map(
+            id => section.querySelector(`[data-testid="${id}"]`)!
+          );
           order.forEach((node, index) => expect(node, `${index}`).to.exist);
           for (let i = 1; i < order.length; i++) {
             const follows = order[i - 1].compareDocumentPosition(order[i]);
@@ -6483,8 +6534,15 @@ describe('AdminProductForm', () => {
             hide: (cancelled?: boolean) => Promise<void>;
           };
 
+          // The list's Create button, or a new product's own row, which has no list.
           const trigger = (element: AdminProductForm) =>
-            element.renderRoot.querySelector<HTMLButtonElement>('[data-testid="add-variants"]');
+            element.renderRoot
+              .querySelector<HTMLElement & { renderRoot: ShadowRoot }>(
+                '[data-testid="variants-list"]'
+              )
+              ?.renderRoot.querySelector('foxy-i18n[key="create_button_text"]')
+              ?.closest<HTMLElement>('foxy-internal-button') ??
+            element.renderRoot.querySelector<HTMLElement>('[data-testid="add-variants"]');
           const dialog = (element: AdminProductForm) =>
             element.renderRoot.querySelector<AddDialog>('[data-testid="add-variants-dialog"]')!;
           const chips = (element: AdminProductForm, name?: string) =>
@@ -6519,6 +6577,19 @@ describe('AdminProductForm', () => {
             }
           };
 
+          it("hides the list's Create button when there is nothing to pick", async () => {
+            const { element } = await load(1);
+            expect(trigger(element)).to.exist;
+            element.edit({
+              definition: {
+                ...element.form.definition,
+                options: element.form.definition!.options!.map(o => ({ ...o, values: [] })),
+              },
+            });
+            await settle(element);
+            expect(trigger(element)).to.not.exist;
+          });
+
           it('labels each group and value as the shopper sees them', async () => {
             const { element } = await load(1);
             const definition = JSON.parse(
@@ -6544,10 +6615,10 @@ describe('AdminProductForm', () => {
             );
           });
 
-          it('opens a dialog from a row, and lists each option as a group of chips', async () => {
+          it("opens a dialog from the list's Create button, and lists each option as a group of chips", async () => {
             const { element } = await load(1);
             await element.requestUpdate();
-            expect(trigger(element)).to.have.attribute('aria-haspopup', 'dialog');
+            expect(trigger(element)).to.exist;
             expect(dialog(element)).to.have.attribute('infer', 'add-variants');
             expect(dialog(element).open).to.be.false;
 
@@ -6596,7 +6667,7 @@ describe('AdminProductForm', () => {
             expect(submit(element)).to.have.attribute('disabled');
           });
 
-          it('disables the row and the chips while the form is disabled', async () => {
+          it('disables the button and the chips while the form is disabled', async () => {
             const { element } = await load(1);
             await open(element);
             expect(chips(element).every(c => !c.disabled)).to.be.true;

@@ -1012,7 +1012,8 @@
     "total_items_plural": "{{ count }} products"
   },
   "variants-list": {
-    "label": "Saved variants",
+    "label": "Variants",
+    "label_count": "Variants ({{count}})",
     "helper_text": "",
     "delete_header": "Remove variant?",
     "delete_message": "The variant is deleted. Its combination can be made again later.",
@@ -1030,6 +1031,7 @@
       "select": "Select",
       "search_button_text": "Filters",
       "select_button_text": "Select",
+      "create_button_text": "Add variants",
       "cancel_button_text": "Cancel",
       "remove_bulk_action_caption_idle": "Remove ({{ count }})",
       "remove_bulk_action_caption_busy": "Removing...",
@@ -1227,8 +1229,6 @@
     "variants": {
       "title": "Variants",
       "description": "Sell this product in sizes, colors and the like. Each combination has its own SKU, price and stock.",
-      "summary_total": "{{count}} variant",
-      "summary_total_plural": "{{count}} variants",
       "summary_low": "{{count}} low stock",
       "summary_out": "{{count}} out of stock"
     },

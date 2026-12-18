@@ -622,7 +622,9 @@ export class AdminProductForm extends Base<Data> {
       >
       </foxy-internal-async-list-control>
 
-      ${isVariant || isTemplate ? '' : this.__renderSection('variants', this.__renderVariants())}
+      ${isVariant || isTemplate
+        ? ''
+        : this.__renderSection('variants', this.__renderVariants(), !this.__showsVariantsList)}
       ${this.__renderSection('catalog', this.__renderCatalog(), !this.__isNewProduct)}
       ${this.__renderSection('inventory', renderInventory(this, this.__inherited))}
       ${this.__renderUnlessHidden(
@@ -1033,7 +1035,11 @@ export class AdminProductForm extends Base<Data> {
       : '';
   }
 
-  /** The options, then the combinations they make. A variant opens in its own form, which saves on its own. */
+  private get __showsVariantsList(): boolean {
+    return !this.__isNewProduct && !!(this.savedOptions.length || this.data?.variant_count);
+  }
+
+  /** The saved variants, which head the section, then the options and the combinations they make. A variant opens in its own form, which saves on its own. */
   private __renderVariants(): TemplateResult {
     const modifiers = mergeModifiers(
       this.__inheritedModifiers,
@@ -1041,12 +1047,8 @@ export class AdminProductForm extends Base<Data> {
     );
     const modifierNames = modifiers.map(modifier => modifier.name);
 
-    const summary = this.__variantsSummary;
-
     return html`
-      ${summary
-        ? html`<p class="text-s text-secondary" data-testid="variants-summary">${summary}</p>`
-        : ''}
+      ${this.__showsVariantsList ? this.__renderVariantsList() : ''}
       <foxy-internal-admin-product-form-options-control
         infer="options"
         .modifierNames=${modifierNames}
@@ -1057,33 +1059,38 @@ export class AdminProductForm extends Base<Data> {
       </foxy-internal-admin-product-form-options-control>
 
       ${this.__renderPending()} ${this.__renderMakeNew()}
-      ${this.__isNewProduct || !(this.savedOptions.length || this.data?.variant_count)
-        ? ''
-        : html`
-            <foxy-internal-async-list-control
-              infer="variants-list"
-              data-testid="variants-list"
-              first=${ifDefined(this.data?._links['fx:product_variants']?.href)}
-              limit=${AdminProductForm.__VARIANTS_PAGE}
-              item="foxy-admin-product-card"
-              form="foxy-admin-product-form"
-              hide-create-button
-              wide
-              .formProps=${{
-                'ns': NS,
-                '.parentProduct': this.data,
-                '.itemCategories': this.itemCategories,
-                '.currencyCode': this.currencyCode,
-              }}
-              .bulkActions=${this.__variantsBulkActions}
-              .filters=${(this.data?.variant_count ?? 0) > AdminProductForm.__VARIANTS_PAGE
-                ? this.__variantsFilters
-                : []}
-              .extendFilter=${this.__filterVariantsByOptions}
-            >
-            </foxy-internal-async-list-control>
-          `}
-      ${this.__renderAddVariants()}
+      ${this.__showsVariantsList ? '' : this.__renderAddVariants()}
+    `;
+  }
+
+  private __renderVariantsList(): TemplateResult {
+    return html`
+      <foxy-internal-async-list-control
+        infer="variants-list"
+        data-testid="variants-list"
+        first=${ifDefined(this.data?._links['fx:product_variants']?.href)}
+        limit=${AdminProductForm.__VARIANTS_PAGE}
+        item="foxy-admin-product-card"
+        form="foxy-admin-product-form"
+        create-icon
+        ?hide-create-button=${!this.__addOptions(this.form).length}
+        .label=${this.t('variants-list.label_count', { count: this.data?.variant_count ?? 0 })}
+        .helperText=${this.__variantsHelperText}
+        .createHandler=${(opener: HTMLElement) => this.__openAddVariants(opener)}
+        wide
+        .formProps=${{
+          'ns': NS,
+          '.parentProduct': this.data,
+          '.itemCategories': this.itemCategories,
+          '.currencyCode': this.currencyCode,
+        }}
+        .bulkActions=${this.__variantsBulkActions}
+        .filters=${(this.data?.variant_count ?? 0) > AdminProductForm.__VARIANTS_PAGE
+          ? this.__variantsFilters
+          : []}
+        .extendFilter=${this.__filterVariantsByOptions}
+      >
+      </foxy-internal-async-list-control>
     `;
   }
 
@@ -1128,7 +1135,7 @@ export class AdminProductForm extends Base<Data> {
     return this.renderRoot.querySelector('[data-testid="add-variants-dialog"]');
   }
 
-  /** The row that opens Add variants, while there are values to pick. */
+  /** A new product has no list to hold the trigger, so its row stands alone, while there are values to pick. */
   private __renderAddVariants(): TemplateResult | string {
     if (!this.__addOptions(this.form).length) return '';
     return addRow({
@@ -1634,18 +1641,16 @@ export class AdminProductForm extends Base<Data> {
     return this.__variantStock;
   }
 
-  /** Such as "25 variants · 2 low stock · 1 out of stock"; nothing for a product without variants. */
-  private get __variantsSummary(): string {
-    const total = this.data?.variant_count ?? 0;
-    if (!total) return '';
+  /** The section's description, then such as "2 low stock · 1 out of stock" when there are any. */
+  private get __variantsHelperText(): string {
     const stock = this.__variantStock;
-    return [
-      this.t('sections.variants.summary_total', { count: total }),
+    const counts = [
       stock?.low ? this.t('sections.variants.summary_low', { count: stock.low }) : '',
       stock?.out ? this.t('sections.variants.summary_out', { count: stock.out }) : '',
-    ]
+    ].filter(Boolean);
+    return [this.t('sections.variants.description'), counts.join(' \u00b7 ')]
       .filter(Boolean)
-      .join(' \u00b7 ');
+      .join(' ');
   }
 
   /** The options as last saved, which the variants were made from. */
