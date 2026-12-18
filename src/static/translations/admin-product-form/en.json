@@ -1121,6 +1121,20 @@
     "too_many": "These values make {{count}} new combination. {{left}} more fit. Choose which with Add variants.",
     "too_many_plural": "These values make {{count}} new combinations. {{left}} more fit. Choose which with Add variants."
   },
+  "add-variants": {
+    "label": "Add variants",
+    "helper_text": "",
+    "makes": "Makes {{count}} combination",
+    "makes_plural": "Makes {{count}} combinations",
+    "submit": "Add",
+    "too_large": "This choice is more than the product can take. Choose fewer values.",
+    "result_added": "Added {{count}} to make on save.",
+    "result_added_plural": "Added {{count}} to make on save.",
+    "result_existing": "{{count}} already exists or is waiting.",
+    "result_existing_plural": "{{count}} already exist or are waiting.",
+    "result_left": "{{count}} didn't fit in the limit of 250 variants.",
+    "result_left_plural": "{{count}} didn't fit in the limit of 250 variants."
+  },
   "pending-list": {
     "label": "New on save ({{count}})",
     "helper_text": "",

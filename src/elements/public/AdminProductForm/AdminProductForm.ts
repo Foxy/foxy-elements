@@ -23,6 +23,7 @@ import { getResourceId } from '@foxy.io/sdk/core';
 import {
   LIMITS,
   MAX_IMAGE_BYTES,
+  allCombinations,
   combinationKey,
   countCombinations,
   defaultSkuPattern,
@@ -161,6 +162,9 @@ export class AdminProductForm extends Base<Data> {
       __ticked: { attribute: false },
       __declined: { attribute: false },
       __makeNew: { attribute: false },
+      __addPicks: { attribute: false },
+      __addResult: { attribute: false },
+      __adding: { attribute: false },
       __lookup: { attribute: false },
       skuPattern: { attribute: false },
       failedImageUploads: { attribute: false },
@@ -297,6 +301,14 @@ export class AdminProductForm extends Base<Data> {
 
   /** Whether the save makes the combinations of values added to the options. Never saved. */
   private __makeNew = true;
+
+  /** The values chosen in Add variants, by option name. */
+  private __addPicks: Record<string, string[]> = {};
+
+  /** What the last Add did, until the choice changes. */
+  private __addResult: { added: number; existing: number; left: number } | null = null;
+
+  private __adding = false;
 
   /** The combinations the added values make, for the options they were built from. */
   private __newMemo: { key: string; list: PendingCombination[] } | null = null;
@@ -1051,7 +1063,184 @@ export class AdminProductForm extends Base<Data> {
             >
             </foxy-internal-async-list-control>
           `}
+      ${this.__renderAddVariants()}
     `;
+  }
+
+  /** The edited options with the values chosen in Add variants, in the options' order. */
+  private __addSlice(form: Partial<Data>): ProductOption[] {
+    const options = (form.definition?.options ?? []).filter(o => !isBlank(o.name));
+    return options.map(option => {
+      const chosen = new Set(this.__addPicks[option.name] ?? []);
+      const values = (option.values ?? []).filter(
+        v => typeof v?.value === 'string' && chosen.has(v.value)
+      );
+      return { ...option, values };
+    });
+  }
+
+  /** Lets the merchant choose values of each option, and make the variants they give. */
+  private __renderAddVariants(): TemplateResult | string {
+    const form = this.form;
+    const options = (form.definition?.options ?? []).filter(
+      o => !isBlank(o.name) && (o.values ?? []).some(v => typeof v?.value === 'string')
+    );
+    if (!options.length || !this.__makesVariants(form)) return '';
+
+    const count = countCombinations(this.__addSlice(form));
+    // Variants that exist already take no room, and at most all those the product has do.
+    const fits =
+      count <=
+      Math.max(0, this.variantLimitLeft) +
+        (form.variant_count ?? 0) +
+        this.__pendingBy(form).length;
+    const result = this.__addResult;
+
+    return html`
+      <foxy-internal-summary-control
+        infer="add-variants"
+        layout="details"
+        data-testid="add-variants"
+      >
+        ${options.map(option => {
+          const values = option.values.filter(v => typeof v?.value === 'string');
+          return html`
+            <foxy-internal-checkbox-group-control
+              infer=${`add-${option.name}`}
+              .label=${option.name}
+              .helperText=${''}
+              .options=${values.map(({ value }) => ({ rawLabel: value, value }))}
+              .getValue=${() =>
+                (this.__addPicks[option.name] ?? []).filter(v => values.some(o => o.value === v))}
+              .setValue=${(picked: string[]) => {
+                this.__addPicks = { ...this.__addPicks, [option.name]: picked };
+                this.__addResult = null;
+              }}
+            >
+            </foxy-internal-checkbox-group-control>
+          `;
+        })}
+        <p class="text-s text-secondary" data-testid="add-variants-count">
+          ${this.t('add-variants.makes', { count })}
+        </p>
+        ${fits
+          ? ''
+          : html`
+              <p class="text-s text-error" role="note" data-testid="add-variants-too-large">
+                ${this.t('add-variants.too_large')}
+              </p>
+            `}
+        ${result
+          ? html`
+              <p class="text-s" role="status" data-testid="add-variants-result">
+                ${this.t('add-variants.result_added', { count: result.added })}
+                ${result.existing
+                  ? this.t('add-variants.result_existing', { count: result.existing })
+                  : ''}
+                ${result.left ? this.t('add-variants.result_left', { count: result.left }) : ''}
+              </p>
+            `
+          : ''}
+        <foxy-internal-button
+          theme="primary"
+          data-testid="add-variants-submit"
+          ?disabled=${!count || !fits || this.__adding || this.disabled || this.readonly}
+          @click=${() => this.__addVariants()}
+        >
+          ${this.t('add-variants.submit')}
+        </foxy-internal-button>
+      </foxy-internal-summary-control>
+    `;
+  }
+
+  /**
+   * Makes the chosen slice's combinations that don't have a variant yet, up to the limit left.
+   * Only the values a product has saved can have variants, so only they are looked up.
+   */
+  private async __addVariants(): Promise<void> {
+    const slice = this.__addSlice(this.form);
+    const count = countCombinations(slice);
+    if (!count || this.__adding) return;
+
+    this.__adding = true;
+    this.__addResult = null;
+    try {
+      const existing = await this.__existingIn(slice);
+      const pending = new Set(this.pendingCombinations.map(p => combinationKey(p.values)));
+      const inPending = [...pending].filter(key => this.__inSlice(key, slice)).length;
+      const left = Math.max(0, this.variantLimitLeft);
+
+      // The slice must fit what is left, plus what is there already, before it is built.
+      if (count > left + existing.size + inPending) {
+        this.__addResult = { added: 0, existing: existing.size + inPending, left: count };
+        return;
+      }
+
+      const fresh = allCombinations(slice).filter(values => {
+        const key = combinationKey(values);
+        return !existing.has(key) && !pending.has(key);
+      });
+      const before = this.pendingCombinations.length;
+      this.tickCombinations(fresh.slice(0, left));
+      const added = this.pendingCombinations.length - before;
+      this.__addResult = { added, existing: count - fresh.length, left: fresh.length - added };
+    } finally {
+      this.__adding = false;
+    }
+  }
+
+  /** Whether a combination key names values of the slice only. */
+  private __inSlice(key: string, slice: ProductOption[]): boolean {
+    const pairs = new Map(
+      key.split('&').map(pair => pair.split('=').map(decodeURIComponent) as [string, string])
+    );
+    return (
+      pairs.size === slice.length &&
+      slice.every(option => {
+        const value = pairs.get(option.name.toLowerCase());
+        return value !== undefined && !!findValue(option.values, value);
+      })
+    );
+  }
+
+  /** The keys of the variants in the slice, from one lookup per chosen saved value of one option. */
+  private async __existingIn(slice: ProductOption[]): Promise<Set<string>> {
+    const found = new Set<string>();
+    const href = this.data?._links['fx:product_variants']?.href;
+    const saved = this.__savedDefinitionOptions;
+    if (!href) return found;
+
+    // A variant has a saved value of every option, so one with none chosen leaves nothing to find.
+    const chosen = slice.map(option => {
+      const before = saved.find(o => o.name === option.name);
+      return before ? option.values.flatMap(v => findValue(before.values, v.value) ?? []) : [];
+    });
+    if (chosen.some(values => !values.length)) return found;
+
+    const fewest = chosen.reduce(
+      (best, values, i) => (values.length < chosen[best].length ? i : best),
+      0
+    );
+    const seen = new Set<string>();
+    for (const { value } of chosen[fewest]) {
+      const url = new URL(href);
+      url.searchParams.set('option_values', optionValuesPattern({ [slice[fewest].name]: value }));
+      const variants = await loadAllProducts(url.toString(), page => this._fetch(page));
+      for (const variant of variants) {
+        const self = variant._links.self.href;
+        if (variant.deleted_at || seen.has(self)) continue;
+        seen.add(self);
+        const inside = slice.every(option =>
+          option.values.some(v => hasOptionValues(variant, { [option.name]: v.value }))
+        );
+        if (!inside) continue;
+        const held: Combination = {};
+        for (const { name } of slice) held[name] = variant.option_values![name];
+        found.add(combinationKey(held));
+      }
+    }
+
+    return found;
   }
 
   /**
@@ -1645,6 +1834,8 @@ export class AdminProductForm extends Base<Data> {
     this.__ticked = [];
     this.__declined = [];
     this.__makeNew = true;
+    this.__addPicks = {};
+    this.__addResult = null;
     this.__lookup = null;
     this.skuPattern = '';
     this.failedCombinations = [];

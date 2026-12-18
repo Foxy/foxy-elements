@@ -6232,9 +6232,13 @@ describe('AdminProductForm', () => {
           addValues(element, 'size', '3XL');
           await element.requestUpdate();
           const section = element.renderRoot.querySelector('[data-testid="section-variants"]')!;
-          const order = ['variants-summary', 'pending-list', 'make-new', 'variants-list'].map(
-            id => section.querySelector(`[data-testid="${id}"]`)!
-          );
+          const order = [
+            'variants-summary',
+            'pending-list',
+            'make-new',
+            'variants-list',
+            'add-variants',
+          ].map(id => section.querySelector(`[data-testid="${id}"]`)!);
           order.forEach((node, index) => expect(node, `${index}`).to.exist);
           for (let i = 1; i < order.length; i++) {
             const follows = order[i - 1].compareDocumentPosition(order[i]);
@@ -6382,6 +6386,168 @@ describe('AdminProductForm', () => {
           expect(element.pendingCombinations).to.be.empty;
           await element.updateComplete;
           expect(element.in({ idle: { snapshot: 'clean' } })).to.be.true;
+        });
+
+        describe('add variants', () => {
+          type Group = HTMLElement & {
+            options: { rawLabel: string; value: string }[];
+            setValue: (value: string[]) => void;
+            updateComplete: Promise<unknown>;
+          };
+          type Details = HTMLElement & { open: boolean };
+
+          const addBox = (element: AdminProductForm) =>
+            element.renderRoot.querySelector<Details>('[data-testid="add-variants"]');
+          const group = (element: AdminProductForm, name: string) =>
+            addBox(element)!.querySelector<Group>(`[infer="add-${name}"]`)!;
+          const submit = (element: AdminProductForm) =>
+            element.renderRoot.querySelector<HTMLElement>('[data-testid="add-variants-submit"]')!;
+          const pick = async (element: AdminProductForm, name: string, ...values: string[]) => {
+            group(element, name).setValue(values);
+            await element.requestUpdate();
+          };
+          const result = (element: AdminProductForm) =>
+            element.renderRoot.querySelector('[data-testid="add-variants-result"]');
+
+          it('adds the chosen slice, skipping variants that exist', async () => {
+            const { element } = await load(1);
+            await element.requestUpdate();
+            const box = addBox(element)!;
+            expect(box).to.have.attribute('layout', 'details');
+            expect(box).to.have.attribute('infer', 'add-variants');
+            expect(box.open).to.not.be.ok;
+            expect(group(element, 'color').options.map(o => o.value)).to.deep.equal([
+              'Blue',
+              'Red',
+              'Natural',
+            ]);
+            expect(submit(element)).to.have.attribute('disabled');
+
+            // Blue in S exists, and Red in L isn't in the slice.
+            await pick(element, 'size', 'S', 'M');
+            await pick(element, 'color', 'Blue', 'Red', 'Natural');
+            expect(submit(element)).to.not.have.attribute('disabled');
+            const reads = recordReads(element);
+            submit(element).click();
+            await waitUntil(() => !!result(element), 'a result', { timeout: 5000 });
+
+            const keys = element.pendingCombinations.map(p => combinationKey(p.values)).sort();
+            const expected = [
+              { color: 'Red', size: 'S' },
+              { color: 'Natural', size: 'S' },
+              { color: 'Blue', size: 'M' },
+              { color: 'Red', size: 'M' },
+              { color: 'Natural', size: 'M' },
+            ].map(combinationKey);
+            expect(keys).to.deep.equal(expected.sort());
+
+            const asks = reads
+              .map(url => url.searchParams.get('option_values'))
+              .filter(Boolean)
+              .sort();
+            expect(asks).to.deep.equal(
+              [optionValuesPattern({ size: 'S' }), optionValuesPattern({ size: 'M' })].sort()
+            );
+          });
+
+          it('makes a combination again that was set not to be made', async () => {
+            const { element } = await load(1);
+            element.tickCombination(naturalM);
+            element.untickCombination(naturalM);
+            expect(element.pendingCombinations).to.be.empty;
+            await element.requestUpdate();
+            await pick(element, 'size', 'M');
+            await pick(element, 'color', 'Natural');
+            submit(element).click();
+            await waitUntil(() => !!result(element), 'a result', { timeout: 5000 });
+            expect(element.pendingCombinations).to.deep.equal([{ values: naturalM }]);
+          });
+
+          it('reports what already exists', async () => {
+            const { element } = await load(1);
+            Object.defineProperty(element, 't', {
+              value: (key: string, options?: unknown) => key + JSON.stringify(options ?? {}),
+            });
+            await element.requestUpdate();
+            await pick(element, 'size', 'S');
+            await pick(element, 'color', 'Blue', 'Natural');
+            submit(element).click();
+            await waitUntil(() => !!result(element), 'a result', { timeout: 5000 });
+            const text = result(element)!.textContent!;
+            expect(text).to.contain('result_added{"count":1}');
+            expect(text).to.contain('result_existing{"count":1}');
+            expect(element.pendingCombinations).to.deep.equal([
+              { values: { color: 'Natural', size: 'S' } },
+            ]);
+          });
+
+          it('disables Add for a slice over the limit', async () => {
+            const { element } = await load(1);
+            const values = (prefix: string) =>
+              Array.from({ length: 30 }, (_, i) => ({ value: `${prefix}${i}` }));
+            element.edit({
+              definition: {
+                ...element.form.definition,
+                options: [
+                  { name: 'color', values: values('c') },
+                  { name: 'size', values: values('s') },
+                  { name: 'fit', values: values('f') },
+                ],
+              },
+            });
+            await element.requestUpdate();
+            for (const name of ['color', 'size', 'fit']) {
+              await pick(element, name, ...values(name[0]).map(v => v.value));
+            }
+            expect(submit(element)).to.have.attribute('disabled');
+            expect(byTestId(element.renderRoot, 'add-variants-too-large')).to.have.length(1);
+          });
+
+          it('makes the slice of a product with no saved values without asking the API', async () => {
+            const router = createRouter();
+            const element = await fixture<AdminProductForm>(html`
+              <foxy-admin-product-form
+                parent="https://demo.api/hapi/products"
+                @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
+              >
+              </foxy-admin-product-form>
+            `);
+            const options = [
+              { name: 'color', values: [{ value: 'Red' }, { value: 'Blue' }] },
+              { name: 'size', values: [{ value: 'S' }, { value: 'M' }] },
+            ];
+            element.edit({ sku: 'MUG', definition: { name: 'Mug', options } });
+            await element.requestUpdate();
+            makeNew(element)!.setValue(false);
+            await element.requestUpdate();
+            expect(element.pendingCombinations).to.be.empty;
+
+            await pick(element, 'color', 'Red', 'Blue');
+            await pick(element, 'size', 'M');
+            const asked: string[] = [];
+            // The pending list answers from memory, over its own scheme.
+            element.addEventListener(
+              'fetch',
+              evt => {
+                const { url } = (evt as FetchEvent).request;
+                if (!url.startsWith('foxy://')) asked.push(url);
+              },
+              { capture: true }
+            );
+            submit(element).click();
+            await waitUntil(() => !!result(element), 'a result', { timeout: 5000 });
+            expect(asked, asked.join()).to.be.empty;
+            expect(
+              element.pendingCombinations.map(p => combinationKey(p.values)).sort()
+            ).to.deep.equal(
+              [
+                { color: 'Red', size: 'M' },
+                { color: 'Blue', size: 'M' },
+              ]
+                .map(combinationKey)
+                .sort()
+            );
+          });
         });
 
         it('says when the product is at the variant limit', async () => {
