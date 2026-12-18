@@ -1102,11 +1102,6 @@ export class InternalAdminProductFormImagesControl extends InternalControl {
   }
 
   /**
-   * The position of the tile at the pointer, while an image is dragged; between
-   * tiles, null. The tiles show the order a drop would give, so the tile under
-   * the pointer is where the image would land.
-   */
-  /**
    * Slides each tile that moved from where it was drawn before the render to its new place,
    * from part way through an earlier slide if one is running.
    */
@@ -1127,8 +1122,13 @@ export class InternalAdminProductFormImagesControl extends InternalControl {
     });
   }
 
-  // A tile's place in the grid, not where its slide draws it: a tile sliding under the pointer
-  // would otherwise change where the dragged one lands.
+  /**
+   * The position of the tile at the pointer, while an image is dragged; between
+   * tiles, null. The tiles show the order a drop would give, so the tile under
+   * the pointer is where the image would land. Each tile counts at its place in
+   * the grid, not where its slide draws it: a tile sliding under the pointer would
+   * otherwise change where the dragged one lands.
+   */
   private __slotAt(clientX: number, clientY: number): number | null {
     const tiles = this.renderRoot.querySelectorAll<HTMLElement>('[data-testid="image-tile"]');
     const index = Array.from(tiles).findIndex(tile => {
