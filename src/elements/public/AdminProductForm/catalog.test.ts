@@ -4,10 +4,14 @@ import { expect } from '@open-wc/testing';
 import {
   allCombinations,
   combinationKey,
+  countCombinations,
   defaultSkuPattern,
+  hasOptionValues,
   isReservedName,
   mergeModifiers,
   nameFromLabel,
+  newCombinationCount,
+  optionValuesPattern,
   skuForCombination,
   skuPatternError,
   validateModifiers,
@@ -231,5 +235,68 @@ describe('combinations', () => {
     );
     expect(skuPatternError('{parent}-{size}', options)).to.equal('v8n_pattern_ambiguous');
     expect(skuPatternError(defaultSkuPattern(options), options)).to.equal(null);
+  });
+
+  describe('option values', () => {
+    const opt = (name: string, values: string[]): ProductOption => ({
+      name,
+      values: values.map(value => ({ value })),
+    });
+
+    it('builds a pattern in the database key order', () => {
+      expect(optionValuesPattern({ size: 'M', colour: 'Black' })).to.equal(
+        '*"size": "M"*"colour": "Black"*'
+      );
+      expect(optionValuesPattern({ colour: 'Black', size: 'M' })).to.equal(
+        '*"size": "M"*"colour": "Black"*'
+      );
+    });
+
+    it('orders names of equal length by byte order', () => {
+      expect(optionValuesPattern({ b: '1', a: '2' })).to.equal('*"a": "2"*"b": "1"*');
+      // "é" is 2 bytes, so it sorts after the 2-byte "zz".
+      expect(optionValuesPattern({ é: '1', zz: '2' })).to.equal('*"zz": "2"*"é": "1"*');
+    });
+
+    it('escapes quotes and backslashes, and leaves non-ASCII as is', () => {
+      expect(optionValuesPattern({ size: '5" \\ wide' })).to.equal('*"size": "5\\" \\\\ wide"*');
+      expect(optionValuesPattern({ size: 'Ø' })).to.equal('*"size": "Ø"*');
+    });
+
+    it('gives an empty pattern for no values', () => {
+      expect(optionValuesPattern({})).to.equal('');
+    });
+
+    it('checks held values trimmed and whatever the case', () => {
+      const variant = { option_values: { size: 'M', colour: 'Black' } };
+      expect(hasOptionValues(variant, { size: 'm' })).to.be.true;
+      expect(hasOptionValues(variant, { size: ' M ', colour: 'black' })).to.be.true;
+      expect(hasOptionValues(variant, { size: 'XM' })).to.be.false;
+      expect(hasOptionValues(variant, { weight: 'M' })).to.be.false;
+      expect(hasOptionValues({ option_values: null }, { size: 'M' })).to.be.false;
+    });
+
+    it('counts combinations without building them', () => {
+      const big = ['a', 'b', 'c'].map(name =>
+        opt(
+          name,
+          Array.from({ length: 100 }, (_, i) => `v${i}`)
+        )
+      );
+      const start = performance.now();
+      expect(countCombinations(big)).to.equal(1_000_000);
+      expect(performance.now() - start).to.be.below(5);
+      expect(countCombinations([])).to.equal(0);
+      expect(countCombinations([opt('size', ['S', ' ', ''])])).to.equal(1);
+    });
+
+    it('counts the combinations that use an unsaved value', () => {
+      const saved = [opt('size', ['S', 'M']), opt('colour', ['Black'])];
+      const edited = [opt('size', ['S', 'M', 'L']), opt('colour', ['Black', 'Red'])];
+      expect(newCombinationCount(saved, edited)).to.equal(4);
+      expect(newCombinationCount([], edited)).to.equal(6);
+      expect(newCombinationCount(saved, saved)).to.equal(0);
+      expect(newCombinationCount([opt('size', ['s'])], [opt('size', ['S', 'M'])])).to.equal(1);
+    });
   });
 });

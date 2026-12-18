@@ -388,3 +388,59 @@ export function allCombinations(options: ProductOption[]): Combination[] {
   if (!options.length) return [];
   return options.reduce<Combination[]>(withOption, [{}]);
 }
+
+const encoder = new TextEncoder();
+
+function compareBytes(a: string, b: string): number {
+  const x = encoder.encode(a);
+  const y = encoder.encode(b);
+  if (x.length !== y.length) return x.length - y.length;
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i];
+  return 0;
+}
+
+/**
+ * A wildcard filter for `option_values` that matches variants holding all of `values`.
+ * The API matches it against the stored JSON as the database prints it, so names go by
+ * byte length then byte order, and the text is escaped as JSON with non-ASCII left as is.
+ * A value with `*` in it is a wildcard too, so confirm matches with `hasOptionValues`.
+ */
+export function optionValuesPattern(values: Record<string, string>): string {
+  const parts = Object.entries(values)
+    .sort(([a], [b]) => compareBytes(a, b))
+    .map(([name, value]) => `${JSON.stringify(name)}: ${JSON.stringify(value)}`);
+  return parts.length ? `*${parts.join('*')}*` : '';
+}
+
+/** Whether the variant holds every given value, compared trimmed and whatever the case. */
+export function hasOptionValues(
+  variant: { option_values?: Record<string, string> | null },
+  values: Record<string, string>
+): boolean {
+  const held = variant.option_values;
+  return Object.entries(values).every(([name, value]) => {
+    const actual = held?.[name];
+    return typeof actual === 'string' && actual.trim().toLowerCase() === value.trim().toLowerCase();
+  });
+}
+
+function countValues(option: ProductOption): number {
+  return option.values.filter(v => !isBlank(v.value.trim())).length;
+}
+
+/** How many combinations the options make, by multiplying, so none is built. 0 with no options. */
+export function countCombinations(options: ProductOption[]): number {
+  return options.length ? options.reduce((n, option) => n * countValues(option), 1) : 0;
+}
+
+/** How many combinations of `edited` use a value `saved` doesn't have, among options both have. */
+export function newCombinationCount(saved: ProductOption[], edited: ProductOption[]): number {
+  if (!saved.length) return countCombinations(edited);
+  const old = edited.map(option => {
+    const before = saved.find(o => o.name === option.name);
+    return before
+      ? { ...option, values: option.values.filter(v => findValue(before.values, v.value)) }
+      : option;
+  });
+  return countCombinations(edited) - countCombinations(old);
+}
