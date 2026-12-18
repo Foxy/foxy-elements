@@ -4,7 +4,7 @@ export type VariantStock = { low: number; out: number; in: number };
 /** By variants URL and low-stock number, so cards that come and go don't ask again. */
 export const variantStockCache = new Map<string, Promise<VariantStock | null>>();
 
-// ponytail: the store's low-stock number only; a variant's own number would need a filter the API doesn't have.
+// The store's low-stock number only; a variant's own number would need a filter the API doesn't have.
 export function loadVariantStock(
   variantsUrl: string,
   threshold: number,

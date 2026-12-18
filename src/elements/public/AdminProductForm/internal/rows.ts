@@ -64,7 +64,7 @@ function sortShift(index: number, from: number | null, over: number | null): num
  * Reads the rows where they sit before sliding, so a row sliding under the pointer doesn't
  * change the answer.
  */
-// ponytail: assumes rows of one height, as images do; measure each row if a row grows.
+// Assumes rows of one height, as images do; measure each row if a row grows.
 export function sortSlotAt(first: HTMLElement | null, clientY: number, count: number): number {
   if (!first || count === 0) return 0;
   const step = first.offsetHeight + 1; // A summary's rows are 1px apart.

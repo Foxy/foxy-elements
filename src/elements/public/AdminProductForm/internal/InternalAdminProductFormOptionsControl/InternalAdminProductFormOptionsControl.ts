@@ -481,7 +481,7 @@ export class InternalAdminProductFormOptionsControl extends InternalControl {
    * middles it is, as they sat before sliding, so a chip sliding under the pointer doesn't
    * change the answer.
    */
-  // ponytail: one line of chips (3 options at most); wrapped chips would need rows too.
+  // One line of chips (3 options at most); wrapped chips would need rows too.
   private __chipSlotAt(clientX: number): number {
     const from = this.__chipFrom;
     return this.__chipRects.filter((rect, i) => i !== from && clientX > rect.left + rect.width / 2)
