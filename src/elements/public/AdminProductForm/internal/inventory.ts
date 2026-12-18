@@ -148,7 +148,18 @@ export function inventorySummary(form: AdminProductForm): string {
     return form.t('sections.inventory.in_stock', { count: level });
   }
 
-  const group = groupProducts([data, ...form.variants])[0];
+  if (data.variant_count) {
+    const counts = form.variantStock;
+    if (!counts) return '';
+    return [
+      counts.out ? form.t('sections.inventory.out', { count: counts.out }) : '',
+      counts.low ? form.t('sections.inventory.low', { count: counts.low }) : '',
+    ]
+      .filter(Boolean)
+      .join(' • ');
+  }
+
+  const group = groupProducts([data])[0];
   const stock = group && stockSummary(group, form.lowStockThreshold);
   if (!stock || stock.state === 'untracked') return '';
   return [

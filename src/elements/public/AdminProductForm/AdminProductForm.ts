@@ -4,6 +4,7 @@ import type { NucleonV8N } from '../NucleonElement/types';
 import type { BooleanSelector, Resource } from '@foxy.io/sdk/core';
 import type { Rels } from '@foxy.io/sdk/backend';
 import type { ListedCollection } from './listing';
+import type { VariantStock } from '../AdminProductCard/variant-stock';
 import type { FormDialog } from '../FormDialog/FormDialog';
 import type { InternalAdminProductFormDialog } from './internal/InternalAdminProductFormDialog/InternalAdminProductFormDialog';
 import type {
@@ -34,6 +35,7 @@ import {
   validateModifiers,
   validateOptions,
 } from './catalog';
+import { loadVariantStock, variantStockCache } from '../AdminProductCard/variant-stock';
 import {
   inheritedCategory,
   inheritedDefinition,
@@ -129,6 +131,8 @@ export class AdminProductForm extends Base<Data> {
       __deleteConfirmed: { attribute: false },
       __saveAttempted: { attribute: false },
       __variants: { attribute: false },
+      __variantStock: { attribute: false },
+      __variantCounts: { attribute: false },
       __currencies: { attribute: false },
       __queuedImages: { attribute: false },
       __ticked: { attribute: false },
@@ -287,6 +291,21 @@ export class AdminProductForm extends Base<Data> {
 
   /** The active variants of a product that has any, with the options they were loaded for. */
   private __variants: LoadedVariants | null = null;
+
+  /** How many variants are low or out of stock, null while asked for or when there are none. */
+  private __variantStock: VariantStock | null = null;
+
+  /** What `__variantStock` was asked for, so it is asked for again only when that changes. */
+  private __variantStockKey = '';
+
+  /** How many variants use each removed value, by `<option>\u0000<value>`; null while asked for. */
+  private __variantCounts = new Map<string, number | null>();
+
+  /** Values the options editor has removed in its own copy, by `<option>\u0000<value>`. */
+  private __draftRemoved: string[] = [];
+
+  /** Counts that answer after a reset are for a product state that is gone. */
+  private __countsEpoch = 0;
 
   /** Stops following changes to the variants made in their own dialogs. */
   private __untrackVariants: (() => void) | null = null;
@@ -973,13 +992,18 @@ export class AdminProductForm extends Base<Data> {
     );
     const modifierNames = modifiers.map(modifier => modifier.name);
 
+    const summary = this.__variantsSummary;
+
     return html`
+      ${summary
+        ? html`<p class="text-s text-secondary" data-testid="variants-summary">${summary}</p>`
+        : ''}
       <foxy-internal-admin-product-form-options-control
         infer="options"
         .modifierNames=${modifierNames}
         .currencyCodes=${this.__priceCodes}
-        .savedOptions=${this.__variants?.options ?? this.savedOptions}
-        .variants=${this.variants}
+        .savedOptions=${this.savedOptions}
+        .variantCounts=${this.__variantCounts}
       >
       </foxy-internal-admin-product-form-options-control>
 
@@ -1130,6 +1154,25 @@ export class AdminProductForm extends Base<Data> {
     `;
   }
 
+  /** How many of the product's variants are low or out of stock; null until counted. */
+  get variantStock(): VariantStock | null {
+    return this.__variantStock;
+  }
+
+  /** Such as "25 variants · 2 low stock · 1 out of stock"; nothing for a product without variants. */
+  private get __variantsSummary(): string {
+    const total = this.data?.variant_count ?? 0;
+    if (!total) return '';
+    const stock = this.__variantStock;
+    return [
+      this.t('sections.variants.summary_total', { count: total }),
+      stock?.low ? this.t('sections.variants.summary_low', { count: stock.low }) : '',
+      stock?.out ? this.t('sections.variants.summary_out', { count: stock.out }) : '',
+    ]
+      .filter(Boolean)
+      .join(' \u00b7 ');
+  }
+
   /** The active variants of this product. */
   get variants(): Data[] {
     return this.__variants?.list ?? [];
@@ -1173,6 +1216,7 @@ export class AdminProductForm extends Base<Data> {
     }
     keepFromAutofill(this.renderRoot);
     this.__syncTemplate();
+    this.__syncVariantCounts();
   }
 
   /**
@@ -1236,9 +1280,9 @@ export class AdminProductForm extends Base<Data> {
     if (changed) {
       this.__clearPending();
       this.__variants = null;
+      this.__resetVariantCounts();
     }
     super.data = value;
-    if (changed && before && value) void this.__reloadVariants();
   }
 
   /** The `self` links of the variants a save will delete because the merchant marked them. */
@@ -1264,8 +1308,7 @@ export class AdminProductForm extends Base<Data> {
   }
 
   private __variantLimitLeftBy(form: Partial<Data>): number {
-    const staying = this.variants.length - this.__variantsToDeleteBy(form).length;
-    return LIMITS.variants - staying - this.__pendingBy(form).length;
+    return LIMITS.variants - (form.variant_count ?? 0) - this.__pendingBy(form).length;
   }
 
   /** Tells listeners the pending changes changed, and checks the form again. */
@@ -1476,15 +1519,13 @@ export class AdminProductForm extends Base<Data> {
     // options here can remove, and what's still missing.
     this.__untrackVariants = AdminProductForm.Rumour(this.group).track(update => {
       const href = this.data?._links['fx:product_variants']?.href;
-      if (!href || !this.__variants || this.__sharingVariants) return;
-      const page = {
-        _links: { self: { href } },
-        _embedded: { 'fx:products': this.__variants.list },
-      };
+      if (!href || this.__sharingVariants) return;
+      // Without the variants at hand, a page with none is enough to tell a share of their link.
+      const page = { _links: { self: { href } }, _embedded: { 'fx:products': [] } };
       try {
-        if (update(page) !== page) this.__reloadVariants();
+        if (update(page) !== page) this.__refreshVariantCounts();
       } catch {
-        this.__reloadVariants();
+        this.__refreshVariantCounts();
       }
     });
   }
@@ -1507,6 +1548,95 @@ export class AdminProductForm extends Base<Data> {
     } finally {
       this.__sharingVariants = false;
     }
+    this.__refreshVariantCounts();
+  }
+
+  /** Forgets the counts of the variants, which are asked for again, and reads the product again. */
+  private __refreshVariantCounts() {
+    const href = this.data?._links['fx:product_variants']?.href;
+    if (href) {
+      for (const key of [...variantStockCache.keys()]) {
+        if (key.startsWith(`${href} `)) variantStockCache.delete(key);
+      }
+    }
+    this.__resetVariantCounts();
+    this.requestUpdate();
+
+    // A save in progress can't be refreshed, and its own response has the old count.
+    const refresh = () => {
+      if (!this.in('idle')) return;
+      this.removeEventListener('update', refresh);
+      this.refresh();
+    };
+    refresh();
+    if (!this.in('idle')) this.addEventListener('update', refresh);
+  }
+
+  /** Counts the variants using values the options editor removed in its copy, which the form has not seen yet. */
+  countVariantsUsing(keys: string[]): void {
+    if (keys.join('\n') === this.__draftRemoved.join('\n')) return;
+    this.__draftRemoved = keys;
+    this.requestUpdate();
+  }
+
+  private __resetVariantCounts() {
+    this.__variantStock = null;
+    this.__variantStockKey = '';
+    this.__variantCounts = new Map();
+    this.__countsEpoch++;
+  }
+
+  /** Asks for the counts the form shows, once for each thing they depend on. */
+  private __syncVariantCounts() {
+    const data = this.data;
+    const href = data?._links?.['fx:product_variants']?.href;
+    const type = data?.product_type;
+    if (!data || !href || type === 'variant' || type === 'template') return;
+
+    const epoch = this.__countsEpoch;
+    const stockKey = `${href} ${this.lowStockThreshold}`;
+    if (data.variant_count && stockKey !== this.__variantStockKey) {
+      this.__variantStockKey = stockKey;
+      loadVariantStock(href, this.lowStockThreshold, url => this._fetch(url)).then(stock => {
+        if (epoch !== this.__countsEpoch || stockKey !== this.__variantStockKey) return;
+        this.__variantStock = stock;
+      });
+    }
+
+    // Only for the values an edit removes, one request each.
+    const wanted = new Map<string, string>();
+    for (const option of this.form.definition?.options ?? []) {
+      const saved = this.savedOptions.find(o => o.name === option.name);
+      for (const { value } of saved?.values ?? []) {
+        if (!findValue(option.values ?? [], value)) {
+          wanted.set(`${option.name}\u0000${value}`, optionValuesPattern({ [option.name]: value }));
+        }
+      }
+    }
+
+    for (const key of this.__draftRemoved) {
+      const [option, value] = key.split('\u0000');
+      wanted.set(key, optionValuesPattern({ [option]: value }));
+    }
+
+    const counts = new Map([...this.__variantCounts].filter(([key]) => wanted.has(key)));
+    let changed = counts.size !== this.__variantCounts.size;
+    for (const [key, pattern] of wanted) {
+      if (counts.has(key)) continue;
+      changed = true;
+      counts.set(key, null);
+      const url = new URL(href);
+      url.searchParams.set('limit', '1');
+      url.searchParams.set('option_values', pattern);
+      this._fetch<{ total_items: number }>(url.toString())
+        .then(page => page.total_items)
+        .catch(() => null)
+        .then(count => {
+          if (epoch !== this.__countsEpoch || !this.__variantCounts.has(key)) return;
+          this.__variantCounts = new Map(this.__variantCounts).set(key, count);
+        });
+    }
+    if (changed) this.__variantCounts = counts;
   }
 
   /**
@@ -1729,7 +1859,6 @@ export class AdminProductForm extends Base<Data> {
     this.__categories = new Map(
       (categories as Resource<Rels.ItemCategory>[]).map(c => [c.code, c])
     );
-    this.__variants = await this.__loadVariants(product);
 
     return product;
   }

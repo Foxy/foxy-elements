@@ -1151,7 +1151,11 @@
     },
     "variants": {
       "title": "Variants",
-      "description": "Sell this product in sizes, colors and the like. Each combination has its own SKU, price and stock."
+      "description": "Sell this product in sizes, colors and the like. Each combination has its own SKU, price and stock.",
+      "summary_total": "{{count}} variant",
+      "summary_total_plural": "{{count}} variants",
+      "summary_low": "{{count}} low stock",
+      "summary_out": "{{count}} out of stock"
     },
     "catalog": {
       "title": "Catalog",

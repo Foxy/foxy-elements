@@ -59,7 +59,7 @@ export class InternalAdminProductFormOptionsControl extends InternalControl {
       modifierNames: { attribute: false },
       currencyCodes: { attribute: false },
       savedOptions: { attribute: false },
-      variants: { attribute: false },
+      variantCounts: { attribute: false },
       __editing: { attribute: false },
       __draft: { attribute: false },
       __valueDraft: { attribute: false },
@@ -186,8 +186,8 @@ export class InternalAdminProductFormOptionsControl extends InternalControl {
   /** The options as saved, to tell which values an edit removes. */
   savedOptions: ProductOption[] = [];
 
-  /** The product's active variants, to tell how many use each value. */
-  variants: Data[] = [];
+  /** How many variants use each removed value, by `<option>\u0000<value>`; null while counted. */
+  variantCounts = new Map<string, number | null>();
 
   /** What the merchant is done with, whose mistakes show: see `isShown`. */
   private __shown: string[] = [];
@@ -532,10 +532,9 @@ export class InternalAdminProductFormOptionsControl extends InternalControl {
     this.__shown = withLeftField(evt, this.__shown);
   };
 
-  /** How many active variants have this value for this option. */
-  private __usedBy(option: string, value: string): number {
-    const wanted = value.toLowerCase();
-    return this.variants.filter(v => v.option_values?.[option]?.toLowerCase() === wanted).length;
+  /** How many active variants have this value for this option; null while counted. */
+  private __usedBy(option: string, value: string): number | null {
+    return this.variantCounts.get(`${option}\u0000${value}`) ?? null;
   }
 
   /** The option as saved, and its saved values that an edit removes. */
@@ -749,7 +748,11 @@ export class InternalAdminProductFormOptionsControl extends InternalControl {
               >
                 <span class="flex-1 line-through"> ${value.label || value.value} </span>
                 <span class="text-error">
-                  ${used ? this.t('removed_used', { count: used }) : this.t('removed_unused')}
+                  ${used === null
+                    ? ''
+                    : used
+                    ? this.t('removed_used', { count: used })
+                    : this.t('removed_unused')}
                 </span>
                 <button
                   class="text-primary font-medium"
@@ -1006,6 +1009,12 @@ export class InternalAdminProductFormOptionsControl extends InternalControl {
 
   updated(changes: Map<keyof this, unknown>): void {
     super.updated(changes);
+    // The form can't see the editor's copy, whose removals show the same note.
+    (this.nucleon as AdminProductForm | null)?.countVariantsUsing?.(
+      (this.__draft ?? []).flatMap(option =>
+        this.__removedValues(option).removed.map(v => `${option.name}\u0000${v.value}`)
+      )
+    );
     // Down to one value, reordering ends, so a second value doesn't come back to it.
     const editing = this.__editing === null ? undefined : this.__draft?.[this.__editing];
     if (this.__valuesReordering && (editing?.values.length ?? 0) < 2) {

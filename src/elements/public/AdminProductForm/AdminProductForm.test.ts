@@ -11,6 +11,7 @@ import {
   skuForCombination,
 } from './catalog';
 import { Data } from './types';
+import { variantStockCache } from '../AdminProductCard/variant-stock';
 import type { FetchEvent } from '../NucleonElement/FetchEvent';
 import type { LitElement } from 'lit-element';
 
@@ -2690,6 +2691,8 @@ describe('AdminProductForm', () => {
         </foxy-admin-product-form>
       `);
       await waitUntil(() => element.in({ idle: 'snapshot' }), '', { timeout: 5000 });
+      // The form no longer loads them when it opens, and the chips and the save still read them all.
+      await (element as unknown as { __reloadVariants(): Promise<void> }).__reloadVariants();
       await element.requestUpdate();
       return { element, router };
     }
@@ -4378,8 +4381,10 @@ describe('AdminProductForm', () => {
       expect(options).to.exist;
       expect(combinations).to.exist;
       expect(section.querySelector('[data-testid="variant-dialog"]')).to.exist;
-      // The combinations come under the options and SKU format, in a box of their own.
-      expect(section.firstElementChild).to.equal(options);
+      // The summary line heads the section, then the options, then the combinations in a box of their own.
+      const summary = section.querySelector('[data-testid="variants-summary"]');
+      expect(section.firstElementChild).to.equal(summary ?? options);
+      if (summary) expect(summary.nextElementSibling).to.equal(options);
       expect(options.compareDocumentPosition(combinations!) & Node.DOCUMENT_POSITION_FOLLOWING).to
         .be.ok;
       await combinations!.requestUpdate();
@@ -4624,7 +4629,11 @@ describe('AdminProductForm', () => {
         await settle(element, options);
       };
       await remove();
-      expect(byTestId(root, 'removed-value')[0].textContent).to.contain('removed_used');
+      await waitUntil(
+        () => byTestId(root, 'removed-value')[0]?.textContent?.includes('removed_used') === true,
+        'the count of variants it deletes',
+        { timeout: 5000 }
+      );
       expect(element.variantsToDelete, 'nothing until Save').to.have.length(0);
 
       byTestId(root, 'undo-value')[0].click();
@@ -4658,7 +4667,11 @@ describe('AdminProductForm', () => {
       };
 
       /** The tee product with 2 options and `count` saved variants, and what the form requested. */
-      async function loadWith(count: number) {
+      async function loadWith(
+        count: number,
+        { variantCount = count, levels = [] as number[] } = {}
+      ) {
+        variantStockCache.clear();
         const router = createRouter();
         const colours = ['Blue', 'Red', 'Natural', 'Black', 'Green', 'White', 'Yellow'];
         const sizes = ['S', 'M', 'L', '2XL'];
@@ -4678,13 +4691,14 @@ describe('AdminProductForm', () => {
         const rest = colours
           .flatMap(c => sizes.map(s => [c, s]))
           .filter(([c, s]) => !made.some(([mc, ms]) => mc === c && ms === s));
-        for (const [color, size] of rest.slice(0, count - 2)) {
+        for (const [index, [color, size]] of rest.slice(0, count - 2).entries()) {
           await send(router, `${products}?inherit_from_id=1&product_type=variant`, {
             sku: `TEE-${color}-${size}`.toUpperCase(),
             option_values: { color, size },
+            ...(index in levels ? { stock_level: levels[index] } : {}),
           });
         }
-        await send(router, `${products}/1`, { variant_count: count });
+        await send(router, `${products}/1`, { variant_count: variantCount });
 
         const requests: Request[] = [];
         const element = await fixture<AdminProductForm>(html`
@@ -4800,18 +4814,16 @@ describe('AdminProductForm', () => {
       });
 
       it('reloads the list, and tells the form, when a variant is deleted from its row', async () => {
-        const { element, requests } = await loadWith(25);
+        const { element, router, requests } = await loadWith(25);
         const list = listOf(element)!;
         await listed(list, 20);
-        await waitUntil(() => element.variants.length === 25, 'all variants loaded', {
-          timeout: 5000,
-        });
 
         const card = cardsOf(list)[0] as HTMLElement & {
           delete: () => Promise<unknown>;
           parent: string;
         };
         const href = card.getAttribute('href')!;
+        await send(router, `${products}/1`, { variant_count: 24 });
         // A delete is shared with the page it was listed on, which the variants link names too.
         const variants = element.data!._links['fx:product_variants'].href;
         expect(card.parent.split('?')[0]).to.equal(variants.split('?')[0]);
@@ -4828,7 +4840,142 @@ describe('AdminProductForm', () => {
           'reloaded with 24',
           { timeout: 5000 }
         );
-        await waitUntil(() => element.variants.length === 24, 'the form knows', { timeout: 5000 });
+        await waitUntil(() => element.data!.variant_count === 24, 'the form knows', {
+          timeout: 5000,
+        });
+      });
+
+      /** The reads of the product's variants, whatever their filters. */
+      const variantReads = (element: AdminProductForm, requests: Request[]) => {
+        const link = new URL(element.data!._links['fx:product_variants'].href);
+        return requests
+          .filter(r => r.method === 'GET')
+          .map(r => new URL(r.url))
+          .filter(
+            url =>
+              url.pathname === link.pathname &&
+              url.searchParams.get('inherit_from_id') === link.searchParams.get('inherit_from_id')
+          );
+      };
+
+      const optionsOf = (element: AdminProductForm) =>
+        element.renderRoot.querySelector(
+          'foxy-internal-admin-product-form-options-control'
+        ) as HTMLElement & { variantCounts: Map<string, number | null> };
+
+      it('counts the limit from variant_count, with no request for every variant', async () => {
+        const { element, requests } = await loadWith(25, { variantCount: 240 });
+        await listed(listOf(element)!, 20);
+
+        // The last 3 combinations nobody made yet.
+        element.tickCombinations([
+          { color: 'Yellow', size: 'M' },
+          { color: 'Yellow', size: 'L' },
+          { color: 'Yellow', size: '2XL' },
+        ]);
+        expect(element.pendingCombinations).to.have.length(3);
+        expect(element.variantLimitLeft).to.equal(7);
+
+        const reads = variantReads(element, requests);
+        expect(reads.filter(url => Number(url.searchParams.get('limit') ?? 20) > 20)).to.be.empty;
+        expect(reads.filter(url => Number(url.searchParams.get('offset') ?? 0) > 0)).to.be.empty;
+      });
+
+      it('summarises stock from counts', async () => {
+        const levels = [0, 0, 3, 4, 40];
+        const { element, router, requests } = await loadWith(25, { levels });
+        const count = async (query: string) => {
+          const url = `${element.data!._links['fx:product_variants'].href}&limit=1&${query}`;
+          return (await (await send(router, url)).json()).total_items as number;
+        };
+        const low = await count('stock_level:greaterthan=0&stock_level:lessthanorequal=5');
+        const out = await count('stock_level:lessthanorequal=0');
+        expect(low, 'a low variant to count').to.be.at.least(2);
+        expect(out, 'an out of stock variant to count').to.be.at.least(2);
+
+        await waitUntil(() => !!element.variantStock, 'the stock counts', { timeout: 5000 });
+        expect(element.variantStock).to.deep.equal({ low, out, in: 0 });
+
+        const summary = element.renderRoot.querySelector('[data-testid="variants-summary"]')!;
+        await waitUntil(() => summary.textContent!.includes('summary_out'), 'the summary', {
+          timeout: 3000,
+        });
+        expect(summary.textContent).to.contain('summary_total');
+        expect(summary.textContent).to.contain('summary_low');
+
+        const stockReads = variantReads(element, requests).filter(url =>
+          [...url.searchParams.keys()].some(key => key.startsWith('stock_level:'))
+        );
+        expect(stockReads).to.have.length(2);
+        expect(stockReads.every(url => url.searchParams.get('limit') === '1')).to.be.true;
+      });
+
+      it('says how many variants a removed value deletes, from a count', async () => {
+        const { element, requests } = await loadWith(25);
+        const list = listOf(element)!;
+        await listed(list, 20);
+
+        const definition = element.data!.definition;
+        const [color, size] = definition.options!;
+        element.edit({
+          definition: {
+            ...definition,
+            options: [{ ...color, values: color.values.filter(v => v.value !== 'Black') }, size],
+          },
+        });
+        await element.updateComplete;
+
+        const counts = optionsOf(element);
+        // Black comes in 4 sizes.
+        await waitUntil(() => counts.variantCounts.get('color\u0000Black') === 4, 'a count of 4', {
+          timeout: 5000,
+        });
+        expect([...counts.variantCounts.keys()]).to.deep.equal(['color\u0000Black']);
+
+        const pattern = optionValuesPattern({ color: 'Black' });
+        const asked = variantReads(element, requests).filter(
+          url => url.searchParams.get('option_values') === pattern
+        );
+        expect(asked).to.have.length(1);
+        expect(asked[0].searchParams.get('limit')).to.equal('1');
+      });
+
+      it('refreshes the counts after a variant is deleted in its dialog', async () => {
+        const { element, router, requests } = await loadWith(25);
+        const list = listOf(element)!;
+        await listed(list, 20);
+        await waitUntil(() => !!element.variantStock, 'the stock counts', { timeout: 5000 });
+        const stockReads = () =>
+          variantReads(element, requests).filter(url =>
+            [...url.searchParams.keys()].some(key => key.startsWith('stock_level:'))
+          ).length;
+        const before = stockReads();
+
+        const card = cardsOf(list)[0] as HTMLElement & { delete: () => Promise<unknown> };
+        // The demo API doesn't keep variant_count, which the real one does.
+        await send(router, `${products}/1`, { variant_count: 24 });
+        await card.delete();
+
+        await waitUntil(() => element.data!.variant_count === 24, 'the product read again', {
+          timeout: 5000,
+        });
+        await waitUntil(() => stockReads() > before, 'the stock counted again', { timeout: 5000 });
+        expect(element.variantLimitLeft).to.equal(226);
+        expect(
+          element.renderRoot.querySelector('[data-testid="variants-summary"]')!.textContent
+        ).to.contain('summary_total');
+      });
+
+      it('never loads every variant when the form opens', async () => {
+        const { element, requests } = await loadWith(25);
+        await listed(listOf(element)!, 20);
+        await waitUntil(() => !!element.variantStock, 'the stock counts', { timeout: 5000 });
+
+        const reads = variantReads(element, requests);
+        expect(reads).to.not.be.empty;
+        expect(reads.filter(url => Number(url.searchParams.get('limit') ?? 20) > 20)).to.be.empty;
+        expect(reads.filter(url => Number(url.searchParams.get('offset') ?? 0) > 0)).to.be.empty;
+        expect(element.variants).to.be.empty;
       });
 
       it("filters by option values in the API's order", async () => {
@@ -5088,7 +5235,8 @@ describe('AdminProductForm', () => {
           try {
             const sent = record(element);
             addMaterial(element);
-            expect(element.variantLimitLeft).to.equal(-1);
+            // The 2 saved variants count, and so do the 4 combinations that remake them.
+            expect(element.variantLimitLeft).to.equal(-3);
             expect(element.errors).to.include('combinations:v8n_too_many');
 
             element.submit();
@@ -5194,8 +5342,9 @@ describe('AdminProductForm', () => {
         element.tickCombination(naturalM);
         expect(element.variantLimitLeft).to.equal(247);
 
+        // A mark frees nothing: the variant counts until it is deleted.
         element.markVariantForDeletion(variantBySku(element, 'TSHIRT-RED-L')._links.self.href);
-        expect(element.variantLimitLeft).to.equal(248);
+        expect(element.variantLimitLeft).to.equal(247);
 
         const limit = LIMITS.variants;
         LIMITS.variants = 4;
@@ -5337,21 +5486,20 @@ describe('AdminProductForm', () => {
         expect(element.variantsMarkedForDeletion).to.be.empty;
       });
 
-      it('forgets a mark when its variant is deleted elsewhere', async () => {
+      it('reads the product again, not every variant, when a variant is deleted elsewhere', async () => {
         const { element, router } = await load(1);
+        const link = element.data!._links['fx:product_variants'].href;
         const href = variantBySku(element, 'TSHIRT-RED-L')._links.self.href;
-        element.markVariantForDeletion(href);
-        expect(element.hasChanges).to.be.true;
+        const patch = { method: 'PATCH', body: JSON.stringify({ variant_count: 1 }) };
 
         await router.handleRequest(new Request(href, { method: 'DELETE' }))?.handlerPromise;
+        await router.handleRequest(new Request(element.href, patch))?.handlerPromise;
         // What the variant's own dialog tells the others after deleting it.
-        NucleonElement.Rumour(element.group).share({ source: href, data: null });
+        NucleonElement.Rumour(element.group).share({ source: href, data: null, related: [link] });
 
-        await waitUntil(() => element.variantsMarkedForDeletion.length === 0, '', {
-          timeout: 5000,
-        });
-        expect(element.variants.map(v => v.sku)).to.deep.equal(['TSHIRT-BLUE-S']);
-        expect(element.hasChanges).to.be.false;
+        await waitUntil(() => element.data!.variant_count === 1, '', { timeout: 5000 });
+        expect(element.variantLimitLeft).to.equal(249);
+        expect(element.variants, 'not loaded again').to.have.length(2);
       });
 
       it('offers Save and Undo for a tick alone', async () => {
@@ -5650,13 +5798,15 @@ describe('AdminProductForm', () => {
         });
       });
 
-      it('drops a tick once its variant is made elsewhere', async () => {
+      it('keeps a tick whose variant is made elsewhere, and reads the product again', async () => {
         const { element, router } = await load(1);
         element.tickCombination(naturalM);
         const variants = element.data!._links['fx:product_variants'].href;
 
         const body = JSON.stringify({ sku: 'TSHIRT-NAT-M', option_values: naturalM });
         await router.handleRequest(new Request(variants, { method: 'POST', body }))?.handlerPromise;
+        const patch = { method: 'PATCH', body: JSON.stringify({ variant_count: 3 }) };
+        await router.handleRequest(new Request(element.href, patch))?.handlerPromise;
         // What the variant's own dialog tells the others after making it.
         NucleonElement.Rumour(element.group).share({
           source: 'https://nucleon.element/void',
@@ -5664,8 +5814,10 @@ describe('AdminProductForm', () => {
           related: [variants],
         });
 
-        await waitUntil(() => element.pendingCombinations.length === 0, '', { timeout: 5000 });
-        expect(element.variants.map(v => v.sku)).to.include('TSHIRT-NAT-M');
+        await waitUntil(() => element.data!.variant_count === 3, '', { timeout: 5000 });
+        // The API refuses the duplicate on save, which the form takes as made.
+        expect(element.pendingCombinations).to.have.length(1);
+        expect(element.variants.map(v => v.sku)).to.not.include('TSHIRT-NAT-M');
       });
 
       it('disables not-sold chips at the variant limit', async () => {
