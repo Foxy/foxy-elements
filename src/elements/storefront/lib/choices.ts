@@ -48,7 +48,7 @@ export function modifierValues(
 ): Record<string, string> {
   const values: Record<string, string> = {};
   for (const modifier of modifiers) {
-    let kept = previous[modifier.name];
+    let kept: string | undefined = previous[modifier.name];
     if (kept !== undefined && modifier.type === 'select') {
       kept = modifier.values?.find(v => v.value.toLowerCase() === kept!.toLowerCase())?.value;
     }
