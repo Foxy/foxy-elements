@@ -5,6 +5,7 @@ import type { Data } from './types';
 
 import { TranslatableMixin } from '../../../mixins/translatable';
 import { isImageUrl } from '../AdminProductForm/catalog';
+import { itemHref } from '../AdminProductForm/internal/links';
 import { InternalForm } from '../../internal/InternalForm/InternalForm';
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { getResourceId } from '@foxy.io/sdk/core';
@@ -59,13 +60,14 @@ export class AdminProductCollectionForm extends Base<Data> {
   itemCategories: string | null = null;
 
   // The picker works in hrefs; the collection stores parent_id. A collection's
-  // href is /product_collections/{id} at the API's root.
+  // href is /product_collections/{id}, beside this one's own.
   private readonly __parentGetValue = () => {
     const id = this.form.parent_id;
     if (typeof id !== 'number') return undefined;
-    const base = this.data?._links.self.href ?? this.productCollections;
-    if (!base) return undefined;
-    return new URL(`${this.data ? '..' : '../..'}/product_collections/${id}`, base).toString();
+    const self = this.data?._links.self.href;
+    if (self) return new URL(`../product_collections/${id}`, self).toString();
+    const list = this.productCollections;
+    return list ? itemHref(list, 'product_collections', id) : undefined;
   };
 
   // Fills the slug from the name while it's empty or still the one made from the name.

@@ -140,6 +140,27 @@ describe('AdminProductCollectionForm', () => {
       expect(element.form.parent_id).to.be.null;
     });
 
+    it("shows a new collection's parent beside the store's collections", async () => {
+      for (const collections of [
+        'https://demo.api/hapi/product_collections?store_id=0',
+        'https://demo.api/hapi/stores/0/product_collections',
+      ]) {
+        const element = await fixture<AdminProductCollectionForm>(html`
+          <foxy-admin-product-collection-form
+            product-collections=${collections}
+          ></foxy-admin-product-collection-form>
+        `);
+        const picker = element.renderRoot.querySelector(
+          'foxy-internal-resource-picker-control[infer="parent"]'
+        ) as HTMLElement & { getValue: () => unknown };
+
+        element.edit({ parent_id: 1 });
+        expect(picker.getValue(), collections).to.equal(
+          'https://demo.api/hapi/product_collections/1'
+        );
+      }
+    });
+
     describe('item category', () => {
       type Picker = HTMLElement & {
         getValue: () => unknown;
