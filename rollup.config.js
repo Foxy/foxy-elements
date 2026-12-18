@@ -106,5 +106,5 @@ export default builds.map(build => ({
 
     terser(),
     copy({ targets: [{ src: 'src/static/translations/*', dest: `${build.output}/translations` }] }),
-  ].filter(Boolean),
+  ],
 }));
