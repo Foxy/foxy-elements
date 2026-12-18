@@ -3312,6 +3312,37 @@ describe('AdminProductForm', () => {
       );
     });
 
+    it("shows a value's hex color as its swatch, and nothing for any other text", async () => {
+      const { element } = await load(1);
+      const colour = element.form.definition!.options![0];
+      element.edit({
+        definition: {
+          ...element.form.definition,
+          options: [
+            {
+              ...colour,
+              values: [
+                { value: 'Blue', color: '#2f5d9e' },
+                { value: 'Red', color: '#b32' },
+                { value: 'Natural', color: 'red; background-image: url(https://example.com/x)' },
+              ],
+            },
+            ...element.form.definition!.options!.slice(1),
+          ],
+        },
+      });
+      const options = (await control(element, 'foxy-internal-admin-product-form-options-control'))!;
+      void options.openEditor(0, opener());
+      await settle(element, options);
+
+      const swatches = byTestId(editorRoot(options), 'option-value').map(row =>
+        row.querySelector<HTMLElement>('.pd-swatch-color')
+      );
+      expect(swatches[0]?.style.background).to.include('rgb(47, 93, 158)');
+      expect(swatches[1]?.style.background).to.include('rgb(187, 51, 34)');
+      expect(swatches[2], 'not a color').to.be.null;
+    });
+
     it("keeps a value's edits in its dialog until Save, and Enter saves", async () => {
       const { element } = await load(1);
       const options = (await control(element, 'foxy-internal-admin-product-form-options-control'))!;

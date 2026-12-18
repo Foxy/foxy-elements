@@ -1236,8 +1236,10 @@ function withNames(options: ProductOption[]): ProductOption[] {
 /** A value's swatch in its row: its image, else its color, else nothing. */
 function swatch(value: ProductOptionValue, form: AdminProductForm | null) {
   if (value.image?.src) return previewImage(value.image.src, form, { class: 'pd-swatch' });
-  if (value.color) {
-    return html`<span class="pd-swatch pd-swatch-color" style="background: ${value.color}"></span>`;
+  // Only a hex color goes into the style: the saved text could carry more CSS, such as a url().
+  const color = sixDigitHex(value.color);
+  if (color) {
+    return html`<span class="pd-swatch pd-swatch-color" style="background: ${color}"></span>`;
   }
   return '';
 }
