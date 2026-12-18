@@ -130,8 +130,7 @@ export function variantsToDelete(variants: LoadedVariants | null, edited: Produc
   const list = variants?.list ?? [];
   if (!list.length) return [];
   if (addsOption(variants, edited)) return list;
-  const lost = lostVariants(variants, edited);
-  return list.filter(variant => lost.includes(variant));
+  return lostVariants(variants, edited);
 }
 
 /**
