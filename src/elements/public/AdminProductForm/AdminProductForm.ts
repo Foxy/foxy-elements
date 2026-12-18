@@ -750,6 +750,8 @@ export class AdminProductForm extends Base<Data> {
             label: option.name,
             path: `option:${option.name}`,
             type: Type.Any,
+            // The values are matched as one pattern, which can't say "not".
+            negatable: false,
             list: option.values.map(({ value }) => ({ rawLabel: value, value })),
           })),
         ],

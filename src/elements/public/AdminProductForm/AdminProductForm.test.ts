@@ -5003,6 +5003,17 @@ describe('AdminProductForm', () => {
         expect([...url.searchParams.keys()].filter(k => k.startsWith('option:'))).to.be.empty;
       });
 
+      it("offers no 'not equal' for an option, which the API can't filter by", async () => {
+        const { element } = await loadWith(25);
+        const list = listOf(element)!;
+        await listed(list, 20);
+        const filters = list.filters as { path: string; negatable?: boolean }[];
+        const byOption = filters.filter(f => f.path.startsWith('option:'));
+        expect(byOption).to.have.length(2);
+        expect(byOption.every(f => f.negatable === false)).to.be.true;
+        expect(filters.find(f => f.path === 'sku')!.negatable).to.not.equal(false);
+      });
+
       it('has no filters with 20 variants or fewer', async () => {
         const { element } = await loadWith(20);
         const list = listOf(element)!;
