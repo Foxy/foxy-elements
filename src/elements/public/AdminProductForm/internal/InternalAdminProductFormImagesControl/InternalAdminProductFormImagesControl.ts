@@ -6,11 +6,33 @@ import type { CSSResultArray, PropertyDeclarations, TemplateResult } from 'lit-e
 import { InternalControl } from '../../../../internal/InternalControl/InternalControl';
 import { ImageTooLargeError, isImageUrl } from '../../catalog';
 import { ACCEPTED_IMAGE_TYPES, fileDrop, previewFallback, previewImage } from '../images';
-import { GRIP_ICON, inlineIcon, move, startDrag, swipeRow, without } from '../rows';
+import { inlineIcon, move, startDrag, swipeRow, without } from '../rows';
 import { inheritedDefinition } from '../inheritance';
 import { rowStyles } from '../styles';
 import { classMap } from '../../../../../utils/class-map';
-import { css, html } from 'lit-element';
+import { css, html, svg } from 'lit-element';
+import { repeat } from 'lit-html/directives/repeat';
+
+/** The grip, its dots outlined in dark so they read on a light image as on a dark one. */
+const TILE_GRIP_ICON = svg`
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-linecap="round" aria-hidden="true">
+    <path d="M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01" stroke="rgba(0, 0, 0, 0.6)" stroke-width="4"></path>
+    <path d="M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01" stroke="white" stroke-width="2.25"></path>
+  </svg>
+`;
+
+/** How long a tile slides to its new place when the order changes. */
+const SLIDE_MS = 200;
+
+/** A key for each image that stays with it as the order changes: its URL, and which copy of it. */
+function tileKeys(images: ProductDefinitionImage[]): string[] {
+  const seen = new Map<string, number>();
+  return images.map(({ src }) => {
+    const copy = seen.get(src) ?? 0;
+    seen.set(src, copy + 1);
+    return `${copy}:${src}`;
+  });
+}
 
 /**
  * A product's images, as a grid of tiles: a click opens an image's dialog (URL,
@@ -120,7 +142,10 @@ export class InternalAdminProductFormImagesControl extends InternalControl {
           box-shadow: inset 0 0 0 2px var(--lumo-primary-color-50pct);
         }
 
-        /* Shows the tile can be dragged; the whole tile is the handle, so clicks pass through. */
+        /*
+         * Shows the tile can be dragged, once the pointer or the focus is on it: at rest the
+         * image has its other badges only. The whole tile is the handle, so clicks pass through.
+         */
         .pd-tile-grip {
           position: absolute;
           top: 0.25rem;
@@ -130,10 +155,14 @@ export class InternalAdminProductFormImagesControl extends InternalControl {
           justify-content: center;
           width: 1.5rem;
           height: 1.5rem;
-          color: white;
-          /* No circle behind it: a shadow keeps it readable on light images. */
-          filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.8)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+          opacity: 0;
+          transition: opacity 0.15s;
           pointer-events: none;
+        }
+
+        .pd-tile:hover .pd-tile-grip,
+        .pd-tile:focus-within .pd-tile-grip {
+          opacity: 1;
         }
 
         /* Where the dragged image would land, while it is dragged. */
@@ -426,6 +455,9 @@ export class InternalAdminProductFormImagesControl extends InternalControl {
   /** A selector for what takes focus once an image moves. */
   private __focusNext = '';
 
+  /** Where each tile was drawn before this render, for `__slide`. */
+  private __tileRects = new Map<string, DOMRect>();
+
   /** The position of the image being dragged, and of the one it is over. */
   private __dragFrom: number | null = null;
 
@@ -510,7 +542,12 @@ export class InternalAdminProductFormImagesControl extends InternalControl {
     // While an image is dragged, the tiles show the order a drop there would give.
     const from = this.__dragFrom;
     const over = this.__dragOver;
-    const shown = from !== null && over !== null ? move(images, from, over) : images;
+    const dragged = from !== null && over !== null;
+    const keys = tileKeys(images);
+    const shown = (dragged ? move(images, from!, over!) : images).map((image, index) => ({
+      image,
+      key: (dragged ? move(keys, from!, over!) : keys)[index],
+    }));
 
     // One row of a summary, as the Description field is: its label, the grid, then notes.
     return html`
@@ -549,8 +586,11 @@ export class InternalAdminProductFormImagesControl extends InternalControl {
               if (from !== to) this.__changeImages(move(images, from, to));
             }}
           >
-            ${shown.map((image, index) =>
-              this.__renderTile(image, index, images, locked, reorderable)
+            ${repeat(
+              shown,
+              ({ key }) => key,
+              ({ image, key }, index) =>
+                this.__renderTile(image, index, images, locked, reorderable, key)
             )}
             ${this.__pending.map(pending =>
               this.__renderPendingTile(pending, pending.uploading ? 'uploading' : 'waiting')
@@ -564,6 +604,7 @@ export class InternalAdminProductFormImagesControl extends InternalControl {
                   <button
                     type="button"
                     class="pd-tile pd-add"
+                    data-key="add"
                     data-testid="images-add"
                     aria-haspopup="dialog"
                     @click=${(evt: Event) => this.__openAdd(evt.currentTarget as HTMLElement)}
@@ -822,7 +863,8 @@ export class InternalAdminProductFormImagesControl extends InternalControl {
     index: number,
     images: ProductDefinitionImage[],
     locked: boolean,
-    reorderable: boolean
+    reorderable: boolean,
+    key: string
   ) {
     const name = image.alt || this.t('no_alt');
     const thumbnail = previewImage(image.src, this.nucleon as AdminProductForm | null, {
@@ -838,7 +880,14 @@ export class InternalAdminProductFormImagesControl extends InternalControl {
 
     if (locked) {
       return html`
-        <div class="pd-tile" data-testid="image" data-index=${index} role="img" aria-label=${name}>
+        <div
+          class="pd-tile"
+          data-testid="image"
+          data-index=${index}
+          data-key=${key}
+          role="img"
+          aria-label=${name}
+        >
           ${thumbnail} ${main}
         </div>
       `;
@@ -856,6 +905,7 @@ export class InternalAdminProductFormImagesControl extends InternalControl {
           ? 'pd-dragging'
           : ''}"
         data-testid="image-tile"
+        data-key=${key}
         draggable=${reorderable ? 'true' : 'false'}
         @dragstart=${(evt: DragEvent) => {
           const tile = evt.currentTarget as HTMLElement;
@@ -887,7 +937,7 @@ export class InternalAdminProductFormImagesControl extends InternalControl {
         ${main}
         ${reorderable
           ? html`<span class="pd-tile-grip" data-testid="image-grip" aria-hidden="true">
-              ${GRIP_ICON}
+              ${TILE_GRIP_ICON}
             </span>`
           : ''}
         <button
@@ -976,8 +1026,19 @@ export class InternalAdminProductFormImagesControl extends InternalControl {
     `;
   }
 
+  update(changes: Map<keyof this, unknown>): void {
+    this.__tileRects = new Map(
+      Array.from(this.renderRoot.querySelectorAll<HTMLElement>('[data-key]'), node => [
+        node.dataset.key!,
+        node.getBoundingClientRect(),
+      ])
+    );
+    super.update(changes);
+  }
+
   updated(changes: Map<keyof this, unknown>): void {
     super.updated(changes);
+    this.__slide();
     if (!this.__focusNext) return;
     this.renderRoot.querySelector<HTMLElement>(this.__focusNext)?.focus();
     this.__focusNext = '';
@@ -1045,15 +1106,41 @@ export class InternalAdminProductFormImagesControl extends InternalControl {
    * tiles, null. The tiles show the order a drop would give, so the tile under
    * the pointer is where the image would land.
    */
+  /**
+   * Slides each tile that moved from where it was drawn before the render to its new place,
+   * from part way through an earlier slide if one is running.
+   */
+  private __slide() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    this.renderRoot.querySelectorAll<HTMLElement>('[data-key]').forEach(tile => {
+      const before = this.__tileRects.get(tile.dataset.key!);
+      if (!before) return;
+      tile.getAnimations().forEach(animation => animation.cancel());
+      const after = tile.getBoundingClientRect();
+      const x = before.left - after.left;
+      const y = before.top - after.top;
+      if (Math.abs(x) < 1 && Math.abs(y) < 1) return;
+      tile.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], {
+        duration: SLIDE_MS,
+        easing: 'ease-out',
+      });
+    });
+  }
+
+  // A tile's place in the grid, not where its slide draws it: a tile sliding under the pointer
+  // would otherwise change where the dragged one lands.
   private __slotAt(clientX: number, clientY: number): number | null {
-    const tiles = this.renderRoot.querySelectorAll<HTMLElement>('[data-testid="image"]');
+    const tiles = this.renderRoot.querySelectorAll<HTMLElement>('[data-testid="image-tile"]');
     const index = Array.from(tiles).findIndex(tile => {
       const rect = tile.getBoundingClientRect();
+      const slide = new DOMMatrix(getComputedStyle(tile).transform);
+      const left = rect.left - slide.m41;
+      const top = rect.top - slide.m42;
       return (
-        clientX >= rect.left &&
-        clientX <= rect.right &&
-        clientY >= rect.top &&
-        clientY <= rect.bottom
+        clientX >= left &&
+        clientX <= left + rect.width &&
+        clientY >= top &&
+        clientY <= top + rect.height
       );
     });
     return index === -1 ? null : index;

@@ -1898,6 +1898,40 @@ describe('AdminProductForm', () => {
       expect(key(tiles()[1], 'Home').defaultPrevented, 'other keys pass').to.be.false;
     });
 
+    it('shows the grip only while a tile is hovered or holds focus', async () => {
+      const { control, all } = await withImages();
+      expect(getComputedStyle(all('image-grip')[0]).opacity, 'hidden at rest').to.equal('0');
+
+      // Test pages run as background tabs, where a synthetic pointer doesn't change :hover,
+      // so read the rule that reveals the grip instead.
+      const root = control.shadowRoot as ShadowRoot & { adoptedStyleSheets: CSSStyleSheet[] };
+      const sheets = [
+        ...root.adoptedStyleSheets,
+        ...Array.from(root.querySelectorAll('style'), style => style.sheet!),
+      ];
+      const reveal = sheets
+        .flatMap(sheet => Array.from(sheet.cssRules))
+        .filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule)
+        .find(rule => rule.selectorText.includes(':hover .pd-tile-grip'));
+
+      expect(reveal?.selectorText).to.include('.pd-tile:focus-within .pd-tile-grip');
+      expect(reveal?.style.opacity).to.equal('1');
+    });
+
+    it('slides the tiles to their new places when the order changes', async () => {
+      const { control, all } = await withImages();
+      const frontTile = all('image-tile')[0];
+      all('image')[0].dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })
+      );
+      await control.updateComplete;
+
+      expect(all('image-tile')[1], 'the same tile, moved').to.equal(frontTile);
+      expect(frontTile.getAnimations(), 'sliding from where it was').to.have.length(1);
+      expect(all('image-tile')[0].getAnimations(), 'and the one it swapped with').to.have.length(1);
+      expect(all('image-tile')[2].getAnimations(), 'not one that stayed').to.have.length(0);
+    });
+
     it('marks the first image as the main one, and says the order can be dragged', async () => {
       const { element, control, all, settle } = await withImages();
       const main = all('image-main');
