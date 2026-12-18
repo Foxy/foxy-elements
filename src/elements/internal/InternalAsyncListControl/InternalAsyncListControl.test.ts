@@ -1072,6 +1072,37 @@ describe('InternalAsyncListControl', () => {
       expect(control.renderRoot).to.include.text('Test error message');
     });
 
+    it(`renders actions on rows that open nothing in ${layoutLabel} layout`, async () => {
+      const router = createRouter();
+      const control = await fixture<Control>(html`
+        <foxy-internal-async-list-control
+          layout=${ifDefined(layout)}
+          first="https://demo.api/hapi/transactions"
+          limit="1"
+          hide-delete-button
+          @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
+        >
+        </foxy-internal-async-list-control>
+      `);
+
+      await waitUntil(
+        () => !!control.renderRoot.querySelector<CollectionPage<any>>('foxy-collection-page')?.data
+      );
+
+      expect(await getByTestClass<InternalButton>(control, 'action')).to.be.empty;
+
+      control.actions = [{ text: 'action_1', theme: 'primary', state: 'idle', onClick: stub() }];
+      await control.requestUpdate();
+      const actions = await getByTestClass<InternalButton>(control, 'action');
+
+      expect(actions).to.have.length(1);
+      expect(actions[0].closest('foxy-swipe-actions')).to.exist;
+      expect(actions[0].closest('foxy-swipe-actions')!.querySelector('button')).to.not.exist;
+
+      actions[0].click();
+      expect(control.actions[0].onClick).to.have.been.calledOnce;
+    });
+
     it(`renders actions if configured in ${layoutLabel} layout`, async () => {
       const router = createRouter();
       const control = await fixture<Control>(html`

@@ -178,7 +178,8 @@ export class InternalAsyncListControl extends InternalEditableControl {
     }
 
     const href = this.getPageHref?.(ctx.href, ctx.data);
-    if (typeof href !== 'string' && !this.form) return readonlyItem;
+    const opensNothing = typeof href !== 'string' && !this.form;
+    if (opensNothing && !this.actions.length) return readonlyItem;
 
     const isDisabled = this.disabledSelector.matches('card', true);
     const card = this.__cardRenderer(ctx);
@@ -192,7 +193,10 @@ export class InternalAsyncListControl extends InternalEditableControl {
       'hover-bg-contrast-10': !isDisabled,
     });
 
-    if (this.getPageHref) {
+    if (opensNothing) {
+      // A row that opens nothing can still have swipe actions.
+      clickableItem = readonlyItem;
+    } else if (this.getPageHref) {
       if (isDisabled) {
         clickableItem = html`<div class=${wrapperClass}>${card}</div>`;
       } else {
