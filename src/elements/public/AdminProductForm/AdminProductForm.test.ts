@@ -6323,6 +6323,64 @@ describe('AdminProductForm', () => {
           expect(element.pendingCombinations).to.be.empty;
         });
 
+        it('stops the save at Save, showing the too-many note, when the lookup leaves no room for the new combinations shown', async () => {
+          const { element, router } = await load(1);
+          Object.defineProperty(element, 't', {
+            value: (key: string, options?: unknown) => key + JSON.stringify(options ?? {}),
+          });
+          // Taken as how many variants use Blue, of which the demo API has one: the room the lookup
+          // leaves is one short of the 39 combinations shown before it.
+          element.addEventListener(
+            'fetch',
+            evt => {
+              const url = new URL((evt as FetchEvent).request.url);
+              const pattern = optionValuesPattern({ color: 'Blue' });
+              if (url.searchParams.get('option_values') !== pattern) return;
+              if (url.searchParams.get('limit') !== '1') return;
+              const body = JSON.stringify({ total_items: 29 });
+              (evt as FetchEvent).respondWith(Promise.resolve(new Response(body)));
+            },
+            { capture: true }
+          );
+          await patch(router, 1, { variant_count: 240 });
+          element.refresh();
+          await waitUntil(() => element.data?.variant_count === 240, '', { timeout: 5000 });
+
+          const [color, size] = optionsOf(element);
+          const sizes = Array.from({ length: 13 }, (_, i) => ({ value: `${i + 3}XL` }));
+          element.edit({
+            definition: {
+              ...element.form.definition,
+              options: [
+                {
+                  ...color,
+                  values: color.values.map(v => (v.value === 'Blue' ? { value: 'Navy' } : v)),
+                },
+                { ...size, values: [...size.values, ...sizes] },
+              ],
+            },
+          });
+          await waitUntil(() => !!makeNew(element), 'the 39 fit where the 29 were', {
+            timeout: 5000,
+          });
+
+          element.submit();
+          await waitUntil(
+            () => !!(element as unknown as { __lookup: unknown }).__lookup,
+            'looked up',
+            {
+              timeout: 5000,
+            }
+          );
+          await new Promise(resolve => setTimeout(resolve, 300));
+          await element.requestUpdate();
+
+          expect(confirmation(element).open, 'not asked').to.be.false;
+          const note = byTestId(element.renderRoot, 'make-new-too-many')[0];
+          expect(note.textContent).to.contain('"count":39');
+          expect(note.textContent).to.contain('"left":38');
+        });
+
         it('pages the pending list 20 at a time', async () => {
           const { element } = await load(1);
           addValues(element, 'size', ...Array.from({ length: 15 }, (_, i) => `${i + 3}XL`));

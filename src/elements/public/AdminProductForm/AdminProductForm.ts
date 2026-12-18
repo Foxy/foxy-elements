@@ -2021,6 +2021,7 @@ export class AdminProductForm extends Base<Data> {
     const count = removing ? 0 : list.length * (added.length ? countCombinations(added) : 1);
     const sources = new Map<Data, string[]>();
     const tooMany = count > LIMITS.variants;
+    const shown = (this.__makeNew ?? true) && this.__newCombinationsBy(form).list.length > 0;
     this.__lookup = {
       key,
       adding,
@@ -2033,6 +2034,9 @@ export class AdminProductForm extends Base<Data> {
     // Validation reads the lookup, and only runs on an edit.
     this.edit({});
     if (this.variantLimitLeft < 0) return super.submit(reportValidity);
+    // The re-makes can leave no room for the new combinations the merchant saw, which then show
+    // the too-many note instead; saving without them, behind the confirmation, would hide that.
+    if (shown && !this.__newCombinationsBy(this.form).list.length) return;
     if (this.errors.includes('options:v8n_confirm_delete')) {
       return void this.__askToDelete(opener);
     }
