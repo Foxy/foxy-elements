@@ -26,6 +26,7 @@ export class InternalAsyncListControl extends InternalEditableControl {
       hideDeleteButton: { type: Boolean, attribute: 'hide-delete-button' },
       hideCreateButton: { type: Boolean, attribute: 'hide-create-button' },
       createIcon: { type: Boolean, attribute: 'create-icon' },
+      createHandler: { attribute: false },
       createPageHref: { attribute: 'create-page-href' },
       getPageHref: { attribute: false },
       related: { type: Array },
@@ -117,6 +118,12 @@ export class InternalAsyncListControl extends InternalEditableControl {
 
   /** Puts a plus after the Create button's text, such as "Add a tag +". */
   createIcon = false;
+
+  /**
+   * If set, the Create button calls this with itself instead of opening the form dialog,
+   * and shows even without a `form`. For a list whose items are made by something other than its form.
+   */
+  createHandler: ((opener: HTMLElement) => void) | null = null;
 
   /** If set, renders list items as <a> tags. */
   getPageHref: ((itemHref: string, item: unknown) => string | null) | null = null;
@@ -547,7 +554,7 @@ export class InternalAsyncListControl extends InternalEditableControl {
           `
         : '',
 
-      (!this.form && !this.createPageHref) ||
+      (!this.form && !this.createPageHref && !this.createHandler) ||
       this.readonly ||
       this.hideCreateButton ||
       this.__isSelecting
@@ -574,8 +581,10 @@ export class InternalAsyncListControl extends InternalEditableControl {
                 evt.preventDefault();
                 evt.stopPropagation();
 
-                const dialog = this.__dialog;
                 const button = evt.currentTarget as HTMLButtonElement;
+                if (this.createHandler) return this.createHandler(button);
+
+                const dialog = this.__dialog;
 
                 dialog.header = 'header_create';
                 dialog.href = '';

@@ -145,6 +145,13 @@ describe('InternalAsyncListControl', () => {
     });
   });
 
+  it('has a reactive property "createHandler"', () => {
+    expect(new Control()).to.have.property('createHandler', null);
+    expect(Control).to.have.deep.nested.property('properties.createHandler', {
+      attribute: false,
+    });
+  });
+
   it('has a reactive property "createIcon"', () => {
     expect(new Control()).to.have.property('createIcon', false);
     expect(Control).to.have.deep.nested.property('properties.createIcon', {
@@ -987,6 +994,25 @@ describe('InternalAsyncListControl', () => {
       const icon = button.querySelector('[data-testid="create-icon"]');
       expect(icon).to.exist;
       expect(button.lastElementChild, 'after the words').to.equal(icon);
+    });
+
+    it(`hands the Create button to .createHandler instead of opening the dialog in ${layoutLabel} layout`, async () => {
+      const control = await fixture<Control>(html`
+        <foxy-internal-async-list-control layout=${ifDefined(layout)}>
+        </foxy-internal-async-list-control>
+      `);
+
+      control.item = 'foxy-attribute-card';
+      const handler = stub();
+      control.createHandler = handler;
+
+      const label = (await getByKey(control, 'create_button_text'))!;
+      const button = label.closest('foxy-internal-button')!;
+
+      button.click();
+
+      expect(handler).to.have.been.calledOnceWithExactly(button);
+      expect(await getByTag(control, 'foxy-form-dialog')).to.not.exist;
     });
 
     it(`renders Create link when .createPageHref is defined in ${layoutLabel} layout`, async () => {
