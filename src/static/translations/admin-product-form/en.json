@@ -999,7 +999,6 @@
         "variants_in_plural": "{{count}} variants in stock",
         "variant_count": "{{count}} variant",
         "variant_count_plural": "{{count}} variants",
-        "copy_button_text": "Copy SKU",
         "delete_button_text": "Delete"
       }
     },
@@ -1057,7 +1056,6 @@
         "variants_in_plural": "{{count}} variants in stock",
         "variant_count": "{{count}} variant",
         "variant_count_plural": "{{count}} variants",
-        "copy_button_text": "Copy SKU",
         "delete_button_text": "Delete"
       }
     },
@@ -1177,7 +1175,6 @@
         "variants_in_plural": "{{count}} variants in stock",
         "variant_count": "{{count}} variant",
         "variant_count_plural": "{{count}} variants",
-        "copy_button_text": "Copy SKU",
         "dont_make": "Don't make"
       },
       "dont_make_bulk_action_caption_idle": "Don't make ({{ count }})",
