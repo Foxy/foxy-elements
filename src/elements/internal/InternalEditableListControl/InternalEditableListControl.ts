@@ -247,6 +247,9 @@ export class InternalEditableListControl extends InternalEditableControl {
                             if (to < 0 || to >= this._value.length) return;
 
                             moveItem(index, to);
+                            // Setting the value doesn't re-render this control by itself, and the
+                            // handle to focus must already be at its new position.
+                            this.requestUpdate();
                             await this.updateComplete;
                             const handles =
                               this.renderRoot.querySelectorAll<HTMLElement>(
