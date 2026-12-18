@@ -119,6 +119,22 @@ describe('InternalCheckboxGroupControl', () => {
     });
   });
 
+  it('renders "rawLabel" as plain text, and "label" through foxy-i18n', async () => {
+    const layout = html`<test-internal-checkbox-group-control></test-internal-checkbox-group-control>`;
+    const control = await fixture<TestControl>(layout);
+    control.options = [
+      { rawLabel: 'Black', value: 'black' },
+      { label: 'Foo', value: 'foo' },
+    ];
+    await control.requestUpdate();
+
+    const [raw, keyed] = Array.from(control.renderRoot.querySelectorAll('vaadin-checkbox'));
+    expect(raw.textContent?.trim()).to.equal('Black');
+    expect(raw.querySelector('foxy-i18n')).to.not.exist;
+    expect(raw).to.have.property('value', 'black');
+    expect(keyed.querySelector('foxy-i18n')).to.have.property('key', 'Foo');
+  });
+
   it('sets "errorMessage" on vaadin-checkbox-group from "_errorMessage" on itself', async () => {
     const layout = html`<test-internal-checkbox-group-control></test-internal-checkbox-group-control>`;
     const control = await fixture<TestControl>(layout);
