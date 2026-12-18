@@ -3899,25 +3899,6 @@ describe('AdminProductForm', () => {
       expect(element.errors).to.include('option-values:color:v8n_required');
     });
 
-    it("opens a parent's variants in their own form, which knows the parent", async () => {
-      const { element } = await load(1);
-      const dialog = byTestId(element.renderRoot, 'variant-dialog')[0] as HTMLElement & {
-        form: string;
-        wide: boolean;
-        props: Record<string, unknown>;
-      };
-      expect(dialog.localName).to.equal('foxy-form-dialog');
-      expect(dialog).to.have.attribute('infer', 'variant-dialog');
-      expect(dialog.form).to.equal('foxy-admin-product-form');
-      expect(dialog.wide).to.be.true;
-      expect(dialog.props['.parentProduct']).to.equal(element.data);
-      expect(dialog.props['.itemCategories']).to.equal(element.itemCategories);
-      expect(dialog.props['.currencyCode']).to.equal(element.currencyCode);
-      expect(dialog.props.ns, "reads this form's text, not a copy of it").to.equal(
-        'admin-product-form'
-      );
-    });
-
     it('resets everything a variant changes from its parent from the header, keeping its own additions', async () => {
       const { element } = await load(2);
       const button = () =>
@@ -4369,41 +4350,39 @@ describe('AdminProductForm', () => {
       expect(element.renderRoot.querySelector('[infer="low-stock-alert"]')).to.not.exist;
     });
 
-    it("shows a parent's options, then its combinations once it has options, in one Variants section", async () => {
+    it("shows a parent's options, then the variants to make, in one Variants section", async () => {
       const { element } = await load(1);
       const section = element.renderRoot.querySelector('[data-testid="section-variants"]')!;
       const options = section.querySelector('foxy-internal-admin-product-form-options-control')!;
-      const combinations = section.querySelector<LitElement>(
-        'foxy-internal-admin-product-form-combinations-control'
-      );
       expect(options).to.exist;
-      expect(combinations).to.exist;
-      expect(section.querySelector('[data-testid="variant-dialog"]')).to.exist;
-      // The summary line heads the section, then the options, then the combinations in a box of their own.
+      expect(section.querySelector('[data-testid="variant-dialog"]')).to.not.exist;
+      // The summary line heads the section, then the options.
       const summary = section.querySelector('[data-testid="variants-summary"]');
       expect(section.firstElementChild).to.equal(summary ?? options);
       if (summary) expect(summary.nextElementSibling).to.equal(options);
-      expect(options.compareDocumentPosition(combinations!) & Node.DOCUMENT_POSITION_FOLLOWING).to
-        .be.ok;
-      await combinations!.requestUpdate();
-      const box = combinations!.renderRoot.querySelector(
-        '[data-testid="combinations-box"]'
-      ) as HTMLElement & { label: string };
-      expect(box.localName).to.equal('foxy-internal-summary-control');
-      expect(box.label, 'labelled inside its row instead').to.equal('');
-      expect(box.querySelector('[data-testid="combinations"]')).to.exist;
-      expect(box.querySelector('[data-testid="combinations-label"]')).to.include.text('label');
       expect(
         element.renderRoot.querySelectorAll('foxy-internal-admin-product-form-options-control')
       ).to.have.length(1);
       expect(element.renderRoot.querySelector('[data-testid="section-options"]')).to.not.exist;
 
+      const [color, size] = element.form.definition!.options!;
+      element.edit({
+        definition: {
+          ...element.form.definition,
+          options: [color, { ...size, values: [...size.values, { value: '3XL' }] }],
+        },
+      });
+      await element.requestUpdate();
+      const pending = section.querySelector('[data-testid="pending-list"]')!;
+      expect(pending).to.exist;
+      expect(options.compareDocumentPosition(pending) & Node.DOCUMENT_POSITION_FOLLOWING).to.be.ok;
+
       const plain = (await load(0)).element;
       const plainSection = plain.renderRoot.querySelector('[data-testid="section-variants"]')!;
       expect(plainSection.querySelector('foxy-internal-admin-product-form-options-control')).to
         .exist;
-      expect(plainSection.querySelector('foxy-internal-admin-product-form-combinations-control')).to
-        .not.exist;
+      expect(plainSection.querySelector('[data-testid="pending-list"]')).to.not.exist;
+      expect(plainSection.querySelector('[data-testid="make-new"]')).to.not.exist;
 
       for (const id of [2, 4]) {
         const other = (await load(id)).element;
@@ -5274,7 +5253,11 @@ describe('AdminProductForm', () => {
         });
         await save(element);
 
-        expect(sent.map(line)).to.deep.equal(['PATCH /hapi/products/1', 'POST /hapi/products']);
+        // Natural M, and Black in each size.
+        expect(sent.map(line)).to.deep.equal([
+          'PATCH /hapi/products/1',
+          ...Array(5).fill('POST /hapi/products'),
+        ]);
         // Counts ask for 1 at a time; the list, 20.
         expect(reads.filter(url => Number(url.searchParams.get('limit') ?? 20) > 20)).to.be.empty;
       });
@@ -5760,35 +5743,6 @@ describe('AdminProductForm', () => {
         expect((await sent[0].json()).sku).to.equal('TSHIRT/M/NAT');
       });
 
-      it('makes ticked combinations on a new product in the save that creates it', async () => {
-        const router = createRouter();
-        const element = await fixture<AdminProductForm>(html`
-          <foxy-admin-product-form
-            parent="https://demo.api/hapi/products"
-            @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
-          >
-          </foxy-admin-product-form>
-        `);
-        const sent = record(element);
-        const options = [{ name: 'color', values: [{ value: 'Red' }, { value: 'Blue' }] }];
-        element.edit({ sku: 'MUG', definition: { name: 'Mug', options } });
-        element.tickCombination({ color: 'Red' });
-        expect(element.pendingCombinations).to.have.length(1);
-
-        element.submit();
-        await waitUntil(() => element.in({ idle: 'snapshot' }) && !element.combinationsSaving, '', {
-          timeout: 5000,
-        });
-
-        expect(sent.map(line)).to.deep.equal(['POST /hapi/products', 'POST /hapi/products']);
-        const id = Number(new URL(element.href).pathname.split('/').pop());
-        expect(new URL(sent[1].url).searchParams.get('inherit_from_id')).to.equal(String(id));
-        const sku = skuForCombination(defaultSkuPattern(options), 'MUG', options, { color: 'Red' });
-        expect((await sent[1].json()).sku).to.equal(sku);
-        expect((await variantsOf(router, id)).map(v => v.sku)).to.deep.equal([sku]);
-        expect(element.pendingCombinations).to.be.empty;
-      });
-
       it("keeps a combination it couldn't make pending, and makes only that on the next save", async () => {
         const { element, router } = await load(1);
         let failing = true;
@@ -5951,192 +5905,6 @@ describe('AdminProductForm', () => {
           expect(element.hasChanges).to.be.false;
         }
       });
-    });
-
-    describe('combinations control', () => {
-      const naturalM = { color: 'Natural', size: 'M' };
-      const blueS = { color: 'Blue', size: 'S' };
-      const optionsOf = (element: AdminProductForm) => element.form.definition!.options!;
-      const material = {
-        name: 'material',
-        label: 'Material',
-        values: [{ value: 'Cotton' }, { value: 'Linen' }],
-      };
-
-      async function mount(element: AdminProductForm) {
-        const ctrl = await fixture<Control>(html`
-          <foxy-internal-admin-product-form-combinations-control
-            infer="combinations"
-            .nucleon=${element}
-          >
-          </foxy-internal-admin-product-form-combinations-control>
-        `);
-        await ctrl.updateComplete;
-        return ctrl;
-      }
-
-      async function rerender(ctrl: Control) {
-        await ctrl.requestUpdate();
-        await ctrl.updateComplete;
-      }
-
-      /** Tests run without translations, so show the options each string is given. */
-      const showOptions = (ctrl: Control) =>
-        Object.defineProperty(ctrl, 't', {
-          configurable: true,
-          value: (key: string, options?: unknown) =>
-            options ? key + JSON.stringify(options) : key,
-        });
-
-      const chips = (ctrl: Control) =>
-        byTestId(ctrl.renderRoot, 'combination') as HTMLButtonElement[];
-      const chip = (ctrl: Control, values: Record<string, string>) =>
-        chips(ctrl).find(c => c.dataset.key === combinationKey(values))!;
-
-      function listen(ctrl: Control, type: string) {
-        const events: CustomEvent[] = [];
-        ctrl.addEventListener(type, evt => events.push(evt as CustomEvent));
-        return events;
-      }
-
-      it('draws nothing without options', async () => {
-        const { element } = await load(0);
-        const ctrl = await mount(element);
-        for (const id of ['combinations', 'combination']) {
-          expect(byTestId(ctrl.renderRoot, id), id).to.be.empty;
-        }
-      });
-
-      it('shows every combination as a chip in one plain list', async () => {
-        const { element } = await load(1);
-        const ctrl = await mount(element);
-        const root = ctrl.renderRoot;
-        const list = byTestId(root, 'combinations')[0];
-
-        // One list of chips, inside the box the control draws.
-        expect(list.localName).to.equal('div');
-        expect(list.querySelectorAll('.pd-chips')).to.have.length(1);
-        expect(chips(ctrl)).to.have.length(12);
-        expect(chips(ctrl)[0].textContent!.replace(/\s+/g, ' ').trim()).to.match(/^Blue, S\b/);
-        expect(chips(ctrl)[11].textContent!.replace(/\s+/g, ' ').trim()).to.match(/^Natural/);
-
-        expect(chip(ctrl, naturalM).dataset.state).to.equal('off');
-        expect(chip(ctrl, naturalM).getAttribute('aria-pressed')).to.equal('false');
-
-        // Thin borders, as everywhere in the form.
-        const check = byTestId(chip(ctrl, naturalM), 'combination-check')[0];
-        expect(getComputedStyle(chip(ctrl, naturalM).parentElement!).borderTopWidth).to.equal(
-          '1px'
-        );
-        expect(getComputedStyle(check).borderTopWidth).to.equal('1px');
-        // No weight over medium, a ticked one's included.
-        element.tickCombination(naturalM);
-        await rerender(ctrl);
-        expect(getComputedStyle(chip(ctrl, naturalM).parentElement!).fontWeight).to.equal('500');
-      });
-
-      it('names all three values on each chip with three options', async () => {
-        const { element } = await load(1);
-        element.edit({
-          definition: { ...element.form.definition, options: [material, ...optionsOf(element)] },
-        });
-        const ctrl = await mount(element);
-
-        expect(chips(ctrl)).to.have.length(24);
-        const cottonBlueS = chip(ctrl, { material: 'Cotton', ...blueS });
-        expect(cottonBlueS.textContent!.replace(/\s+/g, ' ')).to.contain('Cotton, Blue, S');
-      });
-
-      it('ticks and unticks combinations from their chips', async () => {
-        const { element } = await load(1);
-        const ctrl = await mount(element);
-
-        chip(ctrl, naturalM).click();
-        await rerender(ctrl);
-        expect(element.pendingCombinations).to.deep.equal([{ values: naturalM }]);
-        expect(chip(ctrl, naturalM).dataset.state).to.equal('new');
-        expect(chip(ctrl, naturalM).getAttribute('aria-pressed')).to.equal('true');
-        // One to make on save looks like a sold one.
-        expect(chip(ctrl, naturalM).parentElement).to.have.class('pd-chip-sold');
-        expect(chip(ctrl, naturalM).textContent).to.not.contain('+');
-        expect(byTestId(chip(ctrl, naturalM), 'combination-check')[0].dataset.checked).to.equal(
-          'true'
-        );
-
-        chip(ctrl, naturalM).click();
-        await rerender(ctrl);
-        expect(element.pendingCombinations).to.be.empty;
-        expect(chip(ctrl, naturalM).dataset.state).to.equal('off');
-        expect(byTestId(ctrl.renderRoot, 'combination-undo')).to.be.empty;
-      });
-
-      it("asks to make a new chip's variant now, from its edit button", async () => {
-        const { element } = await load(1);
-        const ctrl = await mount(element);
-        const made = listen(ctrl, 'combinations-make-variant');
-        const editOf = (values: Record<string, string>) =>
-          byTestId(chip(ctrl, values).parentElement!, 'combination-edit');
-
-        expect(editOf(naturalM), 'not ticked').to.be.empty;
-        element.tickCombination(naturalM);
-        await rerender(ctrl);
-        const make = editOf(naturalM)[0];
-        expect(make).to.have.attribute('aria-haspopup', 'dialog');
-        make.click();
-        expect(made).to.have.length(1);
-        expect(made[0].bubbles && made[0].composed).to.be.true;
-        expect(made[0].detail).to.deep.equal({ values: naturalM, opener: make });
-
-        // A value added since the last save isn't on the product yet, so a variant can't take it.
-        const [color, size] = optionsOf(element);
-        element.edit({
-          definition: {
-            ...element.form.definition,
-            options: [color, { ...size, values: [...size.values, { value: '3XL' }] }],
-          },
-        });
-        const blue3XL = { color: 'Blue', size: '3XL' };
-        element.tickCombination(blue3XL);
-        await rerender(ctrl);
-        expect(chip(ctrl, blue3XL).dataset.state).to.equal('new');
-        expect(editOf(blue3XL)).to.be.empty;
-      });
-
-      describe('in the form', () => {
-        type VariantDialog = HTMLElement & {
-          open: boolean;
-          href: string;
-          header: string;
-          renderRoot: ShadowRoot;
-        };
-
-        const ownControl = async (element: AdminProductForm) =>
-          (await control(element, 'foxy-internal-admin-product-form-combinations-control'))!;
-        const variantDialog = (element: AdminProductForm) =>
-          byTestId(element.renderRoot, 'variant-dialog')[0] as VariantDialog;
-
-        it("makes a new chip's variant now in the variant dialog, filled in as the save would", async () => {
-          const { element } = await load(1);
-          const ctrl = await ownControl(element);
-          element.tickCombination(naturalM);
-          await rerender(ctrl);
-
-          byTestId(chip(ctrl, naturalM).parentElement!, 'combination-edit')[0].click();
-          const dialog = variantDialog(element) as VariantDialog & { parent: string };
-          await waitUntil(() => dialog.open, '', { timeout: 5000 });
-          expect(dialog.href).to.equal('');
-          expect(dialog.header).to.equal('header_create');
-          expect(dialog.parent).to.equal(element.data!._links['fx:product_variants'].href);
-
-          const form = dialog.renderRoot.querySelector('#form') as AdminProductForm;
-          await waitUntil(() => !!form?.form.sku, '', { timeout: 5000 });
-          const options = optionsOf(element);
-          const sku = skuForCombination(defaultSkuPattern(options), 'TSHIRT', options, naturalM);
-          expect(form.form.sku).to.equal(sku);
-          expect(form.form.option_values).to.deep.equal(naturalM);
-          expect(element.pendingCombinations, 'still ticked until made').to.have.length(1);
-        });
-      });
 
       it('keeps a tick whose variant is made elsewhere, and reads the product again', async () => {
         const { element, router } = await load(1);
@@ -6157,22 +5925,6 @@ describe('AdminProductForm', () => {
         await waitUntil(() => element.data!.variant_count === 3, '', { timeout: 5000 });
         // The API refuses the duplicate on save, which the form takes as made.
         expect(element.pendingCombinations).to.have.length(1);
-      });
-
-      it('disables not-sold chips at the variant limit', async () => {
-        const { element } = await load(1);
-        let left = 1;
-        Object.defineProperty(element, 'variantLimitLeft', { configurable: true, get: () => left });
-        const ctrl = await mount(element);
-        expect(byTestId(ctrl.renderRoot, 'combinations-limit')).to.be.empty;
-        expect(chip(ctrl, naturalM).disabled).to.be.false;
-
-        left = 0;
-        await rerender(ctrl);
-        const off = chips(ctrl).filter(c => c.dataset.state === 'off');
-        expect(off).to.not.be.empty;
-        expect(off.every(c => c.disabled)).to.be.true;
-        expect(byTestId(ctrl.renderRoot, 'combinations-limit')).to.have.length(1);
       });
 
       it('edits the SKU pattern in the options box, showing only what is wrong with it', async () => {
@@ -6202,63 +5954,403 @@ describe('AdminProductForm', () => {
         expect(error().textContent).to.contain('v8n_pattern_ambiguous');
       });
 
-      it('names what the last save failed to do, and warns while carried fields wait', async () => {
-        const { element, router } = await load(1);
-        const ctrl = await mount(element);
-        showOptions(ctrl);
-        await rerender(ctrl);
-        const root = ctrl.renderRoot;
-        expect(byTestId(root, 'combinations-failed')).to.be.empty;
+      describe('new on save', () => {
+        type Row = HTMLElement & { data: Data | null };
+        type List = HTMLElement & {
+          renderRoot: ShadowRoot;
+          limit: number;
+          bulkActions: { name: string; onClick: (selection: Data[]) => Promise<void> }[];
+        };
+        type Switch = HTMLElement & {
+          getValue: () => boolean;
+          setValue: (on: boolean) => void;
+        };
 
-        element.failedCombinations = ['Natural (undyed), L'];
-        element.failedDeletions = ['TSHIRT-RED-L'];
-        await rerender(ctrl);
-        expect(byTestId(root, 'combinations-failed')[0].textContent).to.contain(
-          '"list":"Natural (undyed), L; TSHIRT-RED-L"'
-        );
+        const pendingList = (element: AdminProductForm) =>
+          element.renderRoot.querySelector<List>('[data-testid="pending-list"]');
+        const makeNew = (element: AdminProductForm) =>
+          element.renderRoot.querySelector<Switch>('[data-testid="make-new"]');
+        const pageOf = (list: List) =>
+          list.renderRoot.querySelector('foxy-collection-page') as HTMLElement & {
+            renderRoot: ShadowRoot;
+            data: { total_items: number; _links: { next: { href: string } } } | null;
+          };
+        const rowsOf = (list: List | null) =>
+          Array.from(
+            (list && pageOf(list)?.renderRoot.querySelectorAll<Row>('foxy-admin-product-card')) ??
+              []
+          ).filter(row => row.data);
 
-        expect(byTestId(root, 'combinations-carry-warning')).to.be.empty;
-        const body = JSON.stringify({ definition: { price: '30.00' } });
-        const blue = new Request('https://demo.api/hapi/products/2', { method: 'PATCH', body });
-        await router.handleRequest(blue)?.handlerPromise;
-        element.edit({
-          definition: { ...element.form.definition, options: [...optionsOf(element), material] },
+        /** Waits for the pending list to show `count` rows. */
+        async function rows(element: AdminProductForm, count: number) {
+          await element.requestUpdate();
+          await waitUntil(() => rowsOf(pendingList(element)).length === count, `${count} rows`, {
+            timeout: 5000,
+          });
+          return rowsOf(pendingList(element));
+        }
+
+        const addValues = (element: AdminProductForm, name: string, ...values: string[]) =>
+          element.edit({
+            definition: {
+              ...element.form.definition,
+              options: optionsOf(element).map(o =>
+                o.name === name
+                  ? { ...o, values: [...o.values, ...values.map(value => ({ value }))] }
+                  : o
+              ),
+            },
+          });
+
+        const in3XL = (color: string) => ({ color, size: '3XL' });
+
+        it('makes the new combinations of an added value by default', async () => {
+          const { element } = await load(1);
+          expect(pendingList(element)).to.not.exist;
+
+          addValues(element, 'size', '3XL');
+          expect(element.pendingCombinations).to.deep.equal(
+            ['Blue', 'Red', 'Natural'].map(color => ({ values: in3XL(color) }))
+          );
+
+          const listed = await rows(element, 3);
+          const list = pendingList(element)!;
+          expect(list).to.have.attribute('infer', 'pending-list');
+          expect(list).to.have.attribute('first', 'foxy://admin-product-form/pending');
+          expect(list).to.have.attribute('item', 'foxy-admin-product-card');
+          expect(list).to.have.attribute('hide-create-button');
+          expect(list).to.not.have.attribute('form');
+          expect(list.limit).to.equal(20);
+
+          const options = optionsOf(element);
+          const blue = in3XL('Blue');
+          const row = listed[0].data!;
+          expect(row._links.self.href).to.equal(
+            `foxy://admin-product-form/pending/${encodeURIComponent(combinationKey(blue))}`
+          );
+          expect(row.sku).to.equal(
+            skuForCombination(defaultSkuPattern(options), 'TSHIRT', options, blue)
+          );
+          expect(row.option_values).to.deep.equal(blue);
+          expect(row.definition.name).to.equal('Foxy Tee');
+          expect(row.definition.images).to.deep.equal([element.form.definition!.images![0]]);
+
+          element.skuPattern = '{parent}/{size}/{color}';
+          await element.requestUpdate();
+          await waitUntil(
+            () => rowsOf(pendingList(element))[0]?.data?.sku === 'TSHIRT/3XL/BLU',
+            'rows follow the pattern',
+            { timeout: 5000 }
+          );
         });
-        // What they carry is known once Save looks them up.
-        element.submit();
-        await asked(element);
-        await rerender(ctrl);
-        expect(byTestId(root, 'combinations-carry-warning')).to.have.length(1);
-      });
 
-      it('disables every chip and action while the save makes combinations', async () => {
-        const { element } = await load(1);
-        const ctrl = await mount(element);
-        let release: () => void = () => undefined;
-        const held = new Promise<void>(resolve => (release = resolve));
-        element.addEventListener(
-          'fetch',
-          evt => {
-            const { request } = evt as FetchEvent;
-            if (request.method !== 'POST') return;
-            (evt as FetchEvent).respondWith(held.then(() => new Response('{}', { status: 500 })));
-          },
-          { capture: true }
-        );
+        it('makes none when the switch is off, and makes them again when on', async () => {
+          const { element } = await load(1);
+          addValues(element, 'size', '3XL');
+          await element.requestUpdate();
+          expect(makeNew(element)!.getValue()).to.be.true;
 
-        element.tickCombination(naturalM);
-        element.submit();
+          makeNew(element)!.setValue(false);
+          await element.requestUpdate();
+          expect(element.pendingCombinations).to.be.empty;
+          expect(pendingList(element)).to.not.exist;
+          expect(makeNew(element)!.getValue()).to.be.false;
+          expect(element.hasChanges, 'the value is still added').to.be.true;
 
-        // The form tells its controls when the save starts.
-        await waitUntil(() => chips(ctrl).every(c => c.disabled), '', { timeout: 5000 });
-        expect(element.in('busy'), 'saved as an edit').to.be.true;
-        const root = ctrl.renderRoot;
-        const actions = byTestId(root, 'combination-edit');
-        expect(actions).to.not.be.empty;
-        expect(actions.every(a => a.hasAttribute('disabled'))).to.be.true;
+          makeNew(element)!.setValue(true);
+          await element.requestUpdate();
+          expect(element.pendingCombinations).to.have.length(3);
+          await rows(element, 3);
+        });
 
-        release();
-        await waitUntil(() => !element.combinationsSaving, '', { timeout: 5000 });
+        it('turns the switch back on after undo', async () => {
+          const { element } = await load(1);
+          addValues(element, 'size', '3XL');
+          await element.requestUpdate();
+          makeNew(element)!.setValue(false);
+          element.undo();
+          addValues(element, 'size', '3XL');
+          await element.requestUpdate();
+          expect(makeNew(element)!.getValue()).to.be.true;
+          expect(element.pendingCombinations).to.have.length(3);
+        });
+
+        it('hides the switch when nothing new would be made', async () => {
+          const { element } = await load(1);
+          const [color, size] = optionsOf(element);
+          const edits = [
+            { name: 'Foxy Tee 2' },
+            { options: [color, { ...size, label: 'Fit' }] },
+            // A rename re-makes the variants of the old value instead.
+            {
+              options: [
+                {
+                  ...color,
+                  values: color.values.map(v =>
+                    v.value === 'Red' ? { ...v, value: 'Crimson' } : v
+                  ),
+                },
+                size,
+              ],
+            },
+            { options: [{ ...color, values: color.values.filter(v => v.value !== 'Red') }, size] },
+            {
+              options: [
+                {
+                  ...color,
+                  values: color.values.map(v => ({ ...v, value: v.value.toUpperCase() })),
+                },
+                size,
+              ],
+            },
+          ];
+
+          for (const edit of edits) {
+            element.edit({ definition: { ...element.data!.definition, ...edit } });
+            await element.requestUpdate();
+            expect(makeNew(element), JSON.stringify(edit)).to.not.exist;
+            expect(byTestId(element.renderRoot, 'make-new-too-many')).to.be.empty;
+            expect(element.pendingCombinations).to.be.empty;
+          }
+        });
+
+        it("doesn't build combinations that can't fit", async () => {
+          const router = createRouter();
+          const element = await fixture<AdminProductForm>(html`
+            <foxy-admin-product-form
+              parent="https://demo.api/hapi/products"
+              @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
+            >
+            </foxy-admin-product-form>
+          `);
+          // Tests run without translations, so show the options each string is given.
+          Object.defineProperty(element, 't', {
+            value: (key: string, options?: unknown) => key + JSON.stringify(options ?? {}),
+          });
+          const options = ['a', 'b', 'c'].map(name => ({
+            name,
+            values: Array.from({ length: 100 }, (_, i) => ({ value: `${name}${i + 1}` })),
+          }));
+
+          const started = performance.now();
+          element.edit({ sku: 'BIG', definition: { name: 'Big', options } });
+          await element.requestUpdate();
+          const took = performance.now() - started;
+
+          expect(makeNew(element)).to.not.exist;
+          const note = byTestId(element.renderRoot, 'make-new-too-many');
+          expect(note).to.have.length(1);
+          expect(note[0].textContent).to.contain('"count":1000000');
+          expect(note[0].textContent).to.contain('"left":250');
+          expect(element.pendingCombinations).to.be.empty;
+          expect(pendingList(element)).to.not.exist;
+          expect(took).to.be.below(500);
+        });
+
+        it('makes every combination of a new product when they fit', async () => {
+          const router = createRouter();
+          const element = await fixture<AdminProductForm>(html`
+            <foxy-admin-product-form
+              parent="https://demo.api/hapi/products"
+              @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
+            >
+            </foxy-admin-product-form>
+          `);
+          const options = [
+            { name: 'color', values: [{ value: 'Red' }, { value: 'Blue' }] },
+            { name: 'size', values: [{ value: 'S' }, { value: 'M' }, { value: 'L' }] },
+          ];
+          element.edit({ sku: 'MUG', definition: { name: 'Mug', options } });
+          await element.requestUpdate();
+          expect(makeNew(element)).to.exist;
+          expect(element.pendingCombinations).to.have.length(6);
+        });
+
+        it('remembers "don\'t make" until the value changes', async () => {
+          const { element } = await load(1);
+          addValues(element, 'size', '3XL');
+          const listed = await rows(element, 3);
+
+          const swipe = listed[0].closest('foxy-swipe-actions')!;
+          const action = swipe.querySelector<HTMLElement>('[data-testclass="action"]')!;
+          expect(action.querySelector('foxy-i18n')).to.have.attribute('key', 'dont_make');
+          action.click();
+          expect(element.pendingCombinations.map(p => p.values.color)).to.deep.equal([
+            'Red',
+            'Natural',
+          ]);
+          const left = await rows(element, 2);
+
+          const list = pendingList(element)!;
+          expect(list.bulkActions.map(a => a.name)).to.deep.equal(['dont_make']);
+          await list.bulkActions[0].onClick([left[0].data!]);
+          expect(element.pendingCombinations).to.deep.equal([{ values: in3XL('Natural') }]);
+
+          makeNew(element)!.setValue(false);
+          makeNew(element)!.setValue(true);
+          expect(element.pendingCombinations, 'not back on a toggle').to.have.length(1);
+
+          addValues(element, 'color', 'Black');
+          expect(element.pendingCombinations, 'Black in 5 sizes, Natural in 3XL').to.have.length(6);
+
+          const renamed = optionsOf(element).map(o =>
+            o.name === 'size'
+              ? { ...o, values: o.values.map(v => (v.value === '3XL' ? { value: 'XXXL' } : v)) }
+              : o
+          );
+          element.edit({ definition: { ...element.form.definition, options: renamed } });
+          expect(element.pendingCombinations, 'back once 3XL changes').to.have.length(8);
+        });
+
+        it('makes a declined combination again when it is added one by one', async () => {
+          const { element } = await load(1);
+          addValues(element, 'size', '3XL');
+          element.untickCombination(in3XL('Blue'));
+          await element.requestUpdate();
+          makeNew(element)!.setValue(false);
+          element.tickCombination(in3XL('Blue'));
+          expect(element.pendingCombinations).to.deep.equal([{ values: in3XL('Blue') }]);
+        });
+
+        it('takes options that have no values yet, or a value not typed in', async () => {
+          const { element } = await load(1);
+          const [color, size] = optionsOf(element);
+          const edits = [
+            [color, size, { name: 'fit' }],
+            [color, { ...size, values: [...size.values, {}] }],
+          ] as unknown as NonNullable<Data['definition']['options']>[];
+
+          for (const options of edits) {
+            element.edit({ definition: { ...element.form.definition, options } });
+            await element.requestUpdate();
+            expect(element.pendingCombinations).to.be.empty;
+          }
+        });
+
+        it('pages the pending list 20 at a time', async () => {
+          const { element } = await load(1);
+          addValues(element, 'size', ...Array.from({ length: 15 }, (_, i) => `${i + 3}XL`));
+          expect(element.pendingCombinations).to.have.length(45);
+
+          await rows(element, 20);
+          const page = pageOf(pendingList(element)!);
+          expect(page.data!.total_items).to.equal(45);
+          expect(new URL(page.data!._links.next.href).searchParams.get('offset')).to.equal('20');
+
+          const pagination = pendingList(element)!.renderRoot.querySelector('foxy-pagination') as
+            | (HTMLElement & { renderRoot: ShadowRoot })
+            | null;
+          const buttons = Array.from(
+            pagination!.renderRoot.querySelectorAll<HTMLElement>('foxy-internal-button')
+          );
+          const last = buttons.find(b => b.querySelector('[key="last"]'))!;
+          last.click();
+          await rows(element, 5);
+        });
+
+        it('counts pending as an unsaved change', async () => {
+          const { element } = await load(1);
+          expect(element.hasChanges).to.be.false;
+          element.tickCombination(naturalM);
+          expect(element.hasChanges).to.be.true;
+          element.untickCombination(naturalM);
+          expect(element.hasChanges).to.be.false;
+
+          addValues(element, 'size', '3XL');
+          expect(element.pendingCombinations).to.have.length(3);
+          expect(element.hasChanges).to.be.true;
+        });
+
+        it('saves pending combinations on a new product', async () => {
+          const router = createRouter();
+          const element = await fixture<AdminProductForm>(html`
+            <foxy-admin-product-form
+              parent="https://demo.api/hapi/products"
+              @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
+            >
+            </foxy-admin-product-form>
+          `);
+          const sent = record(element);
+          const options = [{ name: 'color', values: [{ value: 'Red' }, { value: 'Blue' }] }];
+          element.edit({ sku: 'MUG', definition: { name: 'Mug', options } });
+          expect(element.pendingCombinations).to.have.length(2);
+
+          element.submit();
+          await waitUntil(
+            () => element.in({ idle: 'snapshot' }) && !element.combinationsSaving,
+            '',
+            {
+              timeout: 5000,
+            }
+          );
+
+          expect(sent.map(line)).to.deep.equal(Array(3).fill('POST /hapi/products'));
+          const id = Number(new URL(element.href).pathname.split('/').pop());
+          expect(new URL(sent[1].url).searchParams.get('inherit_from_id')).to.equal(String(id));
+          const skus = ['Red', 'Blue'].map(color =>
+            skuForCombination(defaultSkuPattern(options), 'MUG', options, { color })
+          );
+          expect((await variantsOf(router, id)).map(v => v.sku).sort()).to.deep.equal(skus.sort());
+          expect(element.pendingCombinations).to.be.empty;
+        });
+
+        it('makes added values of a saved product on save', async () => {
+          const { element, router } = await load(1);
+          const sent = record(element);
+          addValues(element, 'size', '3XL');
+          await save(element);
+
+          expect(sent.map(line)).to.deep.equal([
+            'PATCH /hapi/products/1',
+            ...Array(3).fill('POST /hapi/products'),
+          ]);
+          expect(await variantsOf(router)).to.have.length(5);
+          expect(element.pendingCombinations).to.be.empty;
+          await element.updateComplete;
+          expect(element.in({ idle: { snapshot: 'clean' } })).to.be.true;
+        });
+
+        it('says when the product is at the variant limit', async () => {
+          const { element } = await load(1);
+          let left = 1;
+          Object.defineProperty(element, 'variantLimitLeft', {
+            configurable: true,
+            get: () => left,
+          });
+          await element.requestUpdate();
+          expect(byTestId(element.renderRoot, 'pending-limit')).to.be.empty;
+
+          left = 0;
+          await element.requestUpdate();
+          expect(byTestId(element.renderRoot, 'pending-limit')).to.have.length(1);
+        });
+
+        it('names what the last save failed to do, and warns while carried fields wait', async () => {
+          const { element, router } = await load(1);
+          Object.defineProperty(element, 't', {
+            value: (key: string, options?: unknown) => key + JSON.stringify(options ?? {}),
+          });
+          await element.requestUpdate();
+          const root = element.renderRoot;
+          expect(byTestId(root, 'pending-failed')).to.be.empty;
+
+          element.failedCombinations = ['Natural (undyed), L'];
+          await element.requestUpdate();
+          expect(byTestId(root, 'pending-failed')[0].textContent).to.contain(
+            '"list":"Natural (undyed), L"'
+          );
+
+          expect(byTestId(root, 'pending-carry-warning')).to.be.empty;
+          await patch(router, 2, { definition: { price: '30.00' } });
+          element.edit({
+            definition: { ...element.form.definition, options: [...optionsOf(element), material] },
+          });
+          // What they carry is known once Save looks them up.
+          element.submit();
+          await asked(element);
+          await element.requestUpdate();
+          expect(byTestId(root, 'pending-carry-warning')).to.have.length(1);
+        });
       });
     });
   });

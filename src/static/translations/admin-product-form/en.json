@@ -948,14 +948,6 @@
     "total_items": "{{ count }} tag",
     "total_items_plural": "{{ count }} tags"
   },
-  "combinations": {
-    "label": "Available combinations",
-    "edit_label": "Edit {{- combination}}",
-    "limit": "A product can have up to 250 variants.",
-    "failed": "Some changes couldn't be saved: {{- list}}. Save to try again.",
-    "carry_warning": "Some variants are waiting to be made again with their prices, names and images. Save before you leave, or those fields are lost.",
-    "v8n_too_many": "A product can have up to 250 variants. Untick some combinations or delete some variants to save."
-  },
   "status": {
     "close": "Close",
     "variants_lookup_failed": "Couldn't look up the variants this change deletes, so nothing was saved. Try again."
@@ -965,7 +957,7 @@
     "close": "Close",
     "title": "Saving deletes {{count}} variant",
     "title_plural": "Saving deletes {{count}} variants",
-    "message": "These variants are deleted when you save, because an option or value they use was removed here or you chose to delete them. Their stock and settings go with them; past orders keep them. A variant created later for the same combination starts fresh.",
+    "message": "These variants are deleted when you save, because an option or value they use was removed or renamed here. Their stock and settings go with them; past orders keep them. A variant created later for the same combination starts fresh.",
     "remade": "{{from}} variants become {{to}}. Their own prices, names, descriptions, weights and images carry over. Their SKUs change, and their stock starts untracked.",
     "untracked": "stock not tracked",
     "no_stock": "no stock",
@@ -1121,6 +1113,68 @@
     "total_items": "{{ count }} variant",
     "total_items_plural": "{{ count }} variants"
   },
+  "make-new": {
+    "label": "Make variants for new values",
+    "helper_text": "Saving makes a variant for each new combination the added values give. Turn off to add the values without making their variants.",
+    "checked": "On",
+    "unchecked": "Off",
+    "too_many": "These values make {{count}} new combination. {{left}} more fit. Choose which with Add variants.",
+    "too_many_plural": "These values make {{count}} new combinations. {{left}} more fit. Choose which with Add variants."
+  },
+  "pending-list": {
+    "label": "New on save ({{count}})",
+    "helper_text": "",
+    "failed": "Some changes couldn't be saved: {{- list}}. Save to try again.",
+    "carry_warning": "Some variants are waiting to be made again with their prices, names and images. Save before you leave, or those fields are lost.",
+    "limit": "A product can have up to 250 variants.",
+    "v8n_too_many": "A product can have up to 250 variants. Choose not to make some combinations, or remove some variants, to save.",
+    "pagination": {
+      "first": "First",
+      "last": "Last",
+      "next": "Next",
+      "previous": "Previous",
+      "pagination": "{{from}}-{{to}} out of {{total}}",
+      "page_number": "Page number:",
+      "select": "Select",
+      "search_button_text": "Filters",
+      "select_button_text": "Select",
+      "cancel_button_text": "Cancel",
+      "card": {
+        "spinner": {
+          "loading_busy": "Loading",
+          "loading_empty": "No data",
+          "loading_error": "Unknown error"
+        },
+        "hidden": "Hidden",
+        "type_template": "Template",
+        "state_in_stock": "In stock",
+        "state_low_stock": "Low stock",
+        "state_out_of_stock": "Out of stock",
+        "state_untracked": "Not tracked",
+        "stock_details": "{{count}} left",
+        "stock_details_of": "{{count}}/{{total}} left",
+        "variants_low": "{{count}} low",
+        "variants_out": "{{count}} out",
+        "variants_in": "{{count}} variant in stock",
+        "variants_in_plural": "{{count}} variants in stock",
+        "variant_count": "{{count}} variant",
+        "variant_count_plural": "{{count}} variants",
+        "copy_button_text": "Copy SKU",
+        "dont_make": "Don't make"
+      },
+      "dont_make_bulk_action_caption_idle": "Don't make ({{ count }})",
+      "dont_make_bulk_action_caption_busy": "Updating...",
+      "dont_make_bulk_action_notification_done": "The selected variants won't be made.",
+      "dont_make_bulk_action_notification_fail": "Some of the selected variants couldn't be updated."
+    },
+    "spinner": {
+      "loading_busy": "Loading",
+      "loading_empty": "No new variants",
+      "loading_error": "Unknown error"
+    },
+    "total_items": "{{ count }} variant",
+    "total_items_plural": "{{ count }} variants"
+  },
   "timestamps": {
     "date_created": "Created on",
     "date_modified": "Last updated on",
@@ -1166,16 +1220,5 @@
       "title": "Catalog",
       "description": "Who makes it, and how it's organized and listed."
     }
-  },
-  "variant-dialog": {
-    "close": "Close",
-    "cancel": "Cancel",
-    "header_update": "Variant",
-    "header_create": "New variant",
-    "save": "Save",
-    "undo_header": "Unsaved changes",
-    "undo_message": "You haven’t saved your changes. What would you like to do with them?",
-    "undo_cancel": "Review",
-    "undo_confirm": "Discard"
   }
 }

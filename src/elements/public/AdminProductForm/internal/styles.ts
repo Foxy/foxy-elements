@@ -10,10 +10,8 @@ export const formStyles = css`
     background-color: var(--lumo-error-color-10pct);
   }
 
-  /* The dialogs have no box of their own, so the spacing around them gives them no gap:
-     the variant dialog after the combinations, the delete confirmation after the form.
-     A stylesheet, since a dialog resets its own inline display on every update. */
-  [data-testid='variant-dialog'],
+  /* The dialog has no box of its own, so the spacing around it gives it no gap after the
+     form. A stylesheet, since a dialog resets its own inline display on every update. */
   [data-testid='delete-confirmation'] {
     display: contents;
   }

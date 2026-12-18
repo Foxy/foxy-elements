@@ -13,7 +13,6 @@ import './internal/InternalAdminProductFormOptionsControl/index';
 import './internal/InternalAdminProductFormModifiersControl/index';
 import './internal/InternalAdminProductFormPropertiesControl/index';
 import './internal/InternalAdminProductFormCurrenciesControl/index';
-import './internal/InternalAdminProductFormCombinationsControl/index';
 import './internal/InternalAdminProductFormDialog/index';
 
 import '../AdminProductLogCard/index';

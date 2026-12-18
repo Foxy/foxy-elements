@@ -5,7 +5,7 @@ import type { BooleanSelector, Resource } from '@foxy.io/sdk/core';
 import type { Rels } from '@foxy.io/sdk/backend';
 import type { ListedCollection } from './listing';
 import type { VariantStock } from '../AdminProductCard/variant-stock';
-import type { FormDialog } from '../FormDialog/FormDialog';
+import type { SwipeAction } from '../../internal/InternalAsyncListControl/types';
 import type { InternalAdminProductFormDialog } from './internal/InternalAdminProductFormDialog/InternalAdminProductFormDialog';
 import type {
   Data,
@@ -30,6 +30,7 @@ import {
   hasOptionValues,
   isBlank,
   mergeModifiers,
+  newCombinationCount,
   optionValuesPattern,
   skuForCombination,
   skuPatternError,
@@ -47,8 +48,11 @@ import {
 import {
   addsOption,
   declaredCombination,
+  isDeclaredKey,
+  newCombinations,
   remadeCombinations,
   variantsToDelete,
+  withRenames,
 } from './internal/variants';
 import { itemHref, orderedByPath, withParams } from './internal/links';
 import { uploadImage } from './internal/upload';
@@ -58,6 +62,7 @@ import { keepFromAutofill } from './internal/autofill';
 import { editDefinition, editPricing } from './internal/fields';
 import { TemplateSetCurrencies, effectivePricing, savedCodes } from './internal/currencies';
 import { TranslatableMixin } from '../../../mixins/translatable';
+import { FetchEvent } from '../NucleonElement/FetchEvent';
 import { InternalForm } from '../../internal/InternalForm/InternalForm';
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { Option, Type } from '../QueryBuilder/types';
@@ -73,6 +78,9 @@ import {
 import { formStyles } from './internal/styles';
 
 const NS = 'admin-product-form';
+
+/** Where the form serves the combinations a save makes, for the list of them. */
+const PENDING_HREF = `foxy://${NS}/pending`;
 const Base = TranslatableMixin(InternalForm, NS);
 
 type SectionKey =
@@ -152,11 +160,11 @@ export class AdminProductForm extends Base<Data> {
       __queuedImages: { attribute: false },
       __ticked: { attribute: false },
       __declined: { attribute: false },
+      __makeNew: { attribute: false },
       __lookup: { attribute: false },
       skuPattern: { attribute: false },
       failedImageUploads: { attribute: false },
       failedCombinations: { attribute: false },
-      failedDeletions: { attribute: false },
       __savingCombinations: { attribute: false },
     };
   }
@@ -270,9 +278,6 @@ export class AdminProductForm extends Base<Data> {
   /** The combinations the last save couldn't make, such as `Midnight Navy, L`. They stay pending. */
   failedCombinations: string[] = [];
 
-  /** The SKUs of the variants the last save couldn't delete. */
-  failedDeletions: string[] = [];
-
   /**
    * The SKU pattern for the combinations made on save, such as `{parent}-{size}-{color}`.
    * Empty means the default for the edited options.
@@ -281,11 +286,23 @@ export class AdminProductForm extends Base<Data> {
 
   private __queuedImages: QueuedImage[] = [];
 
-  /** The combinations the merchant ticked to make on save. */
+  /**
+   * The combinations added to make on save one by one, and those a failed save left: not made, or
+   * re-made from variants it deleted.
+   */
   private __ticked: PendingCombination[] = [];
 
-  /** The keys of re-made combinations the merchant unticked. */
+  /** The keys of combinations the merchant chose not to make, until a value they use changes. */
   private __declined: string[] = [];
+
+  /** Whether the save makes the combinations of values added to the options. Never saved. */
+  private __makeNew = true;
+
+  /** The combinations the added values make, for the options they were built from. */
+  private __newMemo: { key: string; list: PendingCombination[] } | null = null;
+
+  /** What the pending list last showed, so it reloads only when that changes. */
+  private __pendingSeen = '';
 
   /**
    * What Save found an edit of the options deletes and re-makes, for the options it looked
@@ -436,30 +453,6 @@ export class AdminProductForm extends Base<Data> {
       categories?._embedded?.['fx:item_categories']?.[0]?.name ??
       this.form.definition?.category_code,
   });
-
-  private readonly __handleOpenVariant = (
-    evt: CustomEvent<{ href: string; opener: HTMLElement }>
-  ) => {
-    const dialog = this.__variantDialog;
-    if (!dialog) return;
-    dialog.header = 'header_update';
-    dialog.href = evt.detail.href;
-    void dialog.show(evt.detail.opener);
-  };
-
-  /** Opens the variant form to make a combination now, filled in as the save would make it. */
-  private readonly __handleMakeVariant = async (
-    evt: CustomEvent<{ values: Combination; opener: HTMLElement }>
-  ) => {
-    const dialog = this.__variantDialog;
-    const product = this.data;
-    if (!dialog || !product) return;
-    dialog.header = 'header_create';
-    dialog.href = '';
-    await dialog.show(evt.detail.opener);
-    const form = dialog.renderRoot.querySelector<AdminProductForm>('#form');
-    form?.edit(this.__newVariant(product, evt.detail.values));
-  };
 
   get hiddenSelector(): BooleanSelector {
     const alwaysMatch = [super.hiddenSelector.toString()];
@@ -1057,33 +1050,212 @@ export class AdminProductForm extends Base<Data> {
             >
             </foxy-internal-async-list-control>
           `}
-      ${this.form.definition?.options?.length
-        ? html`
-            <foxy-internal-admin-product-form-combinations-control
-              infer="combinations"
-              @combinations-open-variant=${this.__handleOpenVariant}
-              @combinations-make-variant=${this.__handleMakeVariant}
-            >
-            </foxy-internal-admin-product-form-combinations-control>
+      ${this.__renderMakeNew()} ${this.__renderPending()}
+    `;
+  }
 
-            <foxy-form-dialog
-              infer="variant-dialog"
-              data-testid="variant-dialog"
-              form="foxy-admin-product-form"
-              parent=${ifDefined(this.data?._links['fx:product_variants']?.href)}
+  /**
+   * The switch that makes the combinations of added values on save, when they fit the limit;
+   * otherwise how many they'd be and how many fit.
+   */
+  private __renderMakeNew(): TemplateResult | string {
+    const { count } = this.__newCombinationsBy(this.form);
+    if (!count) return '';
+    const room = Math.max(0, LIMITS.variants - (this.form.variant_count ?? 0));
+
+    if (count > room) {
+      return html`
+        <p class="text-s text-secondary" role="note" data-testid="make-new-too-many">
+          ${this.t('make-new.too_many', { count, left: room })}
+        </p>
+      `;
+    }
+
+    return html`
+      <foxy-internal-summary-control infer="" .label=${''} .helperText=${''}>
+        <foxy-internal-switch-control
+          infer="make-new"
+          data-testid="make-new"
+          helper-text-as-tooltip
+          .getValue=${() => this.__makeNew}
+          .setValue=${(value: boolean) => {
+            this.__makeNew = value;
+            this.__pendingChanged();
+          }}
+        >
+        </foxy-internal-switch-control>
+      </foxy-internal-summary-control>
+    `;
+  }
+
+  /** The combinations the save makes, with what the last save couldn't do and the limit. */
+  private __renderPending(): TemplateResult | string {
+    if (!this.form.definition?.options?.length) return '';
+    const pending = this.pendingCombinations;
+    const failed = this.failedCombinations;
+    const carry = pending.some(p => p.carry);
+    const atLimit = this.variantLimitLeft <= 0;
+    const tooMany = this.__saveAttempted && this.errors.includes('combinations:v8n_too_many');
+
+    return html`
+      ${failed.length || carry || atLimit || tooMany
+        ? html`
+            <div class="leading-s">
+              ${failed.length
+                ? html`<p class="text-xs text-error" role="alert" data-testid="pending-failed">
+                    ${this.t('pending-list.failed', { list: failed.join('; ') })}
+                  </p>`
+                : ''}
+              ${carry
+                ? html`<p class="text-xs text-error" data-testid="pending-carry-warning">
+                    ${this.t('pending-list.carry_warning')}
+                  </p>`
+                : ''}
+              ${tooMany
+                ? html`<p class="text-xs text-error" role="alert" data-testid="pending-too-many">
+                    ${this.t('pending-list.v8n_too_many')}
+                  </p>`
+                : atLimit
+                ? html`<p class="text-s text-secondary" role="status" data-testid="pending-limit">
+                    ${this.t('pending-list.limit')}
+                  </p>`
+                : ''}
+            </div>
+          `
+        : ''}
+      ${pending.length
+        ? html`
+            <foxy-internal-async-list-control
+              infer="pending-list"
+              data-testid="pending-list"
+              first=${PENDING_HREF}
+              limit=${AdminProductForm.__VARIANTS_PAGE}
+              item="foxy-admin-product-card"
+              hide-create-button
+              hide-delete-button
               wide
-              .props=${{
-                // A variant's form reads this form's own text.
-                'ns': NS,
-                '.parentProduct': this.data,
-                '.itemCategories': this.itemCategories,
-                '.currencyCode': this.currencyCode,
-              }}
+              .label=${this.t('pending-list.label', { count: pending.length })}
+              .itemProps=${{ '.currencyCode': this.currencyCode }}
+              .actions=${this.__pendingActions}
+              .bulkActions=${this.__pendingBulkActions}
+              @fetch=${this.__handlePendingFetch}
             >
-            </foxy-form-dialog>
+            </foxy-internal-async-list-control>
           `
         : ''}
     `;
+  }
+
+  private readonly __pendingActions: SwipeAction<Data>[] = [
+    {
+      theme: 'contrast',
+      state: 'idle',
+      text: 'dont_make',
+      onClick: (row: Data) => this.__dontMake([row.option_values ?? {}]),
+    },
+  ];
+
+  private readonly __pendingBulkActions = [
+    {
+      name: 'dont_make',
+      onClick: async (selection: Data[]): Promise<void> => {
+        this.__dontMake(selection.map(row => row.option_values ?? {}));
+      },
+    },
+  ];
+
+  /** Answers the pending list from memory: a page of the combinations to make, or one of them. */
+  private readonly __handlePendingFetch = (evt: Event) => {
+    if (!(evt instanceof FetchEvent) || evt.defaultPrevented) return;
+    const { url, method } = evt.request;
+    if (!url.startsWith(PENDING_HREF)) return;
+    evt.respondWith(Promise.resolve(this.__pendingResponse(new URL(url), method)));
+  };
+
+  private __pendingResponse(url: URL, method: string): Response {
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    const notFound = () => json({ message: 'Not found.' }, 404);
+    if (method !== 'GET') return notFound();
+
+    const rows = this.pendingCombinations.map(p => this.__pendingRow(p));
+    const path = url.toString().split('?')[0];
+
+    if (path !== PENDING_HREF) {
+      const row = rows.find(row => row._links.self.href === path);
+      return row ? json(row) : notFound();
+    }
+
+    const limit = Math.max(1, Number(url.searchParams.get('limit')) || 20);
+    const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);
+    const page = rows.slice(offset, offset + limit);
+    const at = (from: number) => {
+      const link = new URL(url.toString());
+      link.searchParams.set('limit', String(limit));
+      link.searchParams.set('offset', String(from));
+      return { href: link.toString() };
+    };
+    const last = Math.max(0, Math.floor((rows.length - 1) / limit) * limit);
+
+    return json({
+      _links: {
+        self: { href: url.toString() },
+        first: at(0),
+        prev: at(Math.max(0, offset - limit)),
+        next: at(offset + limit < rows.length ? offset + limit : offset),
+        last: at(last),
+      },
+      _embedded: { 'fx:products': page },
+      total_items: rows.length,
+      returned_items: page.length,
+      offset,
+      limit,
+    });
+  }
+
+  /** A combination to make, shaped as the variant it becomes, for a product card. */
+  private __pendingRow(pending: PendingCombination) {
+    const definition = this.form.definition;
+    const options = definition?.options ?? [];
+    const pattern = this.skuPattern || defaultSkuPattern(options);
+    const image = definition?.images?.[0];
+    const key = combinationKey(pending.values);
+    return {
+      _links: { self: { href: `${PENDING_HREF}/${encodeURIComponent(key)}` } },
+      sku: skuForCombination(pattern, this.form.sku ?? '', options, pending.values),
+      option_values: pending.values,
+      product_type: 'variant',
+      hidden: false,
+      stock_level: null,
+      stock_level_initial: null,
+      variant_count: 0,
+      definition: {
+        name: definition?.name || this.__inherited?.name || '',
+        ...(image ? { images: [image] } : {}),
+      },
+    };
+  }
+
+  /** Tells the pending list to load again when what it shows changes. */
+  private __syncPendingList() {
+    const definition = this.form.definition;
+    const keys = this.pendingCombinations.map(p => combinationKey(p.values));
+    // With none now or before, there's no list to tell.
+    if (!keys.length && !this.__pendingSeen) return;
+    const seen = JSON.stringify([
+      keys,
+      this.skuPattern,
+      this.form.sku,
+      definition?.name,
+      definition?.images?.[0]?.src,
+    ]);
+    if (seen === this.__pendingSeen) return;
+    this.__pendingSeen = keys.length ? seen : '';
+    const source = 'https://nucleon.element/void';
+    AdminProductForm.Rumour(this.group).share({ source, data: null, related: [PENDING_HREF] });
   }
 
   /** Who makes it, and how it's organized and listed. */
@@ -1210,17 +1382,17 @@ export class AdminProductForm extends Base<Data> {
     return this.__lookupFor(this.form)?.deleted ?? [];
   }
 
-  /** Whether combinations are ticked to be made. */
+  /** Whether there are combinations to make on save. */
   private get __hasPendingVariantChanges(): boolean {
-    return this.__ticked.length > 0;
+    return this.pendingCombinations.length > 0;
   }
 
-  /** Whether the product has changes that aren't saved, queued images and ticked combinations included. */
+  /** Whether the product has changes that aren't saved, queued images and combinations to make included. */
   get hasChanges(): boolean {
     return (
       // The form's first update is sent while it is still being constructed.
       (this.__queuedImages ?? []).length > 0 ||
-      (this.__ticked ?? []).length > 0 ||
+      this.__pendingBy(this.form ?? {}).length > 0 ||
       this.in({ idle: { snapshot: 'dirty' } }) ||
       this.in({ idle: { template: 'dirty' } })
     );
@@ -1238,6 +1410,7 @@ export class AdminProductForm extends Base<Data> {
     keepFromAutofill(this.renderRoot);
     this.__syncTemplate();
     this.__syncVariantCounts();
+    this.__syncPendingList();
   }
 
   /**
@@ -1271,8 +1444,9 @@ export class AdminProductForm extends Base<Data> {
   }
 
   /**
-   * The combinations a save will make: the ticked ones, and, once Save has looked up the
-   * variants a change to the options deletes, those re-made from them.
+   * The combinations a save will make: those of values added to the options while the switch is
+   * on, those added one by one, and, once Save has looked up the variants a change to the
+   * options deletes, those re-made from them.
    */
   get pendingCombinations(): readonly PendingCombination[] {
     return this.__pendingBy(this.form);
@@ -1319,14 +1493,53 @@ export class AdminProductForm extends Base<Data> {
 
   // Validation runs inside the state machine, so these read only the form they're given and fields.
   private __pendingBy(form: Partial<Data>): PendingCombination[] {
-    const declined = this.__declined ?? [];
+    const declined = new Set(this.__declined ?? []);
     const ticked = this.__ticked ?? [];
-    const tickedKeys = new Set(ticked.map(p => combinationKey(p.values)));
-    const remade = (this.__lookupFor(form)?.remade ?? []).filter(({ values }) => {
-      const key = combinationKey(values);
-      return !declined.includes(key) && !tickedKeys.has(key);
-    });
-    return [...remade, ...ticked];
+    const taken = new Set(ticked.map(p => combinationKey(p.values)));
+    const take = (list: PendingCombination[]) =>
+      list.filter(({ values }) => {
+        const key = combinationKey(values);
+        if (declined.has(key) || taken.has(key)) return false;
+        taken.add(key);
+        return true;
+      });
+    const remade = take(this.__lookupFor(form)?.remade ?? []);
+    const made = this.__makeNew ?? true ? take(this.__newCombinationsBy(form).list) : [];
+    return [...remade, ...made, ...ticked];
+  }
+
+  /** Whether the product makes variants: not a variant, nor a template. */
+  private __makesVariants(form: Partial<Data>): boolean {
+    const type = form.product_type ?? this.data?.product_type;
+    return type !== 'template' && !this.__isVariantForm(form);
+  }
+
+  /**
+   * The combinations of the values the edit adds to the options, and how many there are: every
+   * combination on a product with no saved options. A renamed value isn't new, since its variants
+   * are re-made instead. They are built only when they fit the limit with the saved variants.
+   */
+  private __newCombinationsBy(form: Partial<Data>): { count: number; list: PendingCombination[] } {
+    // Options being edited may have no values yet, or a value not typed in.
+    const named = (options: ProductOption[] = []) =>
+      options.map(o => ({
+        ...o,
+        values: (o.values ?? []).filter(v => typeof v?.value === 'string'),
+      }));
+    const edited = named(form.definition?.options);
+    if (!edited.length || !this.__makesVariants(form)) return { count: 0, list: [] };
+
+    const saved = withRenames(named(this.__savedDefinitionOptions), edited);
+    const room = LIMITS.variants - (form.variant_count ?? 0);
+    const key = JSON.stringify([saved, edited, room]);
+    const memo = this.__newMemo;
+    const count = newCombinationCount(saved, edited);
+    if (memo?.key === key) return { count, list: memo.list };
+
+    const fits = count > 0 && count <= room;
+    const list = fits ? newCombinations(saved, edited).map(values => ({ values })) : [];
+    this.__newMemo = { key, list };
+    return { count, list };
   }
 
   private __variantLimitLeftBy(form: Partial<Data>): number {
@@ -1425,10 +1638,10 @@ export class AdminProductForm extends Base<Data> {
     this.__pendingEdit = false;
     this.__ticked = [];
     this.__declined = [];
+    this.__makeNew = true;
     this.__lookup = null;
     this.skuPattern = '';
     this.failedCombinations = [];
-    this.failedDeletions = [];
   }
 
   /** Makes a combination on save. Does nothing past the limit. One that has a variant already counts as made. */
@@ -1450,27 +1663,36 @@ export class AdminProductForm extends Base<Data> {
 
     if (wanted.size === 0 || wanted.size > this.variantLimitLeft) return;
 
-    const back = this.__declined.filter(key => wanted.has(key));
-    this.__declined = this.__declined.filter(key => !back.includes(key));
+    // One no longer declined may be made again on its own, with what it carries.
+    this.__declined = this.__declined.filter(key => !wanted.has(key));
+    const now = new Set(this.__pendingBy(this.form).map(p => combinationKey(p.values)));
     this.__ticked = [
       ...this.__ticked,
-      ...[...wanted].filter(([key]) => !back.includes(key)).map(([, values]) => ({ values })),
+      ...[...wanted].filter(([key]) => !now.has(key)).map(([, values]) => ({ values })),
     ];
     this.__pendingChanged();
   }
 
   /** Stops making a combination on save. */
   untickCombination(values: Combination): void {
-    const key = combinationKey(values);
-    const remade = this.__pendingBy(this.form).some(
-      p => p.remade && combinationKey(p.values) === key
-    );
-    this.__ticked = this.__ticked.filter(p => combinationKey(p.values) !== key);
-    if (remade && !this.__declined.includes(key)) this.__declined = [...this.__declined, key];
+    this.__dontMake([values]);
+  }
+
+  /** Stops making the combinations on save, until a value they use changes. */
+  private __dontMake(list: Combination[]) {
+    const keys = new Set(list.map(values => combinationKey(values)));
+    this.__ticked = this.__ticked.filter(p => !keys.has(combinationKey(p.values)));
+    const still = this.__pendingBy(this.form)
+      .map(p => combinationKey(p.values))
+      .filter(key => keys.has(key) && !this.__declined.includes(key));
+    if (still.length) this.__declined = [...this.__declined, ...still];
     this.__pendingChanged();
   }
 
-  /** Applies an edit, then drops the ticks it leaves pointing at values that are gone. */
+  /**
+   * Applies an edit, then drops the ticks it leaves pointing at values that are gone, and forgets
+   * not making a combination once a value it uses changes.
+   */
   edit(changes: Partial<Data>): void {
     if (Object.keys(changes).length) this.__pendingEdit = false;
     super.edit(changes);
@@ -1481,6 +1703,8 @@ export class AdminProductForm extends Base<Data> {
       const values = declaredCombination(options, tick.values);
       return values ? [{ ...tick, values }] : [];
     });
+    const declined = this.__declined.filter(key => isDeclaredKey(options, key));
+    if (declined.length !== this.__declined.length) this.__declined = declined;
   }
 
   /** Files picked for a product that isn't created yet, in the order picked. */
@@ -2108,7 +2332,6 @@ export class AdminProductForm extends Base<Data> {
     if (!changed && !pending.length) {
       this.__declined = [];
       this.failedCombinations = [];
-      this.failedDeletions = [];
       return;
     }
 
@@ -2139,7 +2362,6 @@ export class AdminProductForm extends Base<Data> {
 
     this.__ticked = failed;
     this.__declined = [];
-    this.failedDeletions = [];
     this.__deleteConfirmed = '';
     this.failedCombinations = failed.map(({ values }) =>
       options
@@ -2155,11 +2377,6 @@ export class AdminProductForm extends Base<Data> {
     const options = product.definition?.options ?? [];
     const pattern = this.skuPattern || defaultSkuPattern(options);
     return { sku: skuForCombination(pattern, product.sku, options, values), option_values: values };
-  }
-
-  /** The dialog a variant opens in. */
-  private get __variantDialog(): FormDialog | null {
-    return this.renderRoot.querySelector<FormDialog>('[data-testid="variant-dialog"]');
   }
 }
 
