@@ -35,7 +35,10 @@ for await (const file of getMatchingFiles(SRC_DIR, /\.ts$/)) {
 const sharedProgramOptions = await getCompilerOptions(TSCONFIG_PATH);
 const programOptions = { ...sharedProgramOptions, declaration: true, declarationDir: 'dist' };
 const result = ts
-  .createProgram({ rootNames: [DEFINED_ENTRY, MAIN_ENTRY, DTS_ENTRY, ...internalEntries], options: programOptions })
+  .createProgram({
+    rootNames: [DEFINED_ENTRY, MAIN_ENTRY, DTS_ENTRY, ...internalEntries],
+    options: programOptions,
+  })
   .emit(undefined, ts.sys.writeFile, undefined, undefined, { before: [injectCSS(cssSnippets)] });
 
 if (result.emitSkipped) {
