@@ -4799,6 +4799,38 @@ describe('AdminProductForm', () => {
         );
       });
 
+      it('reloads the list, and tells the form, when a variant is deleted from its row', async () => {
+        const { element, requests } = await loadWith(25);
+        const list = listOf(element)!;
+        await listed(list, 20);
+        await waitUntil(() => element.variants.length === 25, 'all variants loaded', {
+          timeout: 5000,
+        });
+
+        const card = cardsOf(list)[0] as HTMLElement & {
+          delete: () => Promise<unknown>;
+          parent: string;
+        };
+        const href = card.getAttribute('href')!;
+        // A delete is shared with the page it was listed on, which the variants link names too.
+        const variants = element.data!._links['fx:product_variants'].href;
+        expect(card.parent.split('?')[0]).to.equal(variants.split('?')[0]);
+        await card.delete();
+
+        expect(requests.some(r => r.method === 'DELETE' && r.url === href)).to.be.true;
+        await waitUntil(
+          () =>
+            (
+              list.renderRoot.querySelector('foxy-collection-page') as HTMLElement & {
+                data?: { total_items: number };
+              }
+            ).data?.total_items === 24,
+          'reloaded with 24',
+          { timeout: 5000 }
+        );
+        await waitUntil(() => element.variants.length === 24, 'the form knows', { timeout: 5000 });
+      });
+
       it("filters by option values in the API's order", async () => {
         const { element, requests } = await loadWith(25);
         const list = listOf(element)!;

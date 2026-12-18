@@ -1016,6 +1016,10 @@
   "variants-list": {
     "label": "Saved variants",
     "helper_text": "",
+    "delete_header": "Remove variant?",
+    "delete_message": "The variant is deleted. Its combination can be made again later.",
+    "delete_confirm": "Remove",
+    "delete_cancel": "Cancel",
     "search": "Search",
     "clear": "Clear",
     "pagination": {
