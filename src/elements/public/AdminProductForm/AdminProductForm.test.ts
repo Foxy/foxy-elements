@@ -2428,6 +2428,29 @@ describe('AdminProductForm', () => {
       expect(control.renderRoot.querySelector('[role="alert"]')).to.include.text('error_upload');
     });
 
+    it('leaves the files picked out of another product the form loads meanwhile', async () => {
+      const { element, control, all, settle } = await withImages(true);
+      const pending: ((src: string) => void)[] = [];
+      element.uploadImage = () => new Promise<string>(resolve => pending.push(resolve));
+
+      const { find } = await openAdd(control);
+      const input = find<HTMLInputElement>('add-images-input')!;
+      const picked = new DataTransfer();
+      picked.items.add(new File(['jpg'], 'tee-flat.jpg', { type: 'image/jpeg' }));
+      picked.items.add(new File(['jpg'], 'tee-fold.jpg', { type: 'image/jpeg' }));
+      input.files = picked.files;
+      input.dispatchEvent(new Event('change'));
+      await waitUntil(() => pending.length === 1, 'the first upload starts');
+
+      const other = await getTestData<Data>('https://demo.api/hapi/products/1', createRouter());
+      element.data = other;
+      pending[0]('https://images.example.test/tee-flat.jpg');
+      await waitUntil(() => all('image-pending').length === 0, 'no rows left');
+      await settle();
+      expect(pending, 'the second file is not uploaded for the other product').to.have.length(1);
+      expect(element.form.definition?.images).to.deep.equal(other.definition.images);
+    });
+
     it('uploads images dropped on the drop zone, and lights it up while files are over it', async () => {
       const { element, control, settle } = await withImages(true);
       const uploaded: string[] = [];

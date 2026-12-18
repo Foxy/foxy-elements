@@ -1204,13 +1204,19 @@ export class InternalAdminProductFormImagesControl extends InternalControl {
       uploading: false,
     }));
     this.__pending = [...this.__pending, ...entries];
+    // The form can load another product while the files upload. They belong to this one, so
+    // the rest isn't uploaded for the other, nor added to it.
+    const product = form.data?._links.self.href;
+    const isGone = () => form.data?._links.self.href !== product;
 
     // One at a time, so the rows finish in the order they were picked.
     for (const [index, entry] of entries.entries()) {
       const file = files[index];
       this.__pending = this.__pending.map(p => (p.id === entry.id ? { ...p, uploading: true } : p));
       try {
+        if (isGone()) continue;
         const src = await form.uploadImage(file);
+        if (isGone()) continue;
         this.__changeImages([...this.__images, { src, alt: this.__defaultAlt }]);
       } catch (err) {
         const key = err instanceof ImageTooLargeError ? 'error_too_large' : 'error_upload';
