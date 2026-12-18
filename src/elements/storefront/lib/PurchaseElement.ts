@@ -699,7 +699,7 @@ export abstract class PurchaseElement extends ProductElement {
 
   private __textModifier(modifier: ProductModifier): TemplateResult {
     const t = this.tr;
-    const id = `${this.__id}-${modifier.name}`;
+    const id = `${this.__id}-modifier-${modifier.name}`;
     const amount = modifierAmount(modifier, 'x', this.__currency);
     const max = modifier.max_length ?? 255;
     const value = this.state.modifiers[modifier.name] ?? '';
@@ -734,7 +734,7 @@ export abstract class PurchaseElement extends ProductElement {
 
   private __selectModifier(modifier: ProductModifier): TemplateResult {
     const t = this.tr;
-    const id = `${this.__id}-${modifier.name}`;
+    const id = `${this.__id}-modifier-${modifier.name}`;
     const current = this.state.modifiers[modifier.name] ?? '';
     const problem = this.__problem(modifier);
     // Only a required choice starts empty; an optional one has no "none"

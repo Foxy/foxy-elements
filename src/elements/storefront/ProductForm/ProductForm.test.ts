@@ -427,6 +427,22 @@ describe('foxy-product-form', () => {
     expect(price(element)).to.equal('$18.00');
   });
 
+  it('labels a modifier named "variant" with its own field, not the list of variants', async () => {
+    const note = { name: 'variant', label: 'Gift note', type: 'text' as const };
+    const [small, ...rest] = legacyParent._embedded!.variants!;
+    stub = stubCatalog([
+      {
+        ...legacyParent,
+        _embedded: {
+          variants: [{ ...small, definition: { ...small.definition, modifiers: [note] } }, ...rest],
+        },
+      },
+    ]);
+    const element = await mount(`sku="SOCK-WOOL"`);
+    expect(control(element, 'Gift note').tagName).to.equal('INPUT');
+    expect(control(element, 'Choose one').tagName).to.equal('SELECT');
+  });
+
   it('offers options as buttons with option-style="buttons", with a swatch for each colour', async () => {
     const element = await mount(`sku="TEE-ORG" option-style="buttons"`);
     expect(
