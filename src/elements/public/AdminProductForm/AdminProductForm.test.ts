@@ -7,6 +7,7 @@ import {
   LIMITS,
   combinationKey,
   defaultSkuPattern,
+  optionValuesPattern,
   skuForCombination,
 } from './catalog';
 import { Data } from './types';
@@ -4644,6 +4645,209 @@ describe('AdminProductForm', () => {
       `);
       expect(element.hiddenSelector.matches('general:kind', true)).to.be.true;
       expect(element.hiddenSelector.matches('general:template', true)).to.be.true;
+    });
+
+    describe('variants list', () => {
+      const products = 'https://demo.api/hapi/products';
+      const send = async (router: ReturnType<typeof createRouter>, url: string, body?: unknown) => {
+        const init = body
+          ? { method: url.includes('?') ? 'POST' : 'PATCH', body: JSON.stringify(body) }
+          : {};
+        const result = router.handleRequest(new Request(url, init));
+        return (result as { handlerPromise: Promise<Response> }).handlerPromise;
+      };
+
+      /** The tee product with 2 options and `count` saved variants, and what the form requested. */
+      async function loadWith(count: number) {
+        const router = createRouter();
+        const colours = ['Blue', 'Red', 'Natural', 'Black', 'Green', 'White', 'Yellow'];
+        const sizes = ['S', 'M', 'L', '2XL'];
+        await send(router, `${products}/1`, {
+          definition: {
+            options: [
+              { name: 'color', values: colours.map(value => ({ value })) },
+              { name: 'size', values: sizes.map(value => ({ value })) },
+            ],
+          },
+        });
+
+        const made = [
+          ['Blue', 'S'],
+          ['Red', 'L'],
+        ];
+        const rest = colours
+          .flatMap(c => sizes.map(s => [c, s]))
+          .filter(([c, s]) => !made.some(([mc, ms]) => mc === c && ms === s));
+        for (const [color, size] of rest.slice(0, count - 2)) {
+          await send(router, `${products}?inherit_from_id=1&product_type=variant`, {
+            sku: `TEE-${color}-${size}`.toUpperCase(),
+            option_values: { color, size },
+          });
+        }
+        await send(router, `${products}/1`, { variant_count: count });
+
+        const requests: Request[] = [];
+        const element = await fixture<AdminProductForm>(html`
+          <foxy-admin-product-form
+            href="${products}/1"
+            parent="https://demo.api/hapi/stores/0/products"
+            @fetch=${(evt: FetchEvent) => {
+              requests.push(evt.request.clone());
+              router.handleEvent(evt);
+            }}
+          >
+          </foxy-admin-product-form>
+        `);
+        await waitUntil(() => element.in({ idle: 'snapshot' }), '', { timeout: 5000 });
+        await element.requestUpdate();
+        return { element, router, requests };
+      }
+
+      type List = HTMLElement & {
+        updateComplete: Promise<unknown>;
+        renderRoot: ShadowRoot;
+        first: string;
+        limit: number;
+        bulkActions: { name: string; onClick: (selection: Data[]) => Promise<void> }[];
+        filters: { label: string; path: string; type: string; list?: { value: string }[] }[];
+        extendFilter: (params: URLSearchParams) => void;
+        formProps: Record<string, unknown>;
+      };
+
+      const listOf = (element: AdminProductForm) =>
+        element.renderRoot.querySelector<List>('[data-testid="variants-list"]');
+
+      const cardsOf = (list: List) =>
+        Array.from(
+          (
+            list.renderRoot.querySelector('foxy-collection-page') as HTMLElement & {
+              renderRoot: ParentNode;
+            }
+          )?.renderRoot.querySelectorAll('foxy-admin-product-card') ?? []
+        );
+
+      async function listed(list: List, count: number) {
+        await waitUntil(() => cardsOf(list).length === count, `${count} cards`, { timeout: 5000 });
+      }
+
+      it('lists the saved variants 20 at a time', async () => {
+        const { element } = await loadWith(25);
+        const list = listOf(element)!;
+
+        expect(list).to.have.attribute('infer', 'variants-list');
+        expect(list.getAttribute('first')).to.equal(
+          element.data!._links['fx:product_variants'].href
+        );
+        expect(list).to.have.attribute('item', 'foxy-admin-product-card');
+        expect(list.limit).to.equal(20);
+
+        await listed(list, 20);
+        const pagination = list.renderRoot.querySelector('foxy-pagination')!;
+        const page = list.renderRoot.querySelector('foxy-collection-page') as HTMLElement & {
+          data: { total_items: number; _links: Record<string, unknown> };
+        };
+        expect(page.data.total_items).to.equal(25);
+        expect(page.data._links).to.have.property('next');
+        expect(pagination.getAttribute('first')).to.contain('limit=20');
+      });
+
+      it('opens a variant in the variant form', async () => {
+        const { element } = await loadWith(25);
+        const list = listOf(element)!;
+        await listed(list, 20);
+
+        expect(list).to.have.attribute('hide-create-button');
+        const card = cardsOf(list)[0];
+        (card.closest('button') as HTMLButtonElement).click();
+        await list.updateComplete;
+
+        const dialog = list.renderRoot.querySelector('#form') as HTMLElement & {
+          form: string;
+          props: Record<string, unknown>;
+          open: boolean;
+        };
+        await waitUntil(() => dialog.open, 'an open dialog', { timeout: 3000 });
+        expect(dialog.form).to.equal('foxy-admin-product-form');
+        expect(dialog.props['.parentProduct']).to.equal(element.data);
+        expect(dialog.props.ns).to.equal(list.formProps.ns);
+      });
+
+      it('removes selected variants at once, and reloads', async () => {
+        const { element, requests } = await loadWith(25);
+        const list = listOf(element)!;
+        await listed(list, 20);
+
+        const page = list.renderRoot.querySelector('foxy-collection-page') as HTMLElement & {
+          data: { total_items: number; _embedded: { 'fx:products': Data[] } };
+        };
+        const selection = page.data._embedded['fx:products'].slice(0, 2);
+        const action = list.bulkActions.find(a => a.name === 'remove')!;
+        const before = requests.length;
+        await action.onClick(selection);
+
+        const deletes = requests.slice(before).filter(r => r.method === 'DELETE');
+        expect(deletes.map(r => r.url)).to.deep.equal(
+          selection.map(variant => variant._links.self.href)
+        );
+
+        await waitUntil(
+          () =>
+            (list.renderRoot.querySelector('foxy-collection-page') as typeof page).data
+              ?.total_items === 23,
+          'reloaded with 23',
+          { timeout: 5000 }
+        );
+      });
+
+      it("filters by option values in the API's order", async () => {
+        const { element, requests } = await loadWith(25);
+        const list = listOf(element)!;
+        await listed(list, 20);
+
+        expect(list.filters.map(f => f.path)).to.deep.equal([
+          'sku',
+          'stock_level',
+          'option:color',
+          'option:size',
+        ]);
+        expect(
+          list.filters.find(f => f.path === 'option:color')!.list!.map(v => v.value)
+        ).to.include('Black');
+
+        const params = new URLSearchParams({ 'option:color': 'Black', 'option:size': 'M' });
+        list.extendFilter(params);
+        expect(params.getAll('option_values')).to.deep.equal([
+          optionValuesPattern({ size: 'M', color: 'Black' }),
+        ]);
+        expect([...params.keys()].filter(k => k.startsWith('option:'))).to.be.empty;
+
+        const control = list as unknown as { filter: string };
+        control.filter = 'option:color=Black&option:size=M';
+        await list.updateComplete;
+        await waitUntil(
+          () =>
+            requests.some(r => {
+              const url = new URL(r.url);
+              return url.searchParams.has('option_values');
+            }),
+          'a filtered page request',
+          { timeout: 5000 }
+        );
+        const url = new URL(
+          requests.filter(r => new URL(r.url).searchParams.has('option_values')).pop()!.url
+        );
+        expect(url.searchParams.getAll('option_values')).to.deep.equal([
+          optionValuesPattern({ size: 'M', color: 'Black' }),
+        ]);
+        expect([...url.searchParams.keys()].filter(k => k.startsWith('option:'))).to.be.empty;
+      });
+
+      it('has no filters with 20 variants or fewer', async () => {
+        const { element } = await loadWith(20);
+        const list = listOf(element)!;
+        await listed(list, 20);
+        expect(list.filters).to.be.empty;
+      });
     });
 
     describe('combinations', () => {

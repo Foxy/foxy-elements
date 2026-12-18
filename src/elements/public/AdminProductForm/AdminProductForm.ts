@@ -28,6 +28,7 @@ import {
   findValue,
   isBlank,
   mergeModifiers,
+  optionValuesPattern,
   skuForCombination,
   skuPatternError,
   validateModifiers,
@@ -682,6 +683,61 @@ export class AdminProductForm extends Base<Data> {
     if (!params.has('order')) params.set('order', 'transaction_date desc');
   };
 
+  /** Saved variants are listed this many to a page, and filtered only when there are more. */
+  private static readonly __VARIANTS_PAGE = 20;
+
+  private __variantFilters: { key: string; filters: Option[] } = { key: '', filters: [] };
+
+  /** What the saved variants can be filtered by: their codes, stock and each saved option. */
+  private get __variantsFilters(): Option[] {
+    const options = this.savedOptions;
+    const key = JSON.stringify(options);
+    if (this.__variantFilters.key !== key) {
+      this.__variantFilters = {
+        key,
+        filters: [
+          { label: 'option_sku', path: 'sku', type: Type.String },
+          { label: 'option_stock', path: 'stock_level', type: Type.Number },
+          ...options.map(option => ({
+            label: option.name,
+            path: `option:${option.name}`,
+            type: Type.Any,
+            list: option.values.map(({ value }) => ({ rawLabel: value, value })),
+          })),
+        ],
+      };
+    }
+    return this.__variantFilters.filters;
+  }
+
+  /** The API holds option values as one text, so the chosen ones become a single pattern on it. */
+  private readonly __filterVariantsByOptions = (params: URLSearchParams): void => {
+    const chosen: Record<string, string> = {};
+    for (const key of Array.from(new Set(params.keys()))) {
+      if (!key.startsWith('option:')) continue;
+      const value = params.get(key);
+      if (value) chosen[key.slice('option:'.length)] = value;
+      params.delete(key);
+    }
+    const pattern = optionValuesPattern(chosen);
+    if (pattern) params.set('option_values', pattern);
+  };
+
+  private readonly __variantsBulkActions = [
+    {
+      name: 'remove',
+      onClick: async (selection: Data[]): Promise<void> => {
+        try {
+          for (const variant of selection) {
+            await this._fetch(variant._links.self.href, { method: 'DELETE' });
+          }
+        } finally {
+          this.__shareVariantsChanged();
+        }
+      },
+    },
+  ];
+
   /** What the product's log can be filtered by: what happened, where from, and when. */
   private readonly __logsFilters: Option[] = [
     {
@@ -927,6 +983,32 @@ export class AdminProductForm extends Base<Data> {
       >
       </foxy-internal-admin-product-form-options-control>
 
+      ${this.__isNewProduct || !(this.savedOptions.length || this.data?.variant_count)
+        ? ''
+        : html`
+            <foxy-internal-async-list-control
+              infer="variants-list"
+              data-testid="variants-list"
+              first=${ifDefined(this.data?._links['fx:product_variants']?.href)}
+              limit=${AdminProductForm.__VARIANTS_PAGE}
+              item="foxy-admin-product-card"
+              form="foxy-admin-product-form"
+              hide-create-button
+              wide
+              .formProps=${{
+                'ns': NS,
+                '.parentProduct': this.data,
+                '.itemCategories': this.itemCategories,
+                '.currencyCode': this.currencyCode,
+              }}
+              .bulkActions=${this.__variantsBulkActions}
+              .filters=${(this.data?.variant_count ?? 0) > AdminProductForm.__VARIANTS_PAGE
+                ? this.__variantsFilters
+                : []}
+              .extendFilter=${this.__filterVariantsByOptions}
+            >
+            </foxy-internal-async-list-control>
+          `}
       ${this.form.definition?.options?.length
         ? html`
             <foxy-internal-admin-product-form-combinations-control
