@@ -32,7 +32,7 @@ const LOADER_SRC = /^https:\/\/cdn\.foxycart\.com\/([^/]+)\/loader\.js/;
  */
 export function resolveStoreDomain(element: Element): string | null {
   const fromAttribute = element.getAttribute('store')?.trim();
-  if (fromAttribute) return stripScheme(fromAttribute);
+  if (fromAttribute) return storeHost(fromAttribute);
 
   const fromSettings = foxy2Global()?.settings?.storedomain;
   if (fromSettings) return fromSettings;
@@ -46,8 +46,13 @@ export function resolveStoreDomain(element: Element): string | null {
   return null;
 }
 
-export function stripScheme(value: string): string {
-  return value.replace(/^https?:\/\//, '').replace(/\/+$/, '');
+/**
+ * The domain a `store` attribute names, with or without a scheme. A bare
+ * store name is a `.foxycart.com` store.
+ */
+export function storeHost(store: string): string {
+  const host = store.replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  return host.includes('.') ? host : `${host}.foxycart.com`;
 }
 
 export function cartUrl(store: string): string {

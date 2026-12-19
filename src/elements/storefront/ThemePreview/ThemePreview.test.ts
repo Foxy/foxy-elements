@@ -221,4 +221,19 @@ describe('foxy-theme-preview', () => {
     await until(() => variable(plain) === '#0f766e');
     expect(plain.matches(STORE_THEME_SELECTOR)).to.equal(true);
   });
+
+  it('follows the same store theme when store has a scheme', async () => {
+    window.dispatchEvent(
+      new CustomEvent(SETTINGS_EVENT, {
+        detail: {
+          store: STORE,
+          settings: { theme: { tokens: { 'primary-color': '#9a3412' }, custom_css: null } },
+        },
+      })
+    );
+    const element = await mount(
+      `<foxy-theme-preview store="https://${STORE}/" store-theme></foxy-theme-preview>`
+    );
+    await until(() => variable(element) === '#9a3412');
+  });
 });

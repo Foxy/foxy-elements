@@ -75,6 +75,14 @@ describe('resolveStoreDomain', () => {
     expect(resolveStoreDomain(element)).to.equal('shop.example.com');
   });
 
+  it('reads a bare store name, with or without a scheme, as a foxycart.com store', () => {
+    const element = document.createElement('div');
+    element.setAttribute('store', 'demo-goods');
+    expect(resolveStoreDomain(element)).to.equal('demo-goods.foxycart.com');
+    element.setAttribute('store', 'https://demo-goods/');
+    expect(resolveStoreDomain(element)).to.equal('demo-goods.foxycart.com');
+  });
+
   it("uses the domain 2.0's foxycart.js was loaded for", () => {
     setFoxy2({ settings: { storedomain: 'demo-goods.foxycart.com' } });
     expect(resolveStoreDomain(document.createElement('div'))).to.equal('demo-goods.foxycart.com');

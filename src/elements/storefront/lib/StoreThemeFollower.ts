@@ -1,9 +1,5 @@
+import { storeHost } from './catalog';
 import { followStoreTheme } from './look';
-
-/** The domain a `store` attribute names: a bare store name is a `.foxycart.com` store. */
-export function storeHost(store: string): string {
-  return store.includes('.') ? store : `${store}.foxycart.com`;
-}
 
 /**
  * Keeps one element following its store's theme: started when the element

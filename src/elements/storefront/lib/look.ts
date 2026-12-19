@@ -1,4 +1,4 @@
-import { getJson, stripScheme } from './catalog';
+import { getJson, storeHost } from './catalog';
 import {
   applyStoreTheme,
   cappedRadius,
@@ -110,7 +110,7 @@ export function watchLook(callback: (store: string, look: StoreLook) => void): (
 window.addEventListener(SETTINGS_EVENT, event => {
   const detail = (event as CustomEvent<{ store?: unknown; settings?: unknown } | null>).detail;
   if (typeof detail?.store !== 'string' || !detail.store.trim()) return;
-  const store = stripScheme(detail.store.trim());
+  const store = storeHost(detail.store.trim());
   const look = parseLook(detail.settings);
   lookCache.set(store, Promise.resolve(look));
   lookWatchers.forEach(watcher => watcher(store, look));

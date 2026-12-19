@@ -10,7 +10,8 @@ import { CheckboxChangeEvent, ChoiceChangeEvent, DropdownChangeEvent } from '../
 import { Checkbox, Choice, Dropdown, ErrorScreen, I18N } from '../../private/index';
 import { DonationChangeEvent } from './DonationChangeEvent';
 import { DonationSubmitEvent } from './DonationSubmitEvent';
-import { StoreThemeFollower, storeHost } from '../../storefront/lib/StoreThemeFollower';
+import { storeHost } from '../../storefront/lib/catalog';
+import { StoreThemeFollower } from '../../storefront/lib/StoreThemeFollower';
 
 declare global {
   interface Window {
