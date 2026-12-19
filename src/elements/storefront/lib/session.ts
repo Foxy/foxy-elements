@@ -10,7 +10,8 @@ let watching = false;
  * element shows (its currency comes from the session's template set): once
  * the cart has loaded (`ready`) and after each add to it (`cart-submit`). 2.0
  * fills `FC.json` after `foxycart.js` loads, which may be after the element,
- * so this waits for `FC.client` for up to 15 seconds. Returns an unsubscribe.
+ * so this waits for `FC.client` for up to 15 seconds, and again for the next
+ * element after that. Returns an unsubscribe.
  */
 export function watchFoxy2Session(callback: (event: Foxy2Event) => void): () => void {
   watchers.add(callback);
@@ -27,6 +28,8 @@ export function watchFoxy2Session(callback: (event: Foxy2Event) => void): () => 
         if (foxy2Global()?.json?.locale_info) notify('ready')();
       } else if (++tries < 60) {
         setTimeout(attach, 250);
+      } else {
+        watching = false;
       }
     };
     attach();

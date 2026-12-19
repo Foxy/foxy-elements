@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { stub as sinonStub } from 'sinon';
+import { stub as sinonStub, useFakeTimers } from 'sinon';
 import type { Foxy2Global } from './catalog';
 import { fetchProduct, fetchProducts, resolveStoreDomain } from './catalog';
 import {
@@ -34,6 +34,7 @@ import {
 import { applyStoreTheme, EMPTY_STORE_THEME } from './storeTheme';
 import { themes } from './themes';
 import { renderMarkdown } from './markdown';
+import { forgetFoxy2Session, watchFoxy2Session } from './session';
 import {
   hasOptionControls,
   isOneClick,
@@ -104,6 +105,29 @@ describe('resolveStoreDomain', () => {
     script.src = 'https://cdn.foxycart.com/demo-goods/loader.js';
     document.head.append(script);
     expect(resolveStoreDomain(document.createElement('div'))).to.equal('demo-goods.foxycart.com');
+  });
+});
+
+describe('watchFoxy2Session', () => {
+  it('waits for the cart again for an element added after it gave up', () => {
+    forgetFoxy2Session();
+    const clock = useFakeTimers();
+    try {
+      const events: string[] = [];
+      watchFoxy2Session(event => events.push(event));
+      clock.tick(15_000);
+      const on = sinonStub();
+      setFoxy2({ client: { on }, json: { locale_info: { int_curr_symbol: 'EUR' } } });
+      clock.tick(1_000);
+      expect(on.called).to.equal(false);
+
+      watchFoxy2Session(event => events.push(event));
+      expect(on.callCount).to.equal(2);
+      expect(events).to.deep.equal(['ready', 'ready']);
+    } finally {
+      clock.restore();
+      forgetFoxy2Session();
+    }
   });
 });
 
