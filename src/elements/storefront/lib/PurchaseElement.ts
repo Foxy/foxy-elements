@@ -276,13 +276,16 @@ export abstract class PurchaseElement extends ProductElement {
     if (hasOptionControls(product)) {
       productOptions(product).forEach((option, index) => {
         const style = this.optionStyle;
-        children.push(
-          style === 'select' || (style === 'buttons' && this.__tooManyForButtons(option, index))
-            ? this.__optionSelect(option, index)
-            : style === 'rows'
-            ? this.__optionRows(option, index)
-            : this.__optionPills(option, index)
-        );
+        if (
+          style === 'select' ||
+          (style === 'buttons' && this.__tooManyForButtons(option, index))
+        ) {
+          children.push(this.__optionSelect(option, index));
+        } else if (style === 'rows') {
+          children.push(this.__optionRows(option, index));
+        } else {
+          children.push(this.__optionPills(option, index));
+        }
       });
     } else if (product._embedded?.variants?.length) {
       const variants = product._embedded.variants;
@@ -684,17 +687,16 @@ export abstract class PurchaseElement extends ProductElement {
   private __error(modifier: ProductModifier, id: string): TemplateResult {
     const t = this.tr;
     const problem = this.__problem(modifier);
+    let message = '';
+    if (problem === 'required') message = t('required');
+    else if (problem === 'too-long') message = t('too_long', { max: modifier.max_length ?? 255 });
     return html`<p
       class="foxy-product-error text-s text-error"
       part="error"
       id=${`${id}-error`}
       ?hidden=${!problem}
     >
-      ${problem === 'required'
-        ? t('required')
-        : problem === 'too-long'
-        ? t('too_long', { max: modifier.max_length ?? 255 })
-        : ''}
+      ${message}
     </p>`;
   }
 

@@ -362,14 +362,8 @@ export class ProductPage extends PurchaseElement {
   ): TemplateResult {
     const layout = this.descriptionLayout;
     if (layout === 'auto') this.__wide = this.getBoundingClientRect().width >= WIDE;
-    const kind =
-      layout === 'auto'
-        ? this.__wide
-          ? 'tabs'
-          : 'accordion'
-        : layout === 'accordion'
-        ? 'accordion'
-        : 'tabs';
+    let kind: 'tabs' | 'accordion' = layout === 'accordion' ? 'accordion' : 'tabs';
+    if (layout === 'auto') kind = this.__wide ? 'tabs' : 'accordion';
     // A re-render keeps the shopper's section; another product starts at the first.
     if (this.__section.sku !== product.sku) this.__section = { sku: product.sku, selected: 0 };
     const parts = description.parts;
@@ -416,21 +410,14 @@ export class ProductPage extends PurchaseElement {
       const current = Number((event.target as HTMLElement).dataset.index);
       if (Number.isNaN(current)) return;
       const last = parts.length - 1;
-      const next =
-        event.key === 'ArrowRight'
-          ? current === last
-            ? 0
-            : current + 1
-          : event.key === 'ArrowLeft'
-          ? current === 0
-            ? last
-            : current - 1
-          : event.key === 'Home'
-          ? 0
-          : event.key === 'End'
-          ? last
-          : -1;
-      if (next < 0) return;
+      const targets: Partial<Record<string, number>> = {
+        ArrowRight: current === last ? 0 : current + 1,
+        ArrowLeft: current === 0 ? last : current - 1,
+        Home: 0,
+        End: last,
+      };
+      const next = targets[event.key];
+      if (next === undefined) return;
       event.preventDefault();
       select(next, true);
     };

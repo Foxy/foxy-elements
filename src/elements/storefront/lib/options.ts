@@ -32,7 +32,7 @@ export function productOptions(product: CatalogProduct): ProductOption[] {
 export function optionKey(values: Record<string, string>): string {
   return Object.entries(values)
     .map(([name, value]) => [name.trim().toLowerCase(), value.trim().toLowerCase()])
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .sort(([a], [b]) => Number(a > b) - Number(a < b))
     .map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`)
     .join('&');
 }
@@ -94,14 +94,10 @@ export function valueStates(
     const candidates = variants.filter(variant =>
       matches(variant, { ...earlier, [option.name]: value })
     );
-    states.set(
-      value,
-      !candidates.length
-        ? 'missing'
-        : candidates.some(variant => variant.is_in_stock)
-        ? 'available'
-        : 'sold-out'
-    );
+    let state: ValueState = 'sold-out';
+    if (!candidates.length) state = 'missing';
+    else if (candidates.some(variant => variant.is_in_stock)) state = 'available';
+    states.set(value, state);
   }
   return states;
 }

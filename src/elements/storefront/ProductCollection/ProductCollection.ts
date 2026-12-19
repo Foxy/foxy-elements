@@ -266,11 +266,9 @@ export class ProductCollection extends StorefrontBase {
   render(): TemplateResult {
     const t = this.__tr;
     const loaded = !this.__failed && this.__products.length > 0;
-    const status = this.__failed
-      ? t('load_failed')
-      : !this.__loading && !this.__products.length
-      ? t('collection_empty')
-      : '';
+    let status = '';
+    if (this.__failed) status = t('load_failed');
+    else if (!this.__loading && !this.__products.length) status = t('collection_empty');
     const more =
       this.__next && !this.__loading
         ? html`<button

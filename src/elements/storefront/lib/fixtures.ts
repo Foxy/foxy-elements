@@ -416,9 +416,7 @@ export function stubCatalog(products: CatalogProduct[] = fixtureProducts): Catal
     });
 
   window.fetch = async (input, init) => {
-    const url = new URL(
-      typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-    );
+    const url = new URL(input instanceof Request ? input.url : String(input));
     if (url.host !== FIXTURE_STORE) return realFetch(input, init);
     if (url.pathname === '/s/products/store/settings') {
       return json(stub.look ?? { low_stock_threshold: 5 });
