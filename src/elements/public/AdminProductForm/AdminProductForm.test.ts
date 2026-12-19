@@ -4687,6 +4687,35 @@ describe('AdminProductForm', () => {
       expect(product.definition.options![0].values.map(v => v.value)).to.not.include('Red');
     });
 
+    it('saves once agreed to delete a variant whose SKU has a space', async () => {
+      const router = createRouter();
+      const request = new Request('https://demo.api/hapi/products/3', {
+        method: 'PATCH',
+        body: JSON.stringify({ sku: 'TSHIRT RED L' }),
+      });
+      await (router.handleRequest(request) as { handlerPromise: Promise<Response> }).handlerPromise;
+      const element = await fixture<AdminProductForm>(html`
+        <foxy-admin-product-form
+          href="https://demo.api/hapi/products/1"
+          parent="https://demo.api/hapi/stores/0/products"
+          @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
+        >
+        </foxy-admin-product-form>
+      `);
+      await waitUntil(() => element.in({ idle: 'snapshot' }), '', { timeout: 5000 });
+      const [color, size] = element.data!.definition.options!;
+      const withoutRed = { ...color, values: color.values.filter(v => v.value !== 'Red') };
+      element.edit({ definition: { ...element.form.definition, options: [withoutRed, size] } });
+
+      element.submit();
+      const dialog = await asked(element);
+      expect(element.variantsToDelete.map(v => v.sku)).to.deep.equal(['TSHIRT RED L']);
+      byTestId(dialog, 'delete-confirm')[0].click();
+      await waitUntil(() => element.in({ idle: { snapshot: 'clean' } }), 'saves', {
+        timeout: 5000,
+      });
+    });
+
     it('lets a product with variants gain options, which the save makes again', async () => {
       const options = async (id: number) => {
         const { element } = await load(id);

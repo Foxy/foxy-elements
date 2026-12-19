@@ -203,7 +203,7 @@ export class AdminProductForm extends Base<Data> {
         if (!host.__affectsVariants(form)) return true;
         const lookup = host.__lookupFor(form);
         // Validation first runs while the element is still being constructed.
-        const confirmed = (host.__deleteConfirmed ?? '').split(' ');
+        const confirmed = host.__deleteConfirmed ?? [];
         const agreed = !!lookup && lookup.deleted.every(v => confirmed.includes(v.sku));
         return agreed || 'options:v8n_confirm_delete';
       },
@@ -370,7 +370,7 @@ export class AdminProductForm extends Base<Data> {
   private __sharingVariants = false;
 
   /** The SKUs the merchant agreed to delete, so a further removal asks again. */
-  private __deleteConfirmed = '';
+  private __deleteConfirmed: string[] = [];
 
   /** The `inherit_from_id` the form last had, so only a change to it loads a template. */
   private __seenInheritFrom: number | null | undefined = undefined;
@@ -2061,7 +2061,7 @@ export class AdminProductForm extends Base<Data> {
 
   /** Drops every unsaved change. */
   discard(): void {
-    this.__deleteConfirmed = '';
+    this.__deleteConfirmed = [];
     this.undo();
     this.dispatchEvent(new CustomEvent('update'));
   }
@@ -2364,7 +2364,7 @@ export class AdminProductForm extends Base<Data> {
         void this.__deleteDialog?.hide(true);
       },
       onConfirm: () => {
-        this.__deleteConfirmed = all.map(variant => variant.sku).join(' ');
+        this.__deleteConfirmed = all.map(variant => variant.sku);
         // Validation reads the agreement, and only runs on an edit.
         this.edit({});
         this.submit();
@@ -2622,7 +2622,7 @@ export class AdminProductForm extends Base<Data> {
         });
         const backKeys = new Set(back.map(p => combinationKey(p.values)));
         this.__ticked = [...back, ...ticked.filter(p => !backKeys.has(combinationKey(p.values)))];
-        this.__deleteConfirmed = '';
+        this.__deleteConfirmed = [];
         this.__shareVariantsChanged();
       }
       this.__lookup = null;
@@ -2678,7 +2678,7 @@ export class AdminProductForm extends Base<Data> {
 
     this.__ticked = failed;
     this.__declined = [];
-    this.__deleteConfirmed = '';
+    this.__deleteConfirmed = [];
     this.failedCombinations = failed.map(({ values }) =>
       options
         .map(o => o.values.find(v => v.value === values[o.name])?.label || values[o.name])
