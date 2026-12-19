@@ -24,6 +24,7 @@ import {
 } from './choices';
 import {
   applyLook,
+  clearLookCache,
   DEFAULT_LOOK,
   fetchLook,
   followStoreTheme,
@@ -32,6 +33,7 @@ import {
   syncLookAttributes,
 } from './look';
 import { applyStoreTheme, EMPTY_STORE_THEME } from './storeTheme';
+import { StoreThemeFollower } from './StoreThemeFollower';
 import { themes } from './themes';
 import { renderMarkdown } from './markdown';
 import { forgetFoxy2Session, watchFoxy2Session } from './session';
@@ -742,6 +744,32 @@ describe('the store theme in the head', () => {
     expect(styles()[0]?.textContent ?? '').to.contain('#0b5d3b');
     stop();
     element.remove();
+  });
+
+  it("themes a follower of a mixed-case store name from the page's settings, with no request", async () => {
+    clearLookCache();
+    const fetch = sinonStub(window, 'fetch').rejects(new TypeError('Not this way'));
+    const element = document.createElement('div');
+    document.body.append(element);
+    const follower = new StoreThemeFollower(element);
+    try {
+      window.dispatchEvent(
+        new CustomEvent('foxy-product-settings', {
+          detail: {
+            store: 'Demo-Goods',
+            settings: { theme: { tokens: { 'primary-color': '#0b5d3b' }, custom_css: null } },
+          },
+        })
+      );
+      follower.update('Demo-Goods', true);
+      await until(() => (styles()[0]?.textContent ?? '').includes('#0b5d3b'));
+      expect(fetch.called).to.equal(false);
+    } finally {
+      follower.stop();
+      element.remove();
+      fetch.restore();
+      clearLookCache();
+    }
   });
 
   describe('when the settings request fails', () => {

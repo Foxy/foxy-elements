@@ -844,6 +844,41 @@ describe("foxy-product-form's requests", () => {
     }
   });
 
+  it("takes the page's settings for its store whatever the case of the host they name", async () => {
+    clearLookCache();
+    const asked: string[] = [];
+    const fetch = sinonStub(window, 'fetch').callsFake(async input => {
+      const url = input instanceof Request ? input.url : String(input);
+      asked.push(url);
+      return url.endsWith('/store/settings') ? json({}) : json(teeParent);
+    });
+    try {
+      window.dispatchEvent(
+        new CustomEvent('foxy-product-settings', {
+          detail: {
+            store: 'Shop.Example.com',
+            settings: { theme: { tokens: { 'primary-color': '#9a3412' }, custom_css: null } },
+          },
+        })
+      );
+      const element = await mountHtml<ProductForm>(
+        `<foxy-product-form href="https://Shop.Example.com/s/products/TEE-ORG" store-theme></foxy-product-form>`,
+        'foxy-product-form'
+      );
+      await until(() => nameOf(element) === 'Organic Cotton Tee');
+      await until(
+        () =>
+          getComputedStyle(element).getPropertyValue('--lumo-primary-color').trim() === '#9a3412'
+      );
+      await settle();
+      expect(asked.filter(url => url.endsWith('/store/settings'))).to.deep.equal([]);
+    } finally {
+      fetch.restore();
+      clearLookCache();
+      document.head.querySelectorAll('style[data-foxy-store-theme]').forEach(s => s.remove());
+    }
+  });
+
   it("keeps the theme of its latest href's store when the old store's look answers last", async () => {
     clearLookCache();
     const fetch = sinonStub(window, 'fetch').rejects(new TypeError('Not this way'));

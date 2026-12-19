@@ -145,6 +145,15 @@ export function watchLook(callback: (store: string, look: StoreLook) => void): (
   return () => lookWatchers.delete(callback);
 }
 
+/** A host the page names in its settings, as `lookStore` has it: lowercase, without the default port. */
+function settingsStore(host: string): string {
+  try {
+    return lookStore(`https://${host}`);
+  } catch {
+    return host;
+  }
+}
+
 // Listened for from the start, so settings given before any element is on
 // the page spare that store's request too.
 window.addEventListener(SETTINGS_EVENT, event => {
@@ -153,7 +162,7 @@ window.addEventListener(SETTINGS_EVENT, event => {
   const host = bareHost(detail.store.trim());
   const look = parseLook(detail.settings);
   // A bare store name also reaches the elements that take one and follow its `.foxycart.com` host.
-  new Set([host, storeHost(host)]).forEach(store => {
+  new Set([host, storeHost(host)].map(settingsStore)).forEach(store => {
     lookCache.set(store, Promise.resolve(look));
     lookWatchers.forEach(watcher => watcher(store, look));
   });
