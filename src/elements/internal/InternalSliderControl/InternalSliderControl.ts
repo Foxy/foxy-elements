@@ -94,6 +94,12 @@ export class InternalSliderControl extends InternalEditableControl {
           transition: left 0.1s ease;
         }
 
+        @media (prefers-reduced-motion: reduce) {
+          .thumb {
+            transition: none;
+          }
+        }
+
         .slider > input:focus-visible ~ .thumb {
           box-shadow: 0 0 0 2px var(--lumo-base-color), 0 0 0 4px var(--lumo-primary-color-50pct);
         }

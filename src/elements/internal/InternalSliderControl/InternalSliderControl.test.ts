@@ -3,7 +3,7 @@ import '../InternalSelectControl/index';
 
 import { InternalSliderControl as Control } from './InternalSliderControl';
 import { expect, fixture, html } from '@open-wc/testing';
-import { resetMouse, sendKeys, sendMouse } from '@web/test-runner-commands';
+import { emulateMedia, resetMouse, sendKeys, sendMouse } from '@web/test-runner-commands';
 import { InternalEditableControl } from '../InternalEditableControl/InternalEditableControl';
 
 const options = [
@@ -138,5 +138,17 @@ describe('InternalSliderControl', () => {
     expect(slider.getBoundingClientRect().height).to.be.at.most(
       select.getBoundingClientRect().height
     );
+  });
+
+  it('moves the thumb at once when motion is reduced', async () => {
+    const { control } = await mount('8');
+    const thumb = control.renderRoot.querySelector('.thumb')!;
+    expect(getComputedStyle(thumb).transitionDuration).to.equal('0.1s');
+    try {
+      await emulateMedia({ reducedMotion: 'reduce' });
+      expect(getComputedStyle(thumb).transitionDuration).to.equal('0s');
+    } finally {
+      await emulateMedia({ reducedMotion: 'no-preference' });
+    }
   });
 });
