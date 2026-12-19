@@ -3321,6 +3321,29 @@ describe('AdminProductForm', () => {
       expect(element.form.definition!.options![1].label, 'saved, trimmed').to.equal('Sizes');
     });
 
+    it("leaves an IME's Enter and a button's Enter alone in a summary list", async () => {
+      const { element } = await load(1);
+      const options = (await control(element, 'foxy-internal-admin-product-form-options-control'))!;
+      void options.openEditor(1, opener());
+      await settle(element, options);
+      const label = textRow(options, 'option-label');
+      await label.type(element, 'サイズ');
+      const input = label.row.renderRoot.querySelector('input')!;
+      const init = { key: 'Enter', bubbles: true, composed: true, cancelable: true };
+
+      input.dispatchEvent(new KeyboardEvent('keydown', { ...init, isComposing: true }));
+      expect(element.in('busy'), 'no product save').to.be.false;
+      await settle(element, options);
+      expect(element.form.definition!.options![1].label, 'while composing').to.equal('Size');
+
+      const clear = input.parentElement!.querySelector('button')!;
+      const enter = new KeyboardEvent('keydown', init);
+      clear.dispatchEvent(enter);
+      await settle(element, options);
+      expect(enter.defaultPrevented, 'the button takes it').to.be.false;
+      expect(element.form.definition!.options![1].label, 'on the clear button').to.equal('Size');
+    });
+
     it("makes a new option's parameter name from its name, unless one is typed", async () => {
       const element = await fixture<AdminProductForm>(
         html`<foxy-admin-product-form></foxy-admin-product-form>`
