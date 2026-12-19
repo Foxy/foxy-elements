@@ -74,6 +74,30 @@ describe('AdminProductCollectionCard', () => {
     expect(thumbnail(without)).to.not.exist;
   });
 
+  it("hides a collection's image that fails to load, and shows the next collection's", async () => {
+    const router = createRouter();
+    const data = await getTestData<Data>('https://demo.api/hapi/product_collections/1', router);
+    const element = await fixture<AdminProductCollectionCard>(html`
+      <foxy-admin-product-collection-card
+        .data=${{ ...data, image: 'https://images.example.test/missing.jpg' }}
+      ></foxy-admin-product-collection-card>
+    `);
+    await waitUntil(() => element.isBodyReady);
+    const thumbnail = () =>
+      element.renderRoot.querySelector<HTMLImageElement>('[data-testid="thumbnail"]');
+
+    thumbnail()!.dispatchEvent(new Event('error'));
+    await element.requestUpdate();
+    expect(thumbnail()?.hidden ?? true, 'the failed image').to.be.true;
+
+    // A 1x1 GIF, which loads without a network.
+    const image = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    element.data = { ...data, id: 2, image };
+    await element.requestUpdate();
+    expect(thumbnail()).to.have.attribute('src', image);
+    expect(thumbnail()!.hidden, 'the next one').to.be.false;
+  });
+
   it('indents a collection by its depth only when asked to, with a line instead of its path', async () => {
     const router = createRouter();
     const data = await getTestData<Data>('https://demo.api/hapi/product_collections/1', router);

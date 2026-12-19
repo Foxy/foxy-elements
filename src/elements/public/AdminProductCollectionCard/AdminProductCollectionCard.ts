@@ -24,6 +24,7 @@ export class AdminProductCollectionCard extends Base<Data> {
     return {
       ...super.properties,
       indent: { type: Boolean },
+      __failedImage: { attribute: false },
     };
   }
 
@@ -32,6 +33,9 @@ export class AdminProductCollectionCard extends Base<Data> {
    * nested one, and shows its slug instead of its full path.
    */
   indent = false;
+
+  /** The image URL that failed to load, which the card leaves out. */
+  private __failedImage: string | null = null;
 
   renderBody(): TemplateResult {
     const data = this.data;
@@ -67,14 +71,14 @@ export class AdminProductCollectionCard extends Base<Data> {
             ${this.indent ? `/${data.slug}` : path}
           </div>
         </div>
-        ${data.image
+        ${data.image && data.image !== this.__failedImage
           ? html`
               <img
                 class="h-s w-s object-cover rounded-s bg-contrast-20 flex-shrink-0 shadow-xs"
                 src=${data.image}
                 alt=""
                 data-testid="thumbnail"
-                @error=${(evt: Event) => ((evt.currentTarget as HTMLElement).hidden = true)}
+                @error=${() => (this.__failedImage = data.image)}
               />
             `
           : ''}
