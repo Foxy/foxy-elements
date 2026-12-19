@@ -17,6 +17,7 @@ import {
   DEFAULT_LOOK,
   fetchLook,
   LOOK_ATTRIBUTES,
+  lookUrl,
   StoreLook,
   syncLookAttributes,
   watchLook,
@@ -30,23 +31,24 @@ import { themes } from './themes';
 import type { CatalogProduct } from './types';
 
 /**
- * Keeps the store's look on the element: fetched once per store per page,
- * and again whenever the page replaces it. Calls `onLook` after each.
- * Returns a function that stops it.
+ * Keeps the store's look on the element: fetched from `url` once per store
+ * per page, and again whenever the page replaces it. Calls `onLook` after
+ * each. Returns a function that stops it.
  */
 function followLook(
   element: HTMLElement,
-  store: string,
+  url: string,
   onLook: (look: StoreLook) => void
 ): () => void {
+  const store = new URL(url).host;
   const show = (look: StoreLook): void => {
     applyLook(element, store, look);
     onLook(look);
   };
-  const request = fetchLook(store, element);
+  const request = fetchLook(url, element);
   void request.then(look => {
     // Settings the page gave in the meantime are newer than the request's.
-    if (element.isConnected && fetchLook(store, element) === request) show(look);
+    if (element.isConnected && fetchLook(url, element) === request) show(look);
   });
   return watchLook((changed, look) => {
     if (changed === store && element.isConnected) show(look);
@@ -76,7 +78,7 @@ export class StorefrontBase<TData extends HALJSONResource> extends Base<TData> {
 
   private __look: StoreLook = DEFAULT_LOOK;
 
-  private __lookStore = '';
+  private __followedLookUrl = '';
 
   private __unfollowLook: (() => void) | null = null;
 
@@ -100,7 +102,7 @@ export class StorefrontBase<TData extends HALJSONResource> extends Base<TData> {
     this.__started = false;
     this.__unfollowLook?.();
     this.__unfollowLook = null;
-    this.__lookStore = '';
+    this.__followedLookUrl = '';
   }
 
   attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
@@ -108,8 +110,8 @@ export class StorefrontBase<TData extends HALJSONResource> extends Base<TData> {
     if (LOOK_ATTRIBUTES.includes(name)) syncLookAttributes(this);
     if (name === 'store-theme') {
       // Added after the look was fetched: the shared request answers again from its cache.
-      const store = this.storeHost;
-      if (value !== null && store && this.isConnected) applyFetchedLook(this, store);
+      const url = this.lookUrl;
+      if (value !== null && url && this.isConnected) applyFetchedLook(this, url);
     }
   }
 
@@ -128,6 +130,15 @@ export class StorefrontBase<TData extends HALJSONResource> extends Base<TData> {
   protected get storeHost(): string | null {
     try {
       return this.href ? new URL(this.href).host || null : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Where the store's look is served: beside the catalog `href` is on. `null` without an absolute `href`. */
+  protected get lookUrl(): string | null {
+    try {
+      return this.href ? lookUrl(this.href) : null;
     } catch {
       return null;
     }
@@ -172,7 +183,8 @@ export class StorefrontBase<TData extends HALJSONResource> extends Base<TData> {
     return super._fetch<TResult>(...args);
   }
 
-  // Only a warning: the cart is the authority, so a failed request changes nothing shown.
+  // Only a warning here: each element decides what a failure shows, such as the merchant's
+  // content, or the collection's status message when it has none.
   private __warnFailure(): void {
     const failure = this.failure as unknown;
     if (failure instanceof Response && failure.status === 404) {
@@ -185,11 +197,11 @@ export class StorefrontBase<TData extends HALJSONResource> extends Base<TData> {
   }
 
   private __followLook(): void {
-    const store = this.storeHost;
-    if (!store || store === this.__lookStore) return;
-    this.__lookStore = store;
+    const url = this.lookUrl;
+    if (!url || url === this.__followedLookUrl) return;
+    this.__followedLookUrl = url;
     this.__unfollowLook?.();
-    this.__unfollowLook = followLook(this, store, look => {
+    this.__unfollowLook = followLook(this, url, look => {
       const before = this.__look;
       this.__look = look;
       const changesContent =
@@ -323,7 +335,7 @@ export abstract class ProductElement extends StorefrontBase<Resource<Rels.Produc
 
   /** Reports `event` for this element: see `track`. */
   protected track(event: AnalyticsEvent, detail: AnalyticsDetail): void {
-    void track(this, this.storeHost, event, detail);
+    void track(this, this.lookUrl, event, detail);
   }
 
   /**

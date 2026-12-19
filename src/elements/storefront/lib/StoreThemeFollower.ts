@@ -1,10 +1,11 @@
 import { storeHost } from './catalog';
-import { followStoreTheme } from './look';
+import { followStoreTheme, lookUrl } from './look';
 
 /**
- * Keeps one element following its store's theme: started when the element
- * has `store-theme` and a store, restarted when the store changes, and
- * stopped otherwise.
+ * Keeps an element that takes a store's name (`foxy-donation`, the items
+ * form) following its store's theme: started when the element has
+ * `store-theme` and a store, restarted when the store changes, and stopped
+ * otherwise.
  */
 export class StoreThemeFollower {
   private __host = '';
@@ -21,7 +22,13 @@ export class StoreThemeFollower {
     this.stop();
     if (!host) return;
     this.__host = host;
-    this.__stop = followStoreTheme(this.__element, host);
+    let url: string;
+    try {
+      url = lookUrl(`https://${host}`);
+    } catch {
+      return; // A store that can't be a host has no theme to follow.
+    }
+    this.__stop = followStoreTheme(this.__element, url);
   }
 
   stop(): void {

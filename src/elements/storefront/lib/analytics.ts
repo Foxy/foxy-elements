@@ -112,7 +112,8 @@ export function analyticsEnabled(element: Element, storeSetting: boolean): boole
  * Tells the page about `event`: always as a DOM event from the element
  * (`foxy-product:add-to-cart`, bubbling and composed, the detail as above),
  * and to Google Analytics 4 when the element or its store's settings, once
- * they are known, say so.
+ * they are known, say so. `lookUrl` is where those settings are served;
+ * without one, the defaults apply.
  *
  * Google gets each event once, by one of two routes. A page with Google's
  * own tag has a `gtag` function, and that tag reads nothing else, so the
@@ -123,11 +124,11 @@ export function analyticsEnabled(element: Element, storeSetting: boolean): boole
  */
 export async function track(
   element: Element,
-  host: string | null,
+  lookUrl: string | null,
   event: AnalyticsEvent,
   detail: AnalyticsDetail
 ): Promise<void> {
-  const look = host ? await fetchLook(host, element) : DEFAULT_LOOK;
+  const look = lookUrl ? await fetchLook(lookUrl, element) : DEFAULT_LOOK;
   element.dispatchEvent(
     new CustomEvent(`foxy-product:${event.split('_').join('-')}`, {
       bubbles: true,

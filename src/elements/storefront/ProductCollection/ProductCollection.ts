@@ -401,7 +401,7 @@ export class ProductCollection extends StorefrontBase<ProductList> {
     );
     void track(
       this,
-      this.storeHost,
+      this.lookUrl,
       'view_item_list',
       analyticsDetail(
         items.map(({ item }) => item),

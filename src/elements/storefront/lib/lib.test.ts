@@ -57,6 +57,8 @@ import type { CatalogProduct } from './types';
 
 let stub: CatalogStub | undefined;
 
+const FIXTURE_LOOK_URL = `https://${FIXTURE_STORE}/s/products/store/settings`;
+
 const setFoxy2 = (value: Foxy2Global): void => {
   (window as unknown as { FC?: Foxy2Global }).FC = value;
 };
@@ -527,8 +529,8 @@ describe("the store's look", () => {
     stub.look = { low_stock_threshold: 2 };
     const element = document.createElement('div');
     const [a, b] = await Promise.all([
-      fetchLook(FIXTURE_STORE, element),
-      fetchLook(FIXTURE_STORE, document.createElement('div')),
+      fetchLook(FIXTURE_LOOK_URL, element),
+      fetchLook(FIXTURE_LOOK_URL, document.createElement('div')),
     ]);
     expect(a).to.equal(b);
     expect(a.lowStockThreshold).to.equal(2);
@@ -699,7 +701,7 @@ describe('the store theme in the head', () => {
     stub.look = { theme: { tokens: { 'primary-color': '#0057d9' } } };
     const element = document.createElement('div');
     document.body.append(element);
-    const stop = followStoreTheme(element, FIXTURE_STORE);
+    const stop = followStoreTheme(element, FIXTURE_LOOK_URL);
     await until(() => styles().length === 1);
     expect(styles()[0].textContent).to.contain('#0057d9');
 
@@ -723,6 +725,24 @@ describe('the store theme in the head', () => {
       })
     );
     expect(styles()[0].textContent).to.contain('#0b5d3b');
+  });
+
+  it("is reached by settings the page gives for a store's name", async () => {
+    stub = stubCatalog();
+    const element = document.createElement('div');
+    document.body.append(element);
+    const stop = followStoreTheme(element, FIXTURE_LOOK_URL);
+    window.dispatchEvent(
+      new CustomEvent('foxy-product-settings', {
+        detail: {
+          store: FIXTURE_STORE.split('.')[0],
+          settings: { theme: { tokens: { 'primary-color': '#0b5d3b' }, custom_css: null } },
+        },
+      })
+    );
+    expect(styles()[0]?.textContent ?? '').to.contain('#0b5d3b');
+    stop();
+    element.remove();
   });
 
   describe('when the settings request fails', () => {
@@ -751,8 +771,8 @@ describe('the store theme in the head', () => {
           element.setAttribute('store-theme', '');
           document.body.append(element);
 
-          const stop = followStoreTheme(element, FIXTURE_STORE);
-          applyFetchedLook(element, FIXTURE_STORE);
+          const stop = followStoreTheme(element, FIXTURE_LOOK_URL);
+          applyFetchedLook(element, FIXTURE_LOOK_URL);
           await settle();
 
           expect(styles().length).to.equal(1);
@@ -769,7 +789,7 @@ describe('the store theme in the head', () => {
       const warn = sinonStub(console, 'warn');
       try {
         failWith(() => Promise.resolve(new Response('{}', { status: 500 })));
-        const look = await fetchLook(FIXTURE_STORE, document.createElement('div'));
+        const look = await fetchLook(FIXTURE_LOOK_URL, document.createElement('div'));
         expect(look.theme === null).to.equal(true);
         expect(look.lowStockThreshold).to.equal(DEFAULT_LOOK.lowStockThreshold);
       } finally {

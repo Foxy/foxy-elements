@@ -19,12 +19,18 @@ export function foxy2Global(): Foxy2Global | undefined {
   return (window as unknown as { FC?: Foxy2Global }).FC;
 }
 
+/** A host given with or without a scheme and trailing slashes: `https://example.com/` is `example.com`. */
+export function bareHost(value: string): string {
+  return value.replace(/^https?:\/\//, '').replace(/\/+$/, '');
+}
+
 /**
- * The domain a `store` attribute names, with or without a scheme. A bare
- * store name is a `.foxycart.com` store.
+ * The domain a store's name names, as the elements that take a `store`
+ * (`foxy-donation`, the items form) have it. A bare name is a
+ * `.foxycart.com` store.
  */
 export function storeHost(store: string): string {
-  const host = store.replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  const host = bareHost(store);
   return host.includes('.') ? host : `${host}.foxycart.com`;
 }
 

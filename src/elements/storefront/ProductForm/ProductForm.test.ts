@@ -843,6 +843,66 @@ describe("foxy-product-form's requests", () => {
       clearLookCache();
     }
   });
+
+  describe('from a catalog on another scheme and port', () => {
+    const href = 'http://localhost:3000/s/products/TEE-ORG';
+    const settingsHref = 'http://localhost:3000/s/products/store/settings';
+    const primaryColor = (element: HTMLElement) =>
+      getComputedStyle(element).getPropertyValue('--lumo-primary-color').trim();
+
+    let asked: string[];
+    let fetch: SinonStub;
+
+    beforeEach(() => {
+      clearLookCache();
+      asked = [];
+      fetch = sinonStub(window, 'fetch').callsFake(async input => {
+        const url = input instanceof Request ? input.url : String(input);
+        asked.push(url);
+        if (url === settingsHref) {
+          return json({ theme: { tokens: { 'primary-color': '#0f766e' }, custom_css: null } });
+        }
+        return url === href ? json(teeParent) : json({ message: 'Not found.' }, 404);
+      });
+    });
+
+    afterEach(() => {
+      fetch.restore();
+      clearLookCache();
+      document.head.querySelectorAll('style[data-foxy-store-theme]').forEach(s => s.remove());
+    });
+
+    it('requests its look beside its href, not on https', async () => {
+      const element = await mountHtml<ProductForm>(
+        `<foxy-product-form href="${href}" store-theme></foxy-product-form>`,
+        'foxy-product-form'
+      );
+      await until(() => nameOf(element) === 'Organic Cotton Tee');
+      await until(() => primaryColor(element) === '#0f766e');
+      await settle();
+      expect(asked.filter(url => url.endsWith('/store/settings'))).to.deep.equal([settingsHref]);
+      expect(asked.filter(url => url.startsWith('https:'))).to.deep.equal([]);
+    });
+
+    it("takes the page's settings for its href's host, port included", async () => {
+      window.dispatchEvent(
+        new CustomEvent('foxy-product-settings', {
+          detail: {
+            store: 'localhost:3000',
+            settings: { theme: { tokens: { 'primary-color': '#9a3412' }, custom_css: null } },
+          },
+        })
+      );
+      const element = await mountHtml<ProductForm>(
+        `<foxy-product-form href="${href}" store-theme></foxy-product-form>`,
+        'foxy-product-form'
+      );
+      await until(() => nameOf(element) === 'Organic Cotton Tee');
+      await until(() => primaryColor(element) === '#9a3412');
+      await settle();
+      expect(asked).to.deep.equal([href]);
+    });
+  });
 });
 
 describe("foxy-product-form's options", () => {
