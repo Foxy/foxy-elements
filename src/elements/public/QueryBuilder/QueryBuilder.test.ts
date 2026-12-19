@@ -507,6 +507,27 @@ describe('QueryBuilder', () => {
     expect(element).to.have.value('');
   });
 
+  it('offers no Not operator for a list option that is not negatable', async () => {
+    const list = [{ rawLabel: 'M', value: 'M' }];
+    const element = await fixture<QueryBuilder>(html`
+      <foxy-query-builder
+        .options=${[
+          { type: Type.Any, path: 'foo', label: 'option_foo', list, negatable: false },
+          { type: Type.Any, path: 'bar', label: 'option_bar', list },
+        ]}
+      >
+      </foxy-query-builder>
+    `);
+
+    const [foo, bar] = [
+      ...element.renderRoot.querySelectorAll('[aria-label="query_builder_rule"]'),
+    ];
+    const values = (rule: Element) =>
+      [...rule.querySelector('select')!.options].map(option => option.value);
+    expect(values(foo)).to.deep.equal(['any', 'equal']);
+    expect(values(bar)).to.deep.equal(['any', 'equal', 'not']);
+  });
+
   it('renders a field for Type.String option in simple mode', async () => {
     const element = await fixture<QueryBuilder>(html`
       <foxy-query-builder .options=${[{ type: Type.String, path: 'foo', label: 'option_foo' }]}>

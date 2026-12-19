@@ -20,7 +20,7 @@ export const SimpleListRule: SimpleRuleComponent = params => {
       options: [
         { label: 'value_any', value: 'any' },
         { label: 'operator_equal', value: 'equal' },
-        { label: 'operator_not', value: Operator.Not },
+        ...(option.negatable === false ? [] : [{ label: 'operator_not', value: Operator.Not }]),
       ],
       t,
       onChange: newValue => {

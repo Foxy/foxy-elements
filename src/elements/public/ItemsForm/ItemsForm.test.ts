@@ -1,8 +1,10 @@
 import { fixture, expect, html, oneEvent, aTimeout } from '@open-wc/testing';
 import * as sinon from 'sinon';
-import { ItemsForm } from './ItemsForm';
+import { Item, ItemsForm } from './ItemsForm';
 import { MockItem } from '../../../mocks/FxItem';
 import { Dropdown, ErrorScreen } from '../../private/index';
+import { FIXTURE_STORE, stubCatalog } from '../../storefront/lib/fixtures';
+import type { CatalogStub } from '../../storefront/lib/fixtures';
 
 const cartWideFields = ['sub_token', 'sub_modify', 'sub_restart', 'sub_cancel'];
 
@@ -826,3 +828,213 @@ function valuesFromField(formData: FormData, name: string): FormDataEntryValue[]
   });
   return values;
 }
+
+describe('ItemsForm part tokens', () => {
+  async function render(tokens = '') {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div style=${tokens}>
+        <test-items-form currency="usd" store="test.foxycart.com"></test-items-form>
+      </div>
+    `);
+
+    const form = wrapper.querySelector('test-items-form') as ItemsForm;
+    await form.updateComplete;
+    return getComputedStyle(form);
+  }
+
+  it('has a transparent square backdrop by default', async () => {
+    const style = await render();
+    expect(style.backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    expect(style.paddingTop).to.equal('0px');
+    expect(style.borderTopLeftRadius).to.equal('0px');
+  });
+
+  for (const [token, value, prop] of [
+    ['--lumo-backdrop-background', 'rgb(1, 2, 3)', 'backgroundColor'],
+    ['--lumo-backdrop-padding', '17px', 'paddingTop'],
+    ['--lumo-backdrop-border-radius', '9px', 'borderTopLeftRadius'],
+  ] as const) {
+    it(`${token} styles the host`, async () => {
+      expect((await render(`${token}: ${value}`))[prop]).to.equal(value);
+    });
+  }
+});
+
+describe('ItemsForm layout', () => {
+  // This file defines no `foxy-items-form` or `foxy-item`, so the test uses tags of its own.
+  customElements.define('test-layout-items-form', class extends ItemsForm {});
+  customElements.define('test-layout-item', class extends Item {});
+
+  it('lines up the photos of items with no description', async () => {
+    const form = await fixture<ItemsForm>(html`
+      <test-layout-items-form store="test.foxycart.com" currency="usd" style="width: 640px">
+        <test-layout-item
+          name="Enamel Camp Mug, 12 oz"
+          price="16.4"
+          code="MUG-ENAMEL-12"
+          quantity="1"
+        >
+        </test-layout-item>
+        <test-layout-item
+          name="Steel Spork"
+          price="7.95"
+          code="SPORK-STEEL"
+          quantity="1"
+        ></test-layout-item>
+        <test-layout-item name="Trail Map, Blue Ridge" price="12.5" code="MAP-BR-2026" quantity="1">
+        </test-layout-item>
+      </test-layout-items-form>
+    `);
+
+    await aTimeout(100);
+    const lefts = [...form.querySelectorAll('test-layout-item')].map(item => {
+      const preview = item.shadowRoot!.querySelector('.preview')!;
+      return Math.round(preview.getBoundingClientRect().left);
+    });
+
+    expect(new Set(lefts).size).to.equal(1);
+  });
+
+  it('keeps child items inside their parent, beside its photo', async () => {
+    const form = await fixture<ItemsForm>(html`
+      <test-layout-items-form store="test.foxycart.com" currency="usd" style="width: 640px">
+        <test-layout-item name="Camp Kitchen Set" price="54.5" code="KIT-CAMP" quantity="1">
+          <test-layout-item slot="items" name="Steel Spork" price="7.95" code="SPORK-STEEL">
+          </test-layout-item>
+          <test-layout-item slot="items" name="Enamel Mug" price="16.4" code="MUG-ENAMEL-12">
+          </test-layout-item>
+        </test-layout-item>
+        <test-layout-item name="Trail Map, Blue Ridge" price="12.5" code="MAP-BR-2026" quantity="1">
+        </test-layout-item>
+      </test-layout-items-form>
+    `);
+
+    await aTimeout(100);
+    const [parent, map] = [...form.children] as Item[];
+    const children = [...parent.querySelectorAll('test-layout-item')] as Item[];
+    const box = (el: Element) => el.getBoundingClientRect();
+    const parentBox = box(parent.shadowRoot!.querySelector('article')!);
+    const parentPhoto = box(parent.shadowRoot!.querySelector('.preview')!);
+
+    expect(children.map(child => child.hasAttribute('data-bundled'))).to.deep.equal([true, true]);
+    for (const child of children) {
+      const childBox = box(child);
+      expect(childBox.left).to.be.at.least(parentPhoto.right);
+      expect(childBox.top).to.be.at.least(parentBox.top);
+      expect(childBox.bottom).to.be.at.most(parentBox.bottom);
+    }
+
+    const mapPhoto = box(map.shadowRoot!.querySelector('.preview')!);
+    expect(Math.round(mapPhoto.left)).to.equal(Math.round(parentPhoto.left));
+    expect(mapPhoto.top).to.be.at.least(parentBox.bottom);
+  });
+});
+
+describe('ItemsForm store theme', () => {
+  let stub: CatalogStub;
+  let settingsRequests: string[];
+  const realFetch = window.fetch;
+  const OriginalResizeObserver = window.ResizeObserver;
+  const themeStyle = () => document.head.querySelector('style[data-foxy-store-theme]');
+  const settle = () => new Promise(resolve => setTimeout(resolve, 50));
+
+  // @ts-expect-error disabling ResizeObserver because it errors in test env
+  before(() => (window.ResizeObserver = undefined));
+  after(() => (window.ResizeObserver = OriginalResizeObserver));
+
+  beforeEach(() => {
+    stub = stubCatalog();
+    stub.look = { theme: { tokens: { 'primary-color': '#0057d9' }, custom_css: null } };
+    settingsRequests = [];
+    const stubbed = window.fetch;
+    window.fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (!url.endsWith('/s/products/store/settings')) return stubbed(input, init);
+      settingsRequests.push(url);
+      return url.includes(FIXTURE_STORE)
+        ? stubbed(input, init)
+        : Promise.resolve(new Response('{}'));
+    };
+  });
+
+  afterEach(() => {
+    stub.restore();
+    window.fetch = realFetch;
+  });
+
+  const mount = (attributes: string) =>
+    fixture<ItemsForm>(`<test-items-form ${attributes} currency="usd"></test-items-form>`);
+
+  it('has a reflected boolean property "storeTheme"', () => {
+    expect(ItemsForm).to.have.deep.nested.property('properties.storeTheme', {
+      type: Boolean,
+      attribute: 'store-theme',
+      noAccessor: true,
+    });
+    const element = document.createElement('test-items-form-regular') as ItemsForm;
+    expect(element.storeTheme).to.be.false;
+    element.storeTheme = true;
+    expect(element.hasAttribute('store-theme')).to.be.true;
+    element.removeAttribute('store-theme');
+    expect(element.storeTheme).to.be.false;
+  });
+
+  it('asks for nothing and applies nothing without store-theme', async () => {
+    await mount(`store="${FIXTURE_STORE}"`);
+    await settle();
+    expect(settingsRequests).to.have.length(0);
+    expect(themeStyle()).to.be.null;
+  });
+
+  it('applies the theme of a store domain with store-theme', async () => {
+    await mount(`store-theme store="${FIXTURE_STORE}"`);
+    await settle();
+    expect(settingsRequests).to.deep.equal([`https://${FIXTURE_STORE}/s/products/store/settings`]);
+    expect(document.head.querySelectorAll('style[data-foxy-store-theme]')).to.have.length(1);
+    expect(themeStyle()).to.have.attribute('data-foxy-store-theme', FIXTURE_STORE);
+  });
+
+  it('applies the theme of a bare store name with store-theme', async () => {
+    await mount('store-theme store="demo-goods"');
+    await settle();
+    expect(settingsRequests).to.deep.equal([`https://${FIXTURE_STORE}/s/products/store/settings`]);
+    expect(themeStyle()).to.exist;
+  });
+
+  it('follows the theme once store-theme is added later', async () => {
+    const element = await mount(`store="${FIXTURE_STORE}"`);
+    await settle();
+    expect(themeStyle()).to.be.null;
+    element.storeTheme = true;
+    await settle();
+    expect(themeStyle()).to.exist;
+  });
+
+  it('stops following when disconnected, and follows again when reconnected', async () => {
+    const element = await mount(`store-theme store="${FIXTURE_STORE}"`);
+    await settle();
+    const parent = element.parentElement!;
+    element.remove();
+    themeStyle()?.remove();
+    window.dispatchEvent(
+      new CustomEvent('foxy-product-settings', {
+        detail: {
+          store: FIXTURE_STORE,
+          settings: { theme: { tokens: { 'primary-color': '#112233' }, custom_css: null } },
+        },
+      })
+    );
+    expect(themeStyle()).to.be.null;
+    parent.append(element);
+    await settle();
+    expect(themeStyle()).to.exist;
+  });
+
+  it('follows the new store when the store changes', async () => {
+    const element = await mount(`store-theme store="${FIXTURE_STORE}"`);
+    await settle();
+    element.store = 'other.example.com';
+    await settle();
+    expect(settingsRequests).to.include('https://other.example.com/s/products/store/settings');
+  });
+});

@@ -25,7 +25,7 @@ export class Group extends LitElement {
   public frame = false;
 
   public render(): TemplateResult {
-    const frameClass = 'bg-contrast-5 overflow-hidden';
+    const frameClass = 'bg-panel overflow-hidden';
 
     return html`
       <section class="space-y-s font-lumo antialiased">

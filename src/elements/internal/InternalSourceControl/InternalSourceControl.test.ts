@@ -103,6 +103,42 @@ describe('InternalSourceControl', () => {
     expect(field.labels[0]).to.contain.text('test helper text');
   });
 
+  it('in the summary-item layout, puts the label above the editor and the helper text below it', async () => {
+    const layout = html`<test-internal-source-control
+      layout="summary-item"
+    ></test-internal-source-control>`;
+    const control = await fixture<TestControl>(layout);
+    control.label = 'Custom CSS';
+    control.helperText = 'Applies to every element';
+    await control.requestUpdate();
+
+    const label = control.renderRoot.querySelector('[part="label"]')!;
+    const helper = control.renderRoot.querySelector('[part="helper-text"]')!;
+    const editor = control.renderRoot.querySelector('[part="editor"]')!;
+
+    expect(label).to.have.trimmed.text('Custom CSS');
+    expect(helper).to.have.trimmed.text('Applies to every element');
+    expect(label.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING).to.not.equal(
+      0
+    );
+    expect(editor.compareDocumentPosition(helper) & Node.DOCUMENT_POSITION_FOLLOWING).to.not.equal(
+      0
+    );
+  });
+
+  it('in the summary-item layout, hides an empty label and helper text', async () => {
+    const layout = html`<test-internal-source-control
+      layout="summary-item"
+    ></test-internal-source-control>`;
+    const control = await fixture<TestControl>(layout);
+    control.label = '';
+    control.helperText = '';
+    await control.requestUpdate();
+
+    expect(control.renderRoot.querySelector('[part="label"]')).to.have.attribute('hidden');
+    expect(control.renderRoot.querySelector('[part="helper-text"]')).to.have.attribute('hidden');
+  });
+
   it('renders error message if present', async () => {
     const layout = html`<test-internal-source-control></test-internal-source-control>`;
     const control = await fixture<TestControl>(layout);

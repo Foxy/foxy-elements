@@ -1,4 +1,4 @@
-import type { PropertyDeclarations, TemplateResult } from 'lit-element';
+import type { CSSResultArray, PropertyDeclarations, TemplateResult } from 'lit-element';
 import type { CollectionPage, NucleonElement } from '../../public/index';
 import type { BulkAction, SwipeAction } from './types';
 import type { InternalSummaryControl } from '../InternalSummaryControl/InternalSummaryControl';
@@ -15,9 +15,22 @@ import { InternalEditableControl } from '../InternalEditableControl/InternalEdit
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { classMap } from '../../../utils/class-map';
 import { render } from 'lit-html';
-import { html } from 'lit-element';
+import { css, html, svg } from 'lit-element';
 
 export class InternalAsyncListControl extends InternalEditableControl {
+  static get styles(): CSSResultArray {
+    return [
+      ...super.styles,
+      css`
+        /* Level with the top of the card beside it, not with its last line. */
+        vaadin-checkbox[data-async-list-control]::part(checkbox) {
+          align-self: flex-start;
+          margin-top: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px);
+        }
+      `,
+    ];
+  }
+
   static get properties(): PropertyDeclarations {
     return {
       ...super.properties,
@@ -25,6 +38,8 @@ export class InternalAsyncListControl extends InternalEditableControl {
       keepDialogOpenOnPost: { type: Boolean, attribute: 'keep-dialog-open-on-post' },
       hideDeleteButton: { type: Boolean, attribute: 'hide-delete-button' },
       hideCreateButton: { type: Boolean, attribute: 'hide-create-button' },
+      createIcon: { type: Boolean, attribute: 'create-icon' },
+      createHandler: { attribute: false },
       createPageHref: { attribute: 'create-page-href' },
       getPageHref: { attribute: false },
       pageHrefTarget: { attribute: 'page-href-target' },
@@ -115,6 +130,15 @@ export class InternalAsyncListControl extends InternalEditableControl {
   /** Hides Create button if true. */
   hideCreateButton = false;
 
+  /** Puts a plus after the Create button's text, such as "Add a tag +". */
+  createIcon = false;
+
+  /**
+   * If set, the Create button calls this with itself instead of opening the form dialog,
+   * and shows even without a `form`. For a list whose items are made by something other than its form.
+   */
+  createHandler: ((opener: HTMLElement) => void) | null = null;
+
   /** If set, renders list items as <a> tags. */
   getPageHref: ((itemHref: string, item: unknown) => string | null) | null = null;
 
@@ -157,7 +181,7 @@ export class InternalAsyncListControl extends InternalEditableControl {
     if (this.__isSelecting) {
       return html`
         <vaadin-checkbox
-          class=${classMap({ 'block w-full': true, 'bg-contrast-5': this.layout === 'details' })}
+          class="block w-full bg-contrast-5"
           style="padding-left: calc(0.625em + (var(--lumo-border-radius) / 4) - 1px)"
           data-async-list-control
           ?disabled=${this.disabled || !!this.__activeBulkAction}
@@ -178,7 +202,8 @@ export class InternalAsyncListControl extends InternalEditableControl {
     }
 
     const href = this.getPageHref?.(ctx.href, ctx.data);
-    if (typeof href !== 'string' && !this.form) return readonlyItem;
+    const opensNothing = typeof href !== 'string' && !this.form;
+    if (opensNothing && !this.actions.length) return readonlyItem;
 
     const isDisabled = this.disabledSelector.matches('card', true);
     const card = this.__cardRenderer(ctx);
@@ -192,7 +217,10 @@ export class InternalAsyncListControl extends InternalEditableControl {
       'hover-bg-contrast-10': !isDisabled,
     });
 
-    if (this.getPageHref) {
+    if (opensNothing) {
+      // A row that opens nothing can still have swipe actions.
+      clickableItem = readonlyItem;
+    } else if (this.getPageHref) {
       if (isDisabled) {
         clickableItem = html`<div class=${wrapperClass}>${card}</div>`;
       } else {
@@ -371,14 +399,14 @@ export class InternalAsyncListControl extends InternalEditableControl {
           `
         : html`
             <div class="flex gap-s items-center justify-between font-medium">
-              <span class="text-body mr-auto text-l">
+              <span class="text-body mr-auto text-l leading-s">
                 ${this.label && this.label !== 'label' ? this.label : ''}
               </span>
               ${actions}
             </div>
 
             <div
-              class="text-secondary text-s"
+              class="text-secondary text-s leading-s"
               ?hidden=${!this.helperText || this.helperText === 'helper_text'}
             >
               ${this.helperText}
@@ -456,6 +484,13 @@ export class InternalAsyncListControl extends InternalEditableControl {
   }
 
   private __renderActions() {
+    const canCreate =
+      !!(this.form || this.createPageHref || this.createHandler) &&
+      !this.readonly &&
+      !this.hideCreateButton &&
+      !this.__isSelecting;
+    const createsOnPage = !!this.createPageHref && !this.disabled;
+
     return [
       this.filters.length > 0 && !this.__isSelecting
         ? html`
@@ -544,12 +579,7 @@ export class InternalAsyncListControl extends InternalEditableControl {
           `
         : '',
 
-      (!this.form && !this.createPageHref) ||
-      this.readonly ||
-      this.hideCreateButton ||
-      this.__isSelecting
-        ? ''
-        : this.createPageHref && !this.disabled
+      canCreate && createsOnPage
         ? html`
             <a
               class="rounded-s text-primary group focus-outline-none focus-ring-2 focus-ring-primary-50"
@@ -563,16 +593,22 @@ export class InternalAsyncListControl extends InternalEditableControl {
               </foxy-i18n>
             </a>
           `
-        : html`
+        : '',
+
+      canCreate && !createsOnPage
+        ? html`
             <foxy-internal-button
               theme="tertiary-inline"
+              class="ml-xs"
               ?disabled=${this.disabled}
               @click=${(evt: Event) => {
                 evt.preventDefault();
                 evt.stopPropagation();
 
-                const dialog = this.__dialog;
                 const button = evt.currentTarget as HTMLButtonElement;
+                if (this.createHandler) return this.createHandler(button);
+
+                const dialog = this.__dialog;
 
                 dialog.header = 'header_create';
                 dialog.href = '';
@@ -580,8 +616,12 @@ export class InternalAsyncListControl extends InternalEditableControl {
               }}
             >
               <foxy-i18n infer="pagination" key="create_button_text"></foxy-i18n>
+              ${this.createIcon
+                ? svg`<svg data-testid="create-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" style="display: inline-block; width: 1em; height: 1em; margin-left: 0.125em; vertical-align: -0.125em"><path d="M8 3v10M3 8h10"></path></svg>`
+                : ''}
             </foxy-internal-button>
-          `,
+          `
+        : '',
     ].filter(v => !!v);
   }
 

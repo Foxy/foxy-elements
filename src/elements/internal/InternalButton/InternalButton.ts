@@ -76,15 +76,18 @@ export class InternalButton extends LitElement {
       // `[focus-ring]` replaced by `:active` and `:focus-visible`.
       css`
         :host {
-          --lumo-button-size: var(--lumo-size-m);
-          min-width: calc(var(--lumo-button-size) * 2);
-          height: var(--lumo-button-size);
-          padding: 0 calc(var(--lumo-button-size) / 3 + var(--lumo-border-radius) / 2);
+          /* Declaring --lumo-button-size here would hide the value a parent sets. */
+          --_lumo-button-size: var(--lumo-button-size, var(--lumo-size-m));
+          min-width: calc(var(--_lumo-button-size) * 2);
+          height: var(--_lumo-button-size);
+          padding: 0 calc(var(--_lumo-button-size) / 3 + var(--lumo-border-radius) / 2);
           margin: var(--lumo-space-xs) 0;
           box-sizing: border-box;
-          font-family: var(--lumo-font-family);
+          font-family: var(--lumo-button-font-family, var(--lumo-font-family));
           font-size: var(--lumo-font-size-m);
-          font-weight: 500;
+          font-weight: var(--lumo-button-font-weight, 500);
+          letter-spacing: var(--lumo-button-letter-spacing, normal);
+          text-transform: var(--lumo-button-text-transform, none);
           color: var(--_lumo-button-color, var(--lumo-primary-text-color));
           background-color: var(--_lumo-button-background-color, var(--lumo-contrast-5pct));
           border-radius: var(--lumo-border-radius);
@@ -100,23 +103,42 @@ export class InternalButton extends LitElement {
         }
 
         [part='label'] {
-          padding: calc(var(--lumo-button-size) / 6) 0;
+          padding: calc(var(--_lumo-button-size) / 6) 0;
         }
 
         :host([theme~='small']) {
           font-size: var(--lumo-font-size-s);
-          --lumo-button-size: var(--lumo-size-s);
+          --_lumo-button-size: var(--lumo-size-s);
         }
 
         :host([theme~='large']) {
           font-size: var(--lumo-font-size-l);
-          --lumo-button-size: var(--lumo-size-l);
+          --_lumo-button-size: var(--lumo-size-l);
         }
 
         :host([disabled][disabled]) {
           pointer-events: none;
           color: var(--lumo-disabled-text-color);
-          background-color: var(--lumo-contrast-5pct);
+          background-color: var(--lumo-button-disabled-background, var(--lumo-contrast-5pct));
+          opacity: var(--lumo-button-disabled-opacity, 1);
+        }
+
+        /*
+         * The border is drawn on its own layer, not the host: a parent's stylesheet (such as
+         * Tailwind's base, which sets border-width: 0 on every element) beats :host rules.
+         * Text-like buttons have no box to draw a border or a disabled fill on.
+         */
+        [part='border'] {
+          position: absolute;
+          inset: 0;
+          z-index: 2;
+          box-sizing: border-box;
+          border-radius: inherit;
+          pointer-events: none;
+        }
+
+        :host(:not([theme~='tertiary']):not([theme~='tertiary-inline'])) [part='border'] {
+          border: var(--lumo-button-border, none);
         }
 
         :host::before,
@@ -178,7 +200,7 @@ export class InternalButton extends LitElement {
         }
 
         :host([theme~='tertiary']) {
-          padding: 0 calc(var(--lumo-button-size) / 6);
+          padding: 0 calc(var(--_lumo-button-size) / 6);
         }
 
         @media (hover: hover) {
@@ -210,12 +232,12 @@ export class InternalButton extends LitElement {
         :host([theme~='primary']) {
           background-color: var(--_lumo-button-primary-background-color, var(--lumo-primary-color));
           color: var(--_lumo-button-primary-color, var(--lumo-primary-contrast-color));
-          font-weight: 500;
-          min-width: calc(var(--lumo-button-size) * 2.5);
+          font-weight: var(--lumo-button-font-weight, 500);
+          min-width: calc(var(--_lumo-button-size) * 2.5);
         }
 
         :host([theme~='primary'][disabled]) {
-          background-color: var(--lumo-primary-color-50pct);
+          background-color: var(--lumo-button-disabled-background, var(--lumo-primary-color-50pct));
           color: var(--lumo-primary-contrast-color);
         }
 
@@ -251,7 +273,7 @@ export class InternalButton extends LitElement {
         }
 
         :host([theme~='success'][theme~='primary'][disabled]) {
-          background-color: var(--lumo-success-color-50pct);
+          background-color: var(--lumo-button-disabled-background, var(--lumo-success-color-50pct));
         }
 
         :host([theme~='error']) {
@@ -264,7 +286,7 @@ export class InternalButton extends LitElement {
         }
 
         :host([theme~='error'][theme~='primary'][disabled]) {
-          background-color: var(--lumo-error-color-50pct);
+          background-color: var(--lumo-button-disabled-background, var(--lumo-error-color-50pct));
         }
 
         :host([theme~='contrast']) {
@@ -277,7 +299,7 @@ export class InternalButton extends LitElement {
         }
 
         :host([theme~='contrast'][theme~='primary'][disabled]) {
-          background-color: var(--lumo-contrast-50pct);
+          background-color: var(--lumo-button-disabled-background, var(--lumo-contrast-50pct));
         }
 
         [part] ::slotted(iron-icon) {
@@ -302,9 +324,9 @@ export class InternalButton extends LitElement {
         }
 
         :host([theme~='icon']:not([theme~='tertiary-inline'])) {
-          min-width: var(--lumo-button-size);
-          padding-left: calc(var(--lumo-button-size) / 4);
-          padding-right: calc(var(--lumo-button-size) / 4);
+          min-width: var(--_lumo-button-size);
+          padding-left: calc(var(--_lumo-button-size) / 4);
+          padding-right: calc(var(--_lumo-button-size) / 4);
         }
 
         :host([theme~='icon']) [part='prefix'],
@@ -367,6 +389,7 @@ export class InternalButton extends LitElement {
 
   render(): TemplateResult {
     return html`
+      <div part="border"></div>
       <div class="container">
         <span part="prefix"><slot name="prefix"></slot></span>
         <span part="label"><slot></slot></span>

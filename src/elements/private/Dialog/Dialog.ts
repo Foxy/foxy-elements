@@ -11,6 +11,7 @@ import { FetchEvent } from '../../public/NucleonElement/FetchEvent';
 import { ThemeableMixin } from '../../../mixins/themeable';
 import { TranslatableMixin } from '../../../mixins/translatable';
 import { classMap } from '../../../utils/class-map';
+import { shareStoreTheme } from '../../../utils/share-store-theme';
 import { InferrableMixin } from '../../../mixins/inferrable';
 
 const Base = TranslatableMixin(ConfigurableMixin(ThemeableMixin(InferrableMixin(LitElement))));
@@ -50,6 +51,7 @@ export abstract class Dialog extends Base {
       centered: { type: Boolean },
       closable: { type: Boolean },
       editable: { type: Boolean },
+      saveKey: { type: String, attribute: 'save-key' },
       header: { type: String },
       group: {},
       alert: { type: Boolean },
@@ -84,6 +86,9 @@ export abstract class Dialog extends Base {
 
   /** When true, renders Save button in the header. */
   editable = false;
+
+  /** The i18next key of the Save button's text, such as `create` for a dialog that adds something. */
+  saveKey = 'save';
 
   /** Header text or a i18next key for it. */
   header = '';
@@ -241,7 +246,7 @@ export abstract class Dialog extends Base {
                       class="ml-auto h-auto min-h-0 min-w-0 m-xs px-m"
                       @click=${this.save}
                     >
-                      <foxy-i18n ns=${this.ns} lang=${this.lang} key="save"></foxy-i18n>
+                      <foxy-i18n ns=${this.ns} lang=${this.lang} key=${this.saveKey}></foxy-i18n>
                     </foxy-internal-button>
                   `
                 : html`<div></div>`}
@@ -305,6 +310,7 @@ export abstract class Dialog extends Base {
    */
   async show(returnFocusTo?: HTMLElement): Promise<void> {
     this.__returnFocusTo = returnFocusTo;
+    this.__followStoreTheme();
 
     await this.__setConnected(true);
     await this.__setOpenDialogs([this, ...Dialog.openDialogs]);
@@ -316,6 +322,13 @@ export abstract class Dialog extends Base {
   /** Alias for `dialog.hide(false)`. */
   async save(): Promise<void> {
     await this.hide(false);
+  }
+
+  // The window sits in the dialog windows host, outside the element that holds the dialog, so it
+  // can't inherit that element's store theme.
+  private __followStoreTheme() {
+    const dialogWindow = Dialog.dialogWindows.get(this);
+    if (dialogWindow) shareStoreTheme(this, dialogWindow);
   }
 
   private async __setOpenDialogs(newValue: Dialog[]) {
