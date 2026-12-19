@@ -23,7 +23,9 @@ export function identifierRow(
     handleEvent: (evt: Event) => {
       if (evt.type === 'keydown' && (evt as KeyboardEvent).key !== 'Enter') return;
       const value = form.form.definition?.[key];
-      if (typeof value === 'string' && value !== value.trim()) {
+      // A saved value is left as it is, so passing through its field changes nothing.
+      const saved = (form.data?.definition as ProductDefinition | undefined)?.[key];
+      if (typeof value === 'string' && value !== value.trim() && value !== saved) {
         editDefinition(form, key, value.trim());
       }
     },

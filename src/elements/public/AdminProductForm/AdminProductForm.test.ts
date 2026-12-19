@@ -1443,6 +1443,21 @@ describe('AdminProductForm', () => {
         mpn: 'KOCH 340 W',
       });
     });
+
+    it('leaves a saved value with outer spaces as it is when its field is passed through', async () => {
+      const data = await getTestData<Data>('https://demo.api/hapi/products/0', createRouter());
+      const element = await fixture<AdminProductForm>(html`
+        <foxy-admin-product-form></foxy-admin-product-form>
+      `);
+      element.data = { ...data, definition: { ...data.definition, mpn: 'KOCH-340-W ' } };
+      await element.requestUpdate();
+      const mpn = element.renderRoot.querySelector('foxy-internal-text-control[infer="mpn"]')!;
+
+      mpn.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }));
+      mpn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      expect(element.form.definition).to.include({ mpn: 'KOCH-340-W ' });
+      expect(element.in({ idle: { snapshot: 'clean' } }), 'nothing to save').to.be.true;
+    });
   });
 
   describe('images', () => {
