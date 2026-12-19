@@ -13,6 +13,7 @@ import { FIXTURE_STORE, plainMug, productHref, stubCatalog } from '../lib/fixtur
 import type { CatalogStub } from '../lib/fixtures';
 import type { ProductCollection } from './ProductCollection';
 import type { ProductTile } from '../ProductTile/ProductTile';
+import type { FetchEvent } from '../../public/NucleonElement/FetchEvent';
 import './index';
 
 let stub: CatalogStub | undefined;
@@ -292,6 +293,43 @@ describe('foxy-product-collection', () => {
     await until(() => firstPrice() === '$21.37');
     window.fetch = stubbed;
     expect(stub.requests).to.deep.equal(['/s/products', '/s/products']);
+  });
+
+  it('sends its requests to a host that handles fetch events, the look and load more included', async () => {
+    stub = stubCatalog();
+    stub.look = { product_url: '/products/{sku}' };
+    const answerLikeTheCatalog = window.fetch;
+    const fetch = sinonStub(window, 'fetch').rejects(new TypeError('Not this way'));
+    const heard: string[] = [];
+    const host = document.createElement('div');
+    host.addEventListener('fetch', event => {
+      const { request } = event as FetchEvent;
+      heard.push(`${request.method} ${request.url} ${request.headers.get('FOXY-API-VERSION')}`);
+      (event as FetchEvent).respondWith(answerLikeTheCatalog(request.url));
+    });
+    document.body.append(host);
+    try {
+      // Given its href before it is on the page, as a script or a template does.
+      const element = document.createElement('foxy-product-collection') as ProductCollection;
+      element.setAttribute('href', listHref('?tag=mugs'));
+      host.append(element);
+      await until(() => names(element).length === 2);
+      moreButton(element)!.click();
+      await until(() => names(element).length === 4);
+      const nameLink = () =>
+        tiles(element)[3].shadowRoot!.querySelector('.foxy-product-name a')?.getAttribute('href');
+      await until(() => nameLink() === '/products/COF-HUILA-340');
+      await settle();
+      expect(fetch.called).to.be.false;
+      expect(Array.from(new Set(heard)).sort()).to.deep.equal([
+        `GET https://${FIXTURE_STORE}/s/products/store/settings 1`,
+        `GET ${listHref('?tag=mugs')} 1`,
+        `GET ${listHref('?tag=mugs&cursor=2')} 1`,
+      ]);
+    } finally {
+      fetch.restore();
+      host.remove();
+    }
   });
 
   it('shows only the list of its latest href', async () => {
