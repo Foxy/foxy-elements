@@ -4,6 +4,7 @@ import type { FetchEvent } from '../NucleonElement/FetchEvent';
 import type { Resource } from '@foxy.io/sdk/core';
 import type { InternalControl } from '../../internal/InternalControl/InternalControl';
 import type { Rels } from '@foxy.io/sdk/dist/types/backend';
+import type { Data } from './types';
 
 import { expect, fixture, waitUntil } from '@open-wc/testing';
 import { BooleanSelector } from '@foxy.io/sdk/core';
@@ -170,6 +171,33 @@ describe('Transaction', () => {
   it('always keeps data-is-fed control readonly', () => {
     const element = new Transaction();
     expect(element.readonlySelector.matches('datafeed:data-is-fed', true)).to.be.true;
+  });
+
+  [
+    { rels: [], editable: false },
+    { rels: ['fx:void'], editable: true },
+    { rels: ['fx:refund'], editable: true },
+    { rels: ['fx:capture'], editable: true },
+    { rels: ['fx:void', 'fx:capture'], editable: true },
+  ].forEach(({ rels, editable }) => {
+    const verb = editable ? 'unlocks' : 'locks';
+    const name = rels.length ? `with ${rels.join(' and ')}` : 'without void, refund or capture';
+
+    it(`${verb} items, attributes and custom fields ${name}`, async () => {
+      const href = 'https://demo.api/hapi/transactions/0';
+      const data = await getTestData<Data>(href);
+      const element = new Transaction();
+
+      delete (data._links as Partial<typeof data._links>)['fx:void'];
+      delete (data._links as Partial<typeof data._links>)['fx:refund'];
+      delete (data._links as Partial<typeof data._links>)['fx:capture'];
+      rels.forEach(rel => ((data._links as any)[rel] = { href: 'about:blank' }));
+      element.data = data;
+
+      ['items', 'attributes', 'custom-fields'].forEach(path => {
+        expect(element.readonlySelector.matches(path, true), path).to.equal(!editable);
+      });
+    });
   });
 
   it("hides XML datafeed controls when store doesn't have XML datafeed enabled", async () => {
