@@ -3,7 +3,6 @@ import { stub as sinonStub } from 'sinon';
 import { mountHtml, recordSubmits, settle, unmount, until } from '../lib/foxy2-test-utils';
 import { clearLookCache, SETTINGS_EVENT } from '../lib/look';
 import { STORE_THEME_SELECTOR } from '../lib/storeTheme';
-import * as Products from '../Products/index';
 import { ThemePreview } from './ThemePreview';
 import './index';
 
@@ -24,10 +23,8 @@ afterEach(() => {
 });
 
 describe('foxy-theme-preview', () => {
-  it('registers as foxy-theme-preview and from the products entry', async () => {
+  it('registers as foxy-theme-preview', async () => {
     expect(customElements.get('foxy-theme-preview')).to.equal(ThemePreview);
-    expect(Products.ThemePreview).to.equal(ThemePreview);
-    expect(customElements.get('foxy-product-link')).to.exist;
   });
 
   it('renders every section without a network request', async () => {

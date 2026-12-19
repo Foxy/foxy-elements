@@ -1,4 +1,5 @@
 import '../../public/I18n/index';
+import './translations';
 
 import { LitElement, TemplateResult } from 'lit-element';
 import { InferrableMixin } from '../../../mixins/inferrable';

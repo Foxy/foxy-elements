@@ -1,5 +1,3 @@
-import '../lib/translations';
-
 import { ThemePreview } from './ThemePreview';
 
 if (!customElements.get('foxy-theme-preview'))
