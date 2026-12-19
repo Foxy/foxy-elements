@@ -4150,9 +4150,15 @@ describe('AdminProductForm', () => {
         price_mod: 1.5,
         price_mods: { EUR: 1.35 },
       };
+      const wrap = {
+        name: 'wrap_style',
+        label: 'Wrap style',
+        type: 'select',
+        values: [{ value: 'Kraft' }, { value: 'Linen', price_mod: 4.5, price_mods: { EUR: 4.2 } }],
+      };
       const definition = {
         ...parent.definition,
-        modifiers: [...parent.definition.modifiers!, note],
+        modifiers: [...parent.definition.modifiers!, note, wrap],
       };
       const request = new Request('https://demo.api/hapi/products/1', {
         method: 'PATCH',
@@ -4175,14 +4181,25 @@ describe('AdminProductForm', () => {
       ))!;
       await settle(element, modifiers);
 
-      const row = byTestId(modifiers.renderRoot, 'modifier-inherited').find(
-        inherited => inherited.dataset.name === 'gift_note'
-      )!;
-      byTestId(row, 'modifier-open')[0].click();
-      await settle(element, modifiers);
+      const open = async (name: string) => {
+        const row = byTestId(modifiers.renderRoot, 'modifier-inherited').find(
+          inherited => inherited.dataset.name === name
+        )!;
+        byTestId(row, 'modifier-open')[0].click();
+        await settle(element, modifiers);
+      };
+      const own = () => (element.form.definition?.modifiers ?? []).map(modifier => modifier.name);
+      await open('gift_note');
       await saveModifier(element, modifiers);
-      const own = element.form.definition?.modifiers ?? [];
-      expect(own.map(modifier => modifier.name)).to.deep.equal(['engraving']);
+      expect(own()).to.deep.equal(['engraving']);
+
+      // A value saved in its own dialog unchanged changes nothing either.
+      await open('wrap_style');
+      byTestId(modifierRoot(modifiers), 'modifier-value-open')[1].click();
+      await settle(element, modifiers);
+      await saveModifier(element, modifiers, 'modifier-value-dialog');
+      await saveModifier(element, modifiers);
+      expect(own()).to.deep.equal(['engraving']);
     });
 
     it('adds a modifier of its own in a dialog, as a list or text, and reorders its own', async () => {

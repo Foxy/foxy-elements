@@ -806,7 +806,7 @@ export class InternalAdminProductFormModifiersControl extends InternalControl {
       if (!untouched) this.__setOwn([...own, modifier]);
     } else if (kind === 'inherited') {
       // Both as Save keeps them: the API may send an amount as a number, which Save makes text.
-      const changed = base && canonical(modifier) !== canonical(asSaved(base, false));
+      const changed = base && canonical(asKept(modifier)) !== canonical(asKept(base));
       if (changed) this.__setOwn([...own, modifier]);
     } else if (index !== null) {
       this.__setOwn(own.map((m, i) => (i === index ? modifier : m)));
@@ -1072,6 +1072,12 @@ function asSaved(typed: ProductModifier, isNew: boolean): ProductModifier {
     modifier = withTrimmedAmounts(modifier, typed);
   }
   return modifier;
+}
+
+/** A modifier as its dialog's Save keeps it, with its values as their own dialog's Save keeps them. */
+function asKept(modifier: ProductModifier): ProductModifier {
+  const kept = asSaved(modifier, false);
+  return kept.values ? { ...kept, values: kept.values.map(valueAsSaved) } : kept;
 }
 
 /** A value as the value dialog's Save keeps it. */
