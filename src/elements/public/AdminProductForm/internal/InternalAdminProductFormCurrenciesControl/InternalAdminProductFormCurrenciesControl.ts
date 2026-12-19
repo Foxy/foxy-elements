@@ -454,13 +454,22 @@ export class InternalAdminProductFormCurrenciesControl extends InternalControl {
 
     const own = this.__own;
     const form = this.nucleon as AdminProductForm | null;
-    const amounts = (field: 'price' | 'list') =>
+    const amounts = (field: 'price' | 'list', shown?: Amounts) =>
       rows.reduce<Amounts | undefined>(
-        (all, row) => withAmount(all, row.code, row[field].trim()),
+        (all, row) =>
+          withAmount(all, row.code, row[field].trim() || String(shown?.[row.code] ?? '')),
         undefined
       );
-    const prices = amounts('price');
-    const listPrices = amounts('list');
+    let prices = amounts('price');
+    let listPrices = amounts('list');
+
+    // The API replaces the pricing group as one, so a product that starts setting it keeps
+    // the inherited amounts its blank rows showed.
+    const edited = !same(own?.prices, prices) || !same(own?.list_prices, listPrices);
+    if (edited && !ownsPricing(own)) {
+      prices = amounts('price', this.inherited?.prices);
+      listPrices = amounts('list', this.inherited?.list_prices);
+    }
 
     // Only what changed: leaving a product that inherits its prices alone keeps it inheriting.
     if (!same(own?.prices, prices)) editPricing(form, 'prices', prices, this.inherited);

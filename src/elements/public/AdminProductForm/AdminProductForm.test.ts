@@ -7511,6 +7511,29 @@ describe('AdminProductForm', () => {
       expect(element.form.definition).to.not.have.property('list_prices');
     });
 
+    it('keeps every inherited amount the dialog showed when a variant sets one currency', async () => {
+      const { element, click, type, settle } = await mount({ id: 2 });
+      // GBP is a number, which the API may send.
+      element.parentProduct = {
+        product_type: 'parent',
+        compiled_definition: {
+          name: 'Tee',
+          price: 20,
+          prices: { EUR: '17.40', GBP: 14.85 },
+          list_prices: { EUR: '19.90' },
+        },
+      } as unknown as Data;
+      await settle();
+      await click('other-currencies');
+      await type('currency-price-GBP', '15.10');
+      await click('save-button');
+      expect(element.form.definition).to.deep.include({
+        price: 20,
+        prices: { EUR: '17.40', GBP: '15.10' },
+        list_prices: { EUR: '19.90' },
+      });
+    });
+
     it('leaves a variant that inherits its prices alone when Done changes nothing', async () => {
       const { element, click } = await mount({ id: 2 });
       await click('other-currencies');
