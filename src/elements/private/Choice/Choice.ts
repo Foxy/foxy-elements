@@ -28,7 +28,9 @@ function radio(
   const enabledBg = checked ? 'option-on' : 'bg-contrast-20 group-hover-bg-contrast-30 option-off';
   const disabledBg = checked ? 'bg-primary-50' : 'bg-contrast-10';
   const scale = checked ? 'scale-100' : 'scale-0';
-  const color = disabled ? 'text-disabled' : readonly ? 'text-secondary' : 'choice-label';
+  let color = 'choice-label';
+  if (readonly) color = 'text-secondary';
+  if (disabled) color = 'text-disabled';
   const ease = 'transition ease-in-out duration-200';
   const dotBg = readonly ? 'bg-contrast-70' : 'option-dot';
   const dot = `${ease} ${disabled || readonly ? '' : 'shadow-xs'} transform ${scale} ${dotBg}`;
@@ -58,7 +60,9 @@ function check(
   const enabledBg = checked ? 'option-on' : 'bg-contrast-20 group-hover-bg-contrast-30 option-off';
   const disabledBg = checked ? 'bg-primary-50' : 'bg-contrast-10';
   const scale = checked ? 'scale-100' : 'scale-0';
-  const color = disabled ? 'text-disabled' : readonly ? 'text-secondary' : 'choice-label';
+  let color = 'choice-label';
+  if (readonly) color = 'text-secondary';
+  if (disabled) color = 'text-disabled';
   const ease = 'transition ease-in-out duration-200';
   const dot = `${ease} transform ${scale} ${readonly ? 'text-contrast-70' : 'option-mark'}`;
   const bg = readonly ? '' : disabled ? disabledBg : enabledBg;
