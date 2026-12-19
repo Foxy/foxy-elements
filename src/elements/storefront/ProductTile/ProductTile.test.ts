@@ -7,12 +7,21 @@ import {
   listenLikeFoxy2,
   mountHtml,
   recordSubmits,
+  requestUrl,
   setFoxy2,
   settle,
   unmount,
   until,
 } from '../lib/foxy2-test-utils';
-import { FIXTURE_STORE, listed, plainMug, stubCatalog, teeParent } from '../lib/fixtures';
+import {
+  asData,
+  FIXTURE_STORE,
+  listed,
+  plainMug,
+  productHref,
+  stubCatalog,
+  teeParent,
+} from '../lib/fixtures';
 import type { CatalogStub } from '../lib/fixtures';
 import type { ProductTile } from './ProductTile';
 import './index';
@@ -23,7 +32,7 @@ let warn: SinonStub | undefined;
 async function mount(attributes: string, currency = 'USD'): Promise<ProductTile> {
   stub ??= stubCatalog();
   const element = await mountHtml<ProductTile>(
-    `<foxy-product-tile store="${FIXTURE_STORE}" lang="en-US" currency="${currency}" ${attributes}></foxy-product-tile>`,
+    `<foxy-product-tile lang="en-US" currency="${currency}" ${attributes}></foxy-product-tile>`,
     'foxy-product-tile'
   );
   await until(() => element.shadowRoot!.querySelector('article') !== null);
@@ -52,8 +61,14 @@ afterEach(() => {
 });
 
 describe('foxy-product-tile', () => {
+  it('loads the product its href names', async () => {
+    const element = await mount(`href="${productHref('MUG-ENM-WHT')}"`);
+    expect(text(element, 'h3')).to.equal('Enamel Camp Mug, White');
+    expect(stub!.requests).to.deep.equal(['/s/products/MUG-ENM-WHT']);
+  });
+
   it('shows a product in its shadow root: photo, name, brand, stock note and price', async () => {
-    const element = await mount(`sku="MUG-ENM-WHT" href="/shop/{sku}"`);
+    const element = await mount(`href="${productHref('MUG-ENM-WHT')}" product-href="/shop/{sku}"`);
     expect(element.shadowRoot).to.exist;
     expect(text(element, 'h3')).to.equal('Enamel Camp Mug, White');
     expect(text(element, '.foxy-product-brand')).to.equal('Foxy Goods');
@@ -65,7 +80,7 @@ describe('foxy-product-tile', () => {
   });
 
   it("adds a simple product in one click, as a form in the page that 2.0's submit handler takes over", async () => {
-    const element = await mount(`sku="MUG-ENM-WHT" href="/shop/{sku}"`);
+    const element = await mount(`href="${productHref('MUG-ENM-WHT')}" product-href="/shop/{sku}"`);
     const recorder = recordSubmits();
     const foxy2 = listenLikeFoxy2(FIXTURE_STORE);
     action(element)!.click();
@@ -87,21 +102,21 @@ describe('foxy-product-tile', () => {
 
   it('draws a placeholder photo for a product with no photos', async () => {
     stub = stubCatalog([{ ...plainMug, definition: { ...plainMug.definition, images: [] } }]);
-    const element = await mount(`sku="${plainMug.sku}"`);
+    const element = await mount(`href="${productHref(plainMug.sku)}"`);
     const frame = root(element).querySelector<HTMLElement>('[part="media"]')!;
     expect(frame.querySelector('img')).to.equal(null);
     expect(getComputedStyle(frame).backgroundImage).to.include('data:image/svg+xml');
   });
 
   it('draws no placeholder behind a photo', async () => {
-    const element = await mount(`sku="${plainMug.sku}"`);
+    const element = await mount(`href="${productHref(plainMug.sku)}"`);
     const frame = root(element).querySelector<HTMLElement>('[part="media"]')!;
     expect(frame.querySelector('img')).to.not.equal(null);
     expect(getComputedStyle(frame).backgroundImage).to.equal('none');
   });
 
   it('exposes its card, photo frame, name, brand, price, note and button as parts', async () => {
-    const element = await mount(`sku="MUG-ENM-WHT" href="/shop/{sku}"`);
+    const element = await mount(`href="${productHref('MUG-ENM-WHT')}" product-href="/shop/{sku}"`);
     for (const part of ['tile', 'media', 'name', 'brand', 'price', 'note', 'button']) {
       expect(root(element).querySelector(`[part~="${part}"]`), part).to.exist;
     }
@@ -112,12 +127,12 @@ describe('foxy-product-tile', () => {
     stub = stubCatalog([
       { ...plainMug, definition: { ...plainMug.definition, low_stock_threshold: 2 } },
     ]);
-    const element = await mount(`sku="MUG-ENM-WHT"`);
+    const element = await mount(`href="${productHref('MUG-ENM-WHT')}"`);
     expect(root(element).querySelector('.foxy-product-note')).to.be.null;
   });
 
   it('links a parent to its page, with its price range and no button', async () => {
-    const element = await mount(`sku="TEE-ORG" href="/shop/{sku}"`);
+    const element = await mount(`href="${productHref('TEE-ORG')}" product-href="/shop/{sku}"`);
     expect(text(element, '.foxy-product-price')).to.equal('$24.95 – $26.95');
     expect(root(element).querySelector('h3 a')?.getAttribute('href')).to.equal('/shop/TEE-ORG');
     expect(root(element).querySelector('.foxy-product-tile-media')?.getAttribute('href')).to.equal(
@@ -128,7 +143,9 @@ describe('foxy-product-tile', () => {
   });
 
   it('links a product with a required modifier to its page, with no button', async () => {
-    const element = await mount(`sku="MUG-ENM-ENGRAVE" href="/shop/{sku}"`);
+    const element = await mount(
+      `href="${productHref('MUG-ENM-ENGRAVE')}" product-href="/shop/{sku}"`
+    );
     expect(root(element).querySelector('h3 a')?.getAttribute('href')).to.equal(
       '/shop/MUG-ENM-ENGRAVE'
     );
@@ -137,29 +154,31 @@ describe('foxy-product-tile', () => {
 
   it('warns once when a product needs choices and the tile has nowhere to send the shopper', async () => {
     warn = sinonStub(console, 'warn');
-    await mount(`sku="TEE-ORG"`);
-    expect(warn.calledWithMatch('TEE-ORG needs choices; give foxy-product-tile an href')).to.be
-      .true;
+    await mount(`href="${productHref('TEE-ORG')}"`);
+    expect(warn.calledWithMatch('TEE-ORG needs choices; give foxy-product-tile a product-href')).to
+      .be.true;
   });
 
   it('shows a parent given without its variants at its own price, with no request', async () => {
     stub = stubCatalog();
     const element = await mountHtml<ProductTile>(
-      `<foxy-product-tile store="${FIXTURE_STORE}" currency="USD" href="/shop/{sku}"></foxy-product-tile>`,
+      `<foxy-product-tile currency="USD" product-href="/shop/{sku}"></foxy-product-tile>`,
       'foxy-product-tile'
     );
-    element.product = listed(teeParent);
+    element.data = asData(listed(teeParent));
     await element.updateComplete;
     await settle();
     expect(stub.requests).to.deep.equal([]);
     expect(text(element, '.foxy-product-price')).to.equal('$24.95');
     expect(root(element).querySelector('h3 a')?.getAttribute('href')).to.equal('/shop/TEE-ORG');
-    // Handing it a product sets its SKU too.
-    expect(element.getAttribute('sku')).to.equal('TEE-ORG');
+    // Handing it a product sets its href to the product's own link.
+    expect(element.href).to.equal(productHref('TEE-ORG'));
   });
 
   it('says a sold-out product is sold out, with no button and its name still linked', async () => {
-    const element = await mount(`sku="COF-HUILA-340" href="/shop/{sku}"`);
+    const element = await mount(
+      `href="${productHref('COF-HUILA-340')}" product-href="/shop/{sku}"`
+    );
     expect(text(element, '.foxy-product-note')).to.equal('Sold out');
     expect(root(element).querySelector('.foxy-product-button')).to.be.null;
     expect(root(element).querySelector('h3 a')?.getAttribute('href')).to.equal(
@@ -168,23 +187,27 @@ describe('foxy-product-tile', () => {
   });
 
   it('only links, with no button, when quick-add is never', async () => {
-    const element = await mount(`sku="MUG-ENM-WHT" href="/shop/{sku}" quick-add="never"`);
+    const element = await mount(
+      `href="${productHref('MUG-ENM-WHT')}" product-href="/shop/{sku}" quick-add="never"`
+    );
     expect(root(element).querySelector('h3 a')?.getAttribute('href')).to.equal('/shop/MUG-ENM-WHT');
     expect(root(element).querySelector('.foxy-product-button')).to.be.null;
   });
 
   it('shows the default add button text without a label', async () => {
-    const element = await mount(`sku="MUG-ENM-WHT" href="/shop/{sku}"`);
+    const element = await mount(`href="${productHref('MUG-ENM-WHT')}" product-href="/shop/{sku}"`);
     expect(action(element)?.textContent?.trim()).to.equal('Add to cart');
   });
 
   it('shows the label as the add button text', async () => {
-    const element = await mount(`sku="MUG-ENM-WHT" href="/shop/{sku}" label="Add to bag"`);
+    const element = await mount(
+      `href="${productHref('MUG-ENM-WHT')}" product-href="/shop/{sku}" label="Add to bag"`
+    );
     expect(action(element)?.textContent?.trim()).to.equal('Add to bag');
   });
 
   it('updates the add button text when the label changes after render', async () => {
-    const element = await mount(`sku="MUG-ENM-WHT" href="/shop/{sku}"`);
+    const element = await mount(`href="${productHref('MUG-ENM-WHT')}" product-href="/shop/{sku}"`);
     element.setAttribute('label', 'Add to bag');
     await until(() => action(element)?.textContent?.trim() === 'Add to bag');
     element.removeAttribute('label');
@@ -192,7 +215,9 @@ describe('foxy-product-tile', () => {
   });
 
   it('writes no Product JSON-LD, anywhere', async () => {
-    const element = await mount(`sku="TEE-ORG" href="https://shop.example.com/p/{sku}"`);
+    const element = await mount(
+      `href="${productHref('TEE-ORG')}" product-href="https://shop.example.com/p/{sku}"`
+    );
     expect(jsonLdBlocks(element)).to.deep.equal([]);
     // A price is still there; the structured data is the product page's to write.
     expect(text(element, '.foxy-product-price')).to.equal('$24.95 – $26.95');
@@ -200,24 +225,24 @@ describe('foxy-product-tile', () => {
 
   it("shows a plain amount when the catalog doesn't say which currency the price is in", async () => {
     stub = stubCatalog([{ ...plainMug, currency_code: null }]);
-    const element = await mount(`sku="MUG-ENM-WHT"`);
+    const element = await mount(`href="${productHref('MUG-ENM-WHT')}"`);
     expect(text(element, '.foxy-product-price')).to.equal('16.40 18.90');
   });
 
-  it("links to the store's own product page when it has no href, and to its href when it has one", async () => {
+  it("links to the store's own product page when it has no product-href, and to its product-href when it has one", async () => {
     stub = stubCatalog();
     stub.look = { product_url: 'https://shop.example.com/p/{sku}' };
-    const element = await mount(`sku="TEE-ORG"`);
+    const element = await mount(`href="${productHref('TEE-ORG')}"`);
     const name = () => root(element).querySelector('.foxy-product-name a')?.getAttribute('href');
     await until(() => name() === 'https://shop.example.com/p/TEE-ORG');
 
-    element.setAttribute('href', '/shop/{sku}');
+    element.setAttribute('product-href', '/shop/{sku}');
     await element.updateComplete;
     expect(name()).to.equal('/shop/TEE-ORG');
   });
 
   it('sets the name heading level from heading-level', async () => {
-    const element = await mount(`sku="MUG-ENM-WHT" heading-level="5"`);
+    const element = await mount(`href="${productHref('MUG-ENM-WHT')}" heading-level="5"`);
     expect(root(element).querySelector('h5.foxy-product-name')).to.exist;
     expect(root(element).querySelector('h3')).to.be.null;
   });
@@ -233,7 +258,7 @@ describe('foxy-product-tile', () => {
       },
     ];
     stub = stubCatalog([{ ...teeParent, definition: { ...teeParent.definition, options } }]);
-    const element = await mount(`sku="TEE-ORG"`);
+    const element = await mount(`href="${productHref('TEE-ORG')}"`);
     const list = root(element).querySelector('.foxy-product-tile-swatches')!;
     expect(list.getAttribute('aria-label')).to.equal('Colour');
     expect(list.querySelectorAll('.foxy-product-tile-swatch')).to.have.lengthOf(5);
@@ -256,19 +281,17 @@ describe('foxy-product-tile', () => {
   });
 
   it('shows no colours for a product without them', async () => {
-    const element = await mount(`sku="MUG-ENM-WHT"`);
+    const element = await mount(`href="${productHref('MUG-ENM-WHT')}"`);
     expect(root(element).querySelector('.foxy-product-tile-swatches')).to.be.null;
   });
 
   it('reflects its properties', () => {
     const element = document.createElement('foxy-product-tile') as ProductTile;
-    element.sku = 'MUG-ENM-WHT';
-    element.href = '/shop/{sku}';
+    element.productHref = '/shop/{sku}';
     element.quickAdd = 'never';
     element.label = 'Add to bag';
     element.headingLevel = 2;
-    expect(element.getAttribute('sku')).to.equal('MUG-ENM-WHT');
-    expect(element.getAttribute('href')).to.equal('/shop/{sku}');
+    expect(element.getAttribute('product-href')).to.equal('/shop/{sku}');
     expect(element.getAttribute('quick-add')).to.equal('never');
     expect(element.getAttribute('label')).to.equal('Add to bag');
     expect(element.getAttribute('heading-level')).to.equal('2');
@@ -279,7 +302,9 @@ describe("foxy-product-tile's fallback content", () => {
   it("shows the merchant's content through the slot until the product loads, then its own", async () => {
     stub = stubCatalog();
     const element = await mountHtml<ProductTile>(
-      `<foxy-product-tile store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" href="/shop/{sku}"><a href="/shop/MUG-ENM-WHT">Enamel mug</a></foxy-product-tile>`,
+      `<foxy-product-tile href="${productHref(
+        'MUG-ENM-WHT'
+      )}" product-href="/shop/{sku}"><a href="/shop/MUG-ENM-WHT">Enamel mug</a></foxy-product-tile>`,
       'foxy-product-tile'
     );
     const slot = root(element).querySelector('slot')!;
@@ -294,7 +319,7 @@ describe("foxy-product-tile's fallback content", () => {
     stub = stubCatalog();
     warn = sinonStub(console, 'warn');
     const element = await mountHtml<ProductTile>(
-      `<foxy-product-tile store="${FIXTURE_STORE}" sku="NOPE-1"><span>Gone</span></foxy-product-tile>`,
+      `<foxy-product-tile href="${productHref('NOPE-1')}"><span>Gone</span></foxy-product-tile>`,
       'foxy-product-tile'
     );
     await settle();
@@ -306,12 +331,14 @@ describe("foxy-product-tile's fallback content", () => {
     stub = stubCatalog();
     const stubbed = window.fetch;
     window.fetch = (input, init) =>
-      String(input).includes('/s/products/')
+      requestUrl(input).includes('/s/products/')
         ? Promise.reject(new TypeError('Failed to fetch'))
         : stubbed(input, init);
     warn = sinonStub(console, 'warn');
     const element = await mountHtml<ProductTile>(
-      `<foxy-product-tile store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"><span>Back soon</span></foxy-product-tile>`,
+      `<foxy-product-tile href="${productHref(
+        'MUG-ENM-WHT'
+      )}"><span>Back soon</span></foxy-product-tile>`,
       'foxy-product-tile'
     );
     await settle();
@@ -324,7 +351,9 @@ describe("foxy-product-tile's fallback content", () => {
 
 describe("foxy-product-tile's analytics", () => {
   it('tells the page when a shopper goes from it to the product, and Google when asked', async () => {
-    const element = await mount(`sku="TEE-ORG" href="/shop/{sku}" analytics`);
+    const element = await mount(
+      `href="${productHref('TEE-ORG')}" product-href="/shop/{sku}" analytics`
+    );
     const heard: unknown[] = [];
     // Keeps the test page from following the link.
     element.addEventListener('click', event => event.preventDefault());
@@ -364,7 +393,7 @@ describe("foxy-product-tile's analytics", () => {
     const heard: unknown[] = [];
     const onAdd = (event: Event) => heard.push((event as CustomEvent).detail);
     document.body.addEventListener('foxy-product:add-to-cart', onAdd);
-    const element = await mount(`sku="MUG-ENM-WHT"`);
+    const element = await mount(`href="${productHref('MUG-ENM-WHT')}"`);
     await until(() => handlers['cart-submit.done'] !== undefined);
     const recorder = recordSubmits();
     action(element)!.click();
@@ -393,7 +422,7 @@ describe("foxy-product-tile's analytics", () => {
 
 describe("foxy-product-tile's part tokens", () => {
   it('restyles the card, the button and the price', async () => {
-    const element = await mount(`sku="MUG-ENM-WHT" href="/shop/{sku}"`);
+    const element = await mount(`href="${productHref('MUG-ENM-WHT')}" product-href="/shop/{sku}"`);
     const card = '.foxy-product-tile';
     expectTokens(element, root(element), [
       {

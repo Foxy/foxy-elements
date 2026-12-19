@@ -8,12 +8,20 @@ import {
   listenLikeFoxy2,
   mountHtml,
   recordSubmits,
+  requestUrl,
   setFoxy2,
   settle,
   unmount,
   until,
 } from '../lib/foxy2-test-utils';
-import { engravedMug, FIXTURE_STORE, plainMug, stubCatalog, teeParent } from '../lib/fixtures';
+import {
+  engravedMug,
+  FIXTURE_STORE,
+  plainMug,
+  productHref,
+  stubCatalog,
+  teeParent,
+} from '../lib/fixtures';
 import type { CatalogStub } from '../lib/fixtures';
 import { themes } from '../lib/themes';
 import type { CatalogProduct } from '../lib/types';
@@ -47,10 +55,19 @@ afterEach(() => {
 });
 
 describe('foxy-product-link', () => {
-  it('renders a cart link by SKU in its shadow root, before the catalog answers', async () => {
+  it('loads the product its href names', async () => {
     stub = stubCatalog();
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+      `<foxy-product-link href="${productHref('MUG-ENM-WHT')}" currency="USD"></foxy-product-link>`
+    );
+    await until(() => link(element)?.textContent === 'Add to cart · $16.40 $18.90');
+    expect(stub.requests).to.deep.equal(['/s/products/MUG-ENM-WHT']);
+  });
+
+  it("renders a cart link by its href's SKU in its shadow root, before the catalog answers", async () => {
+    stub = stubCatalog();
+    const element = await mount(
+      `<foxy-product-link href="${productHref('MUG-ENM-WHT')}"></foxy-product-link>`
     );
     expect(element.shadowRoot).to.exist;
     expect(link(element)?.href).to.equal(`https://${FIXTURE_STORE}/cart?sku=MUG-ENM-WHT`);
@@ -63,10 +80,12 @@ describe('foxy-product-link', () => {
     stub = stubCatalog();
     quietly();
     const unknown = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="COF-HUILA-340x" currency="USD"></foxy-product-link>`
+      `<foxy-product-link href="${productHref(
+        'COF-HUILA-340x'
+      )}" currency="USD"></foxy-product-link>`
     );
     const known = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" currency="USD"></foxy-product-link>`
+      `<foxy-product-link href="${productHref('MUG-ENM-WHT')}" currency="USD"></foxy-product-link>`
     );
     await settle();
     expect(link(known)?.textContent).to.equal('Add to cart · $16.40 $18.90');
@@ -85,7 +104,9 @@ describe('foxy-product-link', () => {
   it('can be a plain text link', async () => {
     stub = stubCatalog();
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" appearance="text" label="Add a mug" show-price currency="USD"></foxy-product-link>`
+      `<foxy-product-link href="${productHref(
+        'MUG-ENM-WHT'
+      )}" appearance="text" label="Add a mug" show-price currency="USD"></foxy-product-link>`
     );
     await settle();
     expect(link(element)?.classList.contains('foxy-product-text-link')).to.be.true;
@@ -96,7 +117,9 @@ describe('foxy-product-link', () => {
   it('leaves the price out of a button too narrow for it, keeping the label on one line', async () => {
     stub = stubCatalog();
     const element = await mount(
-      `<div id="frame" style="width: 420px"><foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" currency="USD" theme="bookshop"></foxy-product-link></div>`
+      `<div id="frame" style="width: 420px"><foxy-product-link href="${productHref(
+        'MUG-ENM-WHT'
+      )}" currency="USD" theme="bookshop"></foxy-product-link></div>`
     );
     await settle();
     const frame = document.getElementById('frame')!;
@@ -129,7 +152,9 @@ describe('foxy-product-link', () => {
   it('adds a quantity and goes to checkout when asked', async () => {
     stub = stubCatalog();
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="TEE-ORG-BLK-S" quantity="3" checkout label="Buy now"></foxy-product-link>`
+      `<foxy-product-link href="${productHref(
+        'TEE-ORG-BLK-S'
+      )}" quantity="3" checkout label="Buy now"></foxy-product-link>`
     );
     expect(link(element)?.href).to.equal(
       `https://${FIXTURE_STORE}/cart?sku=TEE-ORG-BLK-S&quantity=3&cart=checkout`
@@ -141,12 +166,14 @@ describe('foxy-product-link', () => {
     stub = stubCatalog();
     // 3 × $16.40 is $49.20; 3 × $18.90, the list price, is $56.70.
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" quantity="3" currency="USD"></foxy-product-link>`
+      `<foxy-product-link href="${productHref(
+        'MUG-ENM-WHT'
+      )}" quantity="3" currency="USD"></foxy-product-link>`
     );
     await settle();
     expect(link(element)?.textContent).to.equal('Add to cart · $49.20 $56.70');
 
-    element.setAttribute('sku', 'MUG-ENM-ENGRAVE');
+    element.setAttribute('href', productHref('MUG-ENM-ENGRAVE'));
     element.setAttribute('value', 'engraving=Jo');
     element.setAttribute('quantity', '2');
     await settle();
@@ -163,7 +190,9 @@ describe('foxy-product-link', () => {
     };
     stub = stubCatalog([{ ...plainMug, currency_code: 'KWD', definition: dinars }]);
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" quantity="3" lang="en-US"></foxy-product-link>`
+      `<foxy-product-link href="${productHref(
+        'MUG-ENM-WHT'
+      )}" quantity="3" lang="en-US"></foxy-product-link>`
     );
     await settle();
     // 3 × 1.235 is 3.705; rounded to cents first, it would read 3.710.
@@ -176,7 +205,9 @@ describe('foxy-product-link', () => {
   it('shows the price, struck-through list price and currency amount', async () => {
     stub = stubCatalog();
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" show-price currency="EUR" lang="en-US"></foxy-product-link>`
+      `<foxy-product-link href="${productHref(
+        'MUG-ENM-WHT'
+      )}" show-price currency="EUR" lang="en-US"></foxy-product-link>`
     );
     await settle();
     const root = element.shadowRoot!;
@@ -196,7 +227,7 @@ describe('foxy-product-link', () => {
     stub = stubCatalog();
     // The mug has no GBP price, and the catalog says its price is in USD.
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" currency="GBP"></foxy-product-link>`
+      `<foxy-product-link href="${productHref('MUG-ENM-WHT')}" currency="GBP"></foxy-product-link>`
     );
     await settle();
     expect(stub.requests).to.deep.equal(['/s/products/MUG-ENM-WHT']);
@@ -206,7 +237,7 @@ describe('foxy-product-link', () => {
   it("shows a plain amount when the catalog doesn't say which currency the price is in", async () => {
     stub = stubCatalog([{ ...plainMug, currency_code: null }]);
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" currency="GBP"></foxy-product-link>`
+      `<foxy-product-link href="${productHref('MUG-ENM-WHT')}" currency="GBP"></foxy-product-link>`
     );
     await settle();
     expect(link(element)?.textContent).to.equal('Add to cart · 16.40 18.90');
@@ -215,7 +246,7 @@ describe('foxy-product-link', () => {
   it('is sold out without an href, so nothing can add it', async () => {
     stub = stubCatalog();
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="COF-HUILA-340"></foxy-product-link>`
+      `<foxy-product-link href="${productHref('COF-HUILA-340')}"></foxy-product-link>`
     );
     await settle();
     expect(link(element)?.hasAttribute('href')).to.be.false;
@@ -228,7 +259,9 @@ describe('foxy-product-link', () => {
       stub = stubCatalog();
       const warning = quietly();
       const element = await mount(
-        `<foxy-product-link store="${FIXTURE_STORE}" sku="TEE-ORG"><a href="/tee">See the tee</a></foxy-product-link>`
+        `<foxy-product-link href="${productHref(
+          'TEE-ORG'
+        )}"><a href="/tee">See the tee</a></foxy-product-link>`
       );
       await settle();
       const slot = element.shadowRoot!.querySelector('slot')!;
@@ -243,7 +276,9 @@ describe('foxy-product-link', () => {
       stub = stubCatalog();
       quietly();
       const element = await mount(
-        `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-ENGRAVE"><a href="/mug">See the mug</a></foxy-product-link>`
+        `<foxy-product-link href="${productHref(
+          'MUG-ENM-ENGRAVE'
+        )}"><a href="/mug">See the mug</a></foxy-product-link>`
       );
       await settle();
       expect(link(element)).to.be.null;
@@ -256,7 +291,7 @@ describe('foxy-product-link', () => {
       stub = stubCatalog();
       quietly();
       const element = await mount(
-        `<foxy-product-link store="${FIXTURE_STORE}" sku="TEE-ORG">
+        `<foxy-product-link href="${productHref('TEE-ORG')}">
     </foxy-product-link>`
       );
       await settle();
@@ -271,7 +306,7 @@ describe('foxy-product-link', () => {
       stub.look = { product_url: '/products/{sku}' };
       quietly();
       const element = await mount(
-        `<foxy-product-link store="${FIXTURE_STORE}" sku="TEE-ORG"></foxy-product-link>`
+        `<foxy-product-link href="${productHref('TEE-ORG')}"></foxy-product-link>`
       );
       await settle();
       expect(link(element)?.getAttribute('href')).to.equal('/products/TEE-ORG');
@@ -303,7 +338,9 @@ describe('foxy-product-link', () => {
       stub = stubCatalog([boxed, engravedMug]);
       quietly();
       const element = await mount(
-        `<foxy-product-link store="${FIXTURE_STORE}" sku="TEE-ORG-BLK-S" currency="USD" ${attributes}></foxy-product-link>`
+        `<foxy-product-link href="${productHref(
+          'TEE-ORG-BLK-S'
+        )}" currency="USD" ${attributes}></foxy-product-link>`
       );
       await settle();
       return element;
@@ -314,7 +351,7 @@ describe('foxy-product-link', () => {
       stub.look = { product_url: '/products/{sku}' };
       quietly();
       const element = await mount(
-        `<foxy-product-link store="${FIXTURE_STORE}" sku="TEE-ORG-BLK-S"></foxy-product-link>`
+        `<foxy-product-link href="${productHref('TEE-ORG-BLK-S')}"></foxy-product-link>`
       );
       await settle();
       expect(link(element)?.textContent).to.equal('Choose a gift box');
@@ -338,7 +375,9 @@ describe('foxy-product-link', () => {
     it("takes a text modifier's preset, within its length", async () => {
       stub = stubCatalog([engravedMug]);
       const element = await mount(
-        `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-ENGRAVE" currency="USD" value="engraving=Jo%20%26%20Sam"></foxy-product-link>`
+        `<foxy-product-link href="${productHref(
+          'MUG-ENM-ENGRAVE'
+        )}" currency="USD" value="engraving=Jo%20%26%20Sam"></foxy-product-link>`
       );
       await settle();
       expect(link(element)?.href).to.equal(
@@ -357,7 +396,7 @@ describe('foxy-product-link', () => {
     stub = stubCatalog();
     const warning = quietly();
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="UNLISTED-1"></foxy-product-link>`
+      `<foxy-product-link href="${productHref('UNLISTED-1')}"></foxy-product-link>`
     );
     await settle();
     expect(link(element)?.href).to.equal(`https://${FIXTURE_STORE}/cart?sku=UNLISTED-1`);
@@ -368,12 +407,12 @@ describe('foxy-product-link', () => {
     stub = stubCatalog();
     const stubbed = window.fetch;
     window.fetch = (input, init) =>
-      String(input).includes('/s/products/')
+      requestUrl(input).includes('/s/products/')
         ? Promise.reject(new TypeError('Failed to fetch'))
         : stubbed(input, init);
     quietly();
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+      `<foxy-product-link href="${productHref('MUG-ENM-WHT')}"></foxy-product-link>`
     );
     await settle();
     window.fetch = stubbed;
@@ -381,34 +420,23 @@ describe('foxy-product-link', () => {
     expect(link(element)?.textContent).to.equal('Add to cart');
   });
 
-  it("shows the merchant's content through the slot while it has no SKU", async () => {
+  it("shows the merchant's content through the slot while it has no href", async () => {
     stub = stubCatalog();
-    const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}"><a href="/shop">Shop</a></foxy-product-link>`
-    );
+    const element = await mount(`<foxy-product-link><a href="/shop">Shop</a></foxy-product-link>`);
     expect(link(element)).to.be.null;
     expect(element.shadowRoot!.querySelector('slot')!.assignedElements()).to.have.lengthOf(1);
 
-    element.setAttribute('sku', 'MUG-ENM-WHT');
+    element.setAttribute('href', productHref('MUG-ENM-WHT'));
     await element.updateComplete;
     expect(link(element)).to.exist;
     expect(element.shadowRoot!.querySelector('slot')).to.be.null;
   });
 
-  it("takes the store from 2.0's settings when there's no attribute", async () => {
-    setFoxy2({ settings: { storedomain: FIXTURE_STORE } });
-    stub = stubCatalog();
-    const element = await mount(`<foxy-product-link sku="MUG-ENM-WHT"></foxy-product-link>`);
-    expect(link(element)?.href).to.equal(`https://${FIXTURE_STORE}/cart?sku=MUG-ENM-WHT`);
-  });
-
   it('reflects its properties', () => {
     const element = document.createElement('foxy-product-link') as ProductLink;
-    element.sku = 'MUG-ENM-WHT';
     element.quantity = 2;
     element.checkout = true;
     element.showPrice = true;
-    expect(element.getAttribute('sku')).to.equal('MUG-ENM-WHT');
     expect(element.getAttribute('quantity')).to.equal('2');
     expect(element.hasAttribute('checkout')).to.be.true;
     expect(element.hasAttribute('show-price')).to.be.true;
@@ -422,7 +450,7 @@ describe('foxy-product-link adding to the cart', () => {
     stub = stubCatalog();
     const foxy2 = listenLikeFoxy2(FIXTURE_STORE);
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" show-price></foxy-product-link>`
+      `<foxy-product-link href="${productHref('MUG-ENM-WHT')}" show-price></foxy-product-link>`
     );
     await settle();
     // A click on the price inside the link still reaches the link.
@@ -438,7 +466,9 @@ describe('foxy-product-link adding to the cart', () => {
     stub = stubCatalog();
     const recorder = recordSubmits();
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="TEE-ORG-BLK-S" quantity="2" checkout></foxy-product-link>`
+      `<foxy-product-link href="${productHref(
+        'TEE-ORG-BLK-S'
+      )}" quantity="2" checkout></foxy-product-link>`
     );
     await settle();
     link(element)!.click();
@@ -459,7 +489,9 @@ describe('foxy-product-link adding to the cart', () => {
     stub = stubCatalog([engravedMug]);
     const recorder = recordSubmits();
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-ENGRAVE" value="engraving=Jo%20%26%20Sam"></foxy-product-link>`
+      `<foxy-product-link href="${productHref(
+        'MUG-ENM-ENGRAVE'
+      )}" value="engraving=Jo%20%26%20Sam"></foxy-product-link>`
     );
     await settle();
     link(element)!.click();
@@ -471,7 +503,7 @@ describe('foxy-product-link adding to the cart', () => {
     stub = stubCatalog();
     const recorder = recordSubmits();
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+      `<foxy-product-link href="${productHref('MUG-ENM-WHT')}"></foxy-product-link>`
     );
     await settle();
     let prevented: boolean | undefined;
@@ -495,10 +527,10 @@ describe('foxy-product-link adding to the cart', () => {
     quietly();
     const recorder = recordSubmits();
     const soldOut = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="COF-HUILA-340"></foxy-product-link>`
+      `<foxy-product-link href="${productHref('COF-HUILA-340')}"></foxy-product-link>`
     );
     const parent = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="TEE-ORG"></foxy-product-link>`
+      `<foxy-product-link href="${productHref('TEE-ORG')}"></foxy-product-link>`
     );
     await settle();
     link(soldOut)!.click();
@@ -518,7 +550,7 @@ describe("foxy-product-link's look", () => {
   it('is Lumo\'s look by default, and dark on any page with theme="dark"', async () => {
     stub = stubCatalog();
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+      `<foxy-product-link href="${productHref('MUG-ENM-WHT')}"></foxy-product-link>`
     );
     await settle();
     const style = getComputedStyle(link(element)!);
@@ -552,7 +584,7 @@ describe("foxy-product-link's look", () => {
     const counter = { count: 0, stop: () => undefined as void };
     const stubbed = window.fetch;
     window.fetch = (input, init) => {
-      if (String(input).endsWith('/s/products/store/settings')) counter.count++;
+      if (requestUrl(input).endsWith('/s/products/store/settings')) counter.count++;
       return stubbed(input, init);
     };
     counter.stop = () => {
@@ -565,7 +597,7 @@ describe("foxy-product-link's look", () => {
     stub = stubCatalog();
     stub.look = { theme: themeOf('#0057d9') };
     const without = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+      `<foxy-product-link href="${productHref('MUG-ENM-WHT')}"></foxy-product-link>`
     );
     await settle();
     expect(themeStyle()).to.be.null;
@@ -573,7 +605,7 @@ describe("foxy-product-link's look", () => {
     unmount();
 
     const element = await mount(
-      `<foxy-product-link store-theme store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+      `<foxy-product-link store-theme href="${productHref('MUG-ENM-WHT')}"></foxy-product-link>`
     );
     await until(() => background(element) === 'rgb(0, 87, 217)');
     expect(document.head.querySelectorAll('style[data-foxy-store-theme]')).to.have.length(1);
@@ -583,7 +615,7 @@ describe("foxy-product-link's look", () => {
     stub = stubCatalog();
     stub.look = { theme: themeOf('#0057d9') };
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+      `<foxy-product-link href="${productHref('MUG-ENM-WHT')}"></foxy-product-link>`
     );
     await settle();
     expect(themeStyle()).to.be.null;
@@ -599,7 +631,11 @@ describe("foxy-product-link's look", () => {
     stub.look = { theme: themeOf('#0057d9') };
     const counter = lookRequestCount();
     const element = await mount(
-      `<foxy-product-link store-theme store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link><foxy-product-link store-theme store="${FIXTURE_STORE}" sku="TEE-ORG-BLK-S"></foxy-product-link>`
+      `<foxy-product-link store-theme href="${productHref(
+        'MUG-ENM-WHT'
+      )}"></foxy-product-link><foxy-product-link store-theme href="${productHref(
+        'TEE-ORG-BLK-S'
+      )}"></foxy-product-link>`
     );
     await settle();
     counter.stop();
@@ -611,7 +647,9 @@ describe("foxy-product-link's look", () => {
     stub = stubCatalog();
     stub.look = { theme: themeOf('#0057d9') };
     const element = await mount(
-      `<foxy-product-link store-theme store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" show-price="false"></foxy-product-link>`
+      `<foxy-product-link store-theme href="${productHref(
+        'MUG-ENM-WHT'
+      )}" show-price="false"></foxy-product-link>`
     );
     await until(() => background(element) === 'rgb(0, 87, 217)');
     const requests = stub.requests.length;
@@ -648,7 +686,7 @@ describe("foxy-product-link's look", () => {
       })
     );
     const later = await mount(
-      `<foxy-product-link store-theme store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+      `<foxy-product-link store-theme href="${productHref('MUG-ENM-WHT')}"></foxy-product-link>`
     );
     await until(() => background(later) === 'rgb(11, 93, 59)');
     const asked = lookRequests.callCount;
@@ -661,7 +699,7 @@ describe("foxy-product-link's look", () => {
     stub = stubCatalog();
     stub.look = { theme: themeOf('#0057d9') };
     const element = await mount(
-      `<foxy-product-link store-theme store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+      `<foxy-product-link store-theme href="${productHref('MUG-ENM-WHT')}"></foxy-product-link>`
     );
     window.dispatchEvent(
       new CustomEvent('foxy-product-settings', {
@@ -677,9 +715,13 @@ describe("foxy-product-link's look", () => {
     stub.look = { theme: themeOf('#0057d9') };
     await mount(
       `<div>
-        <foxy-product-link store-theme id="attribute" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" button-color="rgb(11, 93, 59)" label="Buy the mug"></foxy-product-link>
+        <foxy-product-link store-theme id="attribute" href="${productHref(
+          'MUG-ENM-WHT'
+        )}" button-color="rgb(11, 93, 59)" label="Buy the mug"></foxy-product-link>
       </div>
-      <foxy-product-link store-theme id="store" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+      <foxy-product-link store-theme id="store" href="${productHref(
+        'MUG-ENM-WHT'
+      )}"></foxy-product-link>`
     );
     await settle();
     const get = (id: string) => document.getElementById(id)! as ProductLink;
@@ -692,8 +734,12 @@ describe("foxy-product-link's look", () => {
     stub = stubCatalog();
     stub.look = { add_to_cart_button_text: 'Add to bag' };
     await mount(
-      `<foxy-product-link id="label" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" label="Buy the mug" show-price="false"></foxy-product-link>
-      <foxy-product-link id="store" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" show-price="false"></foxy-product-link>`
+      `<foxy-product-link id="label" href="${productHref(
+        'MUG-ENM-WHT'
+      )}" label="Buy the mug" show-price="false"></foxy-product-link>
+      <foxy-product-link id="store" href="${productHref(
+        'MUG-ENM-WHT'
+      )}" show-price="false"></foxy-product-link>`
     );
     await settle();
     const get = (id: string) => document.getElementById(id)! as ProductLink;
@@ -710,7 +756,7 @@ describe("foxy-product-link's look", () => {
       },
     };
     const element = await mount(
-      `<foxy-product-link store-theme store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+      `<foxy-product-link store-theme href="${productHref('MUG-ENM-WHT')}"></foxy-product-link>`
     );
     await until(() => themeStyle() !== null);
     expect(variable(element, '--lumo-primary-color')).to.equal('rgb(201, 166, 107)');
@@ -736,7 +782,9 @@ describe("foxy-product-link's look", () => {
       },
     };
     const element = await mount(
-      `<foxy-product-link store-theme store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" show-price="false"></foxy-product-link>`
+      `<foxy-product-link store-theme href="${productHref(
+        'MUG-ENM-WHT'
+      )}" show-price="false"></foxy-product-link>`
     );
     await settle();
     expect(background(element)).to.equal(lumoPrimary);
@@ -751,12 +799,12 @@ describe("foxy-product-link's look", () => {
     stub = stubCatalog();
     const stubbed = window.fetch;
     window.fetch = (input, init) =>
-      String(input).endsWith('/s/products/store/settings')
+      requestUrl(input).endsWith('/s/products/store/settings')
         ? Promise.reject(new TypeError('Failed to fetch'))
         : stubbed(input, init);
     const warning = quietly();
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" currency="USD"></foxy-product-link>`
+      `<foxy-product-link href="${productHref('MUG-ENM-WHT')}" currency="USD"></foxy-product-link>`
     );
     await settle();
     window.fetch = stubbed;
@@ -779,7 +827,7 @@ describe('the themes foxy-product-link publishes', () => {
 
     stub = stubCatalog();
     const element = await mount(
-      `<foxy-product-link theme="dark" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+      `<foxy-product-link theme="dark" href="${productHref('MUG-ENM-WHT')}"></foxy-product-link>`
     );
     await settle();
     const style = getComputedStyle(element);
@@ -798,7 +846,9 @@ describe('the themes foxy-product-link publishes', () => {
   it('draws the list price struck through, in the secondary text colour', async () => {
     stub = stubCatalog();
     const element = await mount(
-      `<p><foxy-product-link appearance="text" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link></p>`
+      `<p><foxy-product-link appearance="text" href="${productHref(
+        'MUG-ENM-WHT'
+      )}"></foxy-product-link></p>`
     );
     await settle();
     const was = element.shadowRoot!.querySelector('.foxy-product-price .foxy-product-list-price')!;
@@ -811,7 +861,9 @@ describe('the themes foxy-product-link publishes', () => {
   it("draws a button's list price in the button's text colour, so it stays readable", async () => {
     stub = stubCatalog();
     const element = await mount(
-      `<foxy-product-link button-color="#0057d9" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" show-price currency="USD"></foxy-product-link>`
+      `<foxy-product-link button-color="#0057d9" href="${productHref(
+        'MUG-ENM-WHT'
+      )}" show-price currency="USD"></foxy-product-link>`
     );
     await settle();
     const was = element.shadowRoot!.querySelector(
@@ -832,7 +884,7 @@ describe('foxy-product-link after a 2.0 add', () => {
     });
     stub = stubCatalog();
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" show-price></foxy-product-link>`
+      `<foxy-product-link href="${productHref('MUG-ENM-WHT')}" show-price></foxy-product-link>`
     );
     await until(() => handlers['cart-submit.done'] !== undefined);
     await settle();
@@ -907,7 +959,7 @@ describe("foxy-product-link's analytics", () => {
     stub = stubCatalog();
     document.body.addEventListener('foxy-product:add-to-cart', onAdd);
     const { add, recorder } = await withFoxy2(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" quantity="2"></foxy-product-link>`
+      `<foxy-product-link href="${productHref('MUG-ENM-WHT')}" quantity="2"></foxy-product-link>`
     );
     await add(true);
     recorder.stop();
@@ -919,7 +971,7 @@ describe("foxy-product-link's analytics", () => {
     stub = stubCatalog();
     document.body.addEventListener('foxy-product:add-to-cart', onAdd);
     const { add, recorder } = await withFoxy2(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+      `<foxy-product-link href="${productHref('MUG-ENM-WHT')}"></foxy-product-link>`
     );
     await add(false);
     recorder.stop();
@@ -930,7 +982,7 @@ describe("foxy-product-link's analytics", () => {
     stub = stubCatalog();
     stub.look = { analytics: true };
     const { add, recorder } = await withFoxy2(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" quantity="2"></foxy-product-link>`
+      `<foxy-product-link href="${productHref('MUG-ENM-WHT')}" quantity="2"></foxy-product-link>`
     );
     await add(false);
     expect(window.dataLayer).to.be.undefined;
@@ -948,7 +1000,9 @@ describe("foxy-product-link's analytics", () => {
     window.gtag = gtag;
     window.dataLayer = [];
     const { add, recorder } = await withFoxy2(
-      `<foxy-product-link analytics store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" quantity="2"></foxy-product-link>`
+      `<foxy-product-link analytics href="${productHref(
+        'MUG-ENM-WHT'
+      )}" quantity="2"></foxy-product-link>`
     );
     await add(true);
     recorder.stop();
@@ -961,7 +1015,7 @@ describe("foxy-product-link's analytics", () => {
     stub.look = { analytics: true };
     document.body.addEventListener('foxy-product:add-to-cart', onAdd);
     const { add, recorder } = await withFoxy2(
-      `<foxy-product-link analytics="off" store="${FIXTURE_STORE}" sku="MUG-ENM-WHT"></foxy-product-link>`
+      `<foxy-product-link analytics="off" href="${productHref('MUG-ENM-WHT')}"></foxy-product-link>`
     );
     await add(true);
     recorder.stop();
@@ -974,7 +1028,7 @@ describe("foxy-product-link's part tokens", () => {
   it('restyles the button, which has no card', async () => {
     stub = stubCatalog();
     const element = await mount(
-      `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" currency="USD"></foxy-product-link>`
+      `<foxy-product-link href="${productHref('MUG-ENM-WHT')}" currency="USD"></foxy-product-link>`
     );
     const selector = 'a.foxy-product-button';
     expectTokens(element, element.shadowRoot!, [

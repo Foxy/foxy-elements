@@ -1,12 +1,13 @@
 import { expect } from '@open-wc/testing';
 import { stub as sinonStub, useFakeTimers } from 'sinon';
 import type { Foxy2Global } from './catalog';
-import { fetchProduct, fetchProducts, resolveStoreDomain } from './catalog';
+import { fetchProducts, resolveStoreDomain, skuOfProductHref, withCurrency } from './catalog';
 import {
   engravedMug,
   FIXTURE_STORE,
   legacyParent,
   plainMug,
+  productHref,
   stubCatalog,
   teeParent,
 } from './fixtures';
@@ -131,23 +132,25 @@ describe('watchFoxy2Session', () => {
   });
 });
 
-describe('fetchProduct', () => {
-  it('makes one request per SKU however many elements ask', async () => {
-    stub = stubCatalog();
-    const [a, b] = await Promise.all([
-      fetchProduct(FIXTURE_STORE, 'TEE-ORG'),
-      fetchProduct(FIXTURE_STORE, 'TEE-ORG'),
-    ]);
-    expect(a?.sku).to.equal('TEE-ORG');
-    expect(b).to.equal(a);
-    expect(stub.requests).to.deep.equal(['/s/products/TEE-ORG']);
+describe('skuOfProductHref', () => {
+  it("reads the SKU from a product's catalog URL", () => {
+    expect(skuOfProductHref(productHref('TEE ORG/1'))).to.equal('TEE ORG/1');
+    expect(skuOfProductHref('https://shop.example.com/s/products/MUG-ENM-WHT?zoom=x')).to.equal(
+      'MUG-ENM-WHT'
+    );
   });
 
-  it('answers null for an unknown SKU', async () => {
-    stub = stubCatalog();
-    expect(await fetchProduct(FIXTURE_STORE, 'NOPE-1')).to.be.null;
+  it("is null for any other URL, and for one that isn't a URL", () => {
+    expect(skuOfProductHref('https://shop.example.com/s/products')).to.be.null;
+    expect(skuOfProductHref('https://shop.example.com/s/products/store/settings')).to.be.null;
+    expect(skuOfProductHref('https://shop.example.com/products/TEE-ORG')).to.be.null;
+    expect(skuOfProductHref('/s/products/TEE-ORG')).to.be.null;
+    expect(skuOfProductHref('https://shop.example.com/s/products/%E0%A4%A')).to.be.null;
+    expect(skuOfProductHref('')).to.be.null;
   });
+});
 
+describe('fetchProducts', () => {
   it('follows the next link the catalog gives', async () => {
     stub = stubCatalog();
     const first = await fetchProducts(FIXTURE_STORE, { tag: 'mugs', limit: 2 });
@@ -174,13 +177,11 @@ describe('fetchProduct', () => {
     }
   });
 
-  it("asks for each parent's variants when wanted, and remembers a parent that came with them", async () => {
+  it("asks for each parent's variants when wanted", async () => {
     stub = stubCatalog();
     const page = await fetchProducts(FIXTURE_STORE, { variants: true });
     expect(stub.requests).to.deep.equal(['/s/products?zoom=variants']);
     expect(page.products[0]._embedded?.variants).to.have.lengthOf(6);
-    await fetchProduct(FIXTURE_STORE, 'TEE-ORG');
-    expect(stub.requests).to.have.lengthOf(1);
   });
 });
 
@@ -265,14 +266,22 @@ describe('prices', () => {
     expect(priceRange(mixed, 'EUR')).to.deep.equal({ min: 24.95, max: 26.95, currency: 'USD' });
   });
 
-  it("gives a variant without a currency code its parent's", async () => {
-    stub = stubCatalog();
-    const socks = await fetchProduct(FIXTURE_STORE, 'SOCK-WOOL');
-    expect(socks?._embedded?.variants?.map(variant => variant.currency_code)).to.deep.equal([
+  it("gives a variant without a currency code its parent's, leaving the product as it was", () => {
+    const socks = withCurrency(legacyParent, null);
+    expect(socks._embedded?.variants?.map(variant => variant.currency_code)).to.deep.equal([
       'USD',
       'USD',
       'USD',
     ]);
+    expect(legacyParent._embedded?.variants?.map(variant => variant.currency_code)).to.deep.equal([
+      null,
+      null,
+      null,
+    ]);
+    expect(withCurrency({ ...legacyParent, currency_code: 'usd' }, null).currency_code).to.equal(
+      'USD'
+    );
+    expect(withCurrency({ ...legacyParent, currency_code: '$' }, 'EUR').currency_code).to.be.null;
   });
 
   it('formats in the currency, or as a plain amount when none is known', () => {
@@ -592,7 +601,11 @@ describe("the store's look", () => {
   it('is fetched once per store, from beside its catalog', async () => {
     stub = stubCatalog();
     stub.look = { low_stock_threshold: 2 };
-    const [a, b] = await Promise.all([fetchLook(FIXTURE_STORE), fetchLook(FIXTURE_STORE)]);
+    const element = document.createElement('div');
+    const [a, b] = await Promise.all([
+      fetchLook(FIXTURE_STORE, element),
+      fetchLook(FIXTURE_STORE, document.createElement('div')),
+    ]);
     expect(a).to.equal(b);
     expect(a.lowStockThreshold).to.equal(2);
   });
@@ -832,7 +845,7 @@ describe('the store theme in the head', () => {
       const warn = sinonStub(console, 'warn');
       try {
         failWith(() => Promise.resolve(new Response('{}', { status: 500 })));
-        const look = await fetchLook(FIXTURE_STORE);
+        const look = await fetchLook(FIXTURE_STORE, document.createElement('div'));
         expect(look.theme === null).to.equal(true);
         expect(look.lowStockThreshold).to.equal(DEFAULT_LOOK.lowStockThreshold);
       } finally {

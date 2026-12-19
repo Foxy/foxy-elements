@@ -123,11 +123,11 @@ export function analyticsEnabled(element: Element, storeSetting: boolean): boole
  */
 export async function track(
   element: Element,
-  store: string | null,
+  host: string | null,
   event: AnalyticsEvent,
   detail: AnalyticsDetail
 ): Promise<void> {
-  const look = store ? await fetchLook(store) : DEFAULT_LOOK;
+  const look = host ? await fetchLook(host, element) : DEFAULT_LOOK;
   element.dispatchEvent(
     new CustomEvent(`foxy-product:${event.split('_').join('-')}`, {
       bubbles: true,

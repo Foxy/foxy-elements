@@ -10,14 +10,24 @@ import {
   listenLikeFoxy2,
   mountHtml,
   recordSubmits,
+  requestUrl,
   setFoxy2,
   settle,
   typeInto,
   unmount,
   until,
 } from '../lib/foxy2-test-utils';
-import { FIXTURE_STORE, legacyParent, stubCatalog, teeParent } from '../lib/fixtures';
+import {
+  FIXTURE_STORE,
+  legacyParent,
+  plainMug,
+  productHref,
+  stubCatalog,
+  teeParent,
+} from '../lib/fixtures';
 import type { CatalogStub } from '../lib/fixtures';
+import { clearLookCache } from '../lib/look';
+import type { FetchEvent } from '../../public/NucleonElement/FetchEvent';
 import { themes } from '../lib/themes';
 import type { ProductForm } from './ProductForm';
 import './index';
@@ -31,7 +41,7 @@ let styles: HTMLStyleElement | undefined;
 async function mount(attributes: string, inner = ''): Promise<ProductForm> {
   stub ??= stubCatalog();
   const element = await mountHtml<ProductForm>(
-    `<foxy-product-form store="${FIXTURE_STORE}" lang="en-US" currency="USD" ${attributes} option-style="select">${inner}</foxy-product-form>`,
+    `<foxy-product-form lang="en-US" currency="USD" ${attributes} option-style="select">${inner}</foxy-product-form>`,
     'foxy-product-form'
   );
   await until(() => element.shadowRoot!.querySelector('.foxy-product-controls') !== null);
@@ -79,10 +89,18 @@ afterEach(() => {
 });
 
 describe('foxy-product-form', () => {
+  it('loads the product its href names', async () => {
+    const element = await mount(`href="${productHref('TEE-ORG')}"`);
+    expect(root(element).querySelector('h2')?.textContent).to.equal('Organic Cotton Tee');
+    expect(stub!.requests).to.deep.equal(['/s/products/TEE-ORG']);
+  });
+
   it("shows the merchant's content through the slot until the product loads, then renders its own", async () => {
     stub = stubCatalog();
     const element = await mountHtml<ProductForm>(
-      `<foxy-product-form store="${FIXTURE_STORE}" sku="TEE-ORG"><p>Loading the tee</p></foxy-product-form>`,
+      `<foxy-product-form href="${productHref(
+        'TEE-ORG'
+      )}"><p>Loading the tee</p></foxy-product-form>`,
       'foxy-product-form'
     );
     const slot = root(element).querySelector('slot')!;
@@ -99,57 +117,64 @@ describe('foxy-product-form', () => {
     expect(element.querySelector('p')?.assignedSlot).to.be.null;
   });
 
-  it("keeps the merchant's content when the SKU is not in the catalog", async () => {
-    stub = stubCatalog();
-    warn = sinonStub(console, 'warn');
-    const element = await mountHtml<ProductForm>(
-      `<foxy-product-form store="${FIXTURE_STORE}" sku="NOPE-1"><p>Not here</p></foxy-product-form>`,
-      'foxy-product-form'
-    );
-    await settle();
-    expect(root(element).querySelector('slot')!.assignedElements()[0].textContent).to.equal(
-      'Not here'
-    );
-    expect(root(element).querySelector('.foxy-product-controls')).to.be.null;
-    expect(warn.calledWithMatch('No product with SKU "NOPE-1"')).to.be.true;
-  });
-
-  it("keeps the merchant's content when the catalog cannot be read", async () => {
+  it('keeps the fallback and warns once for a 404 and for a network failure', async () => {
     stub = stubCatalog();
     const stubbed = window.fetch;
     window.fetch = (input, init) =>
-      String(input).includes('/s/products/')
+      requestUrl(input) === productHref('TEE-ORG')
         ? Promise.reject(new TypeError('Failed to fetch'))
         : stubbed(input, init);
     warn = sinonStub(console, 'warn');
-    const element = await mountHtml<ProductForm>(
-      `<foxy-product-form store="${FIXTURE_STORE}" sku="TEE-ORG"><p>Back soon</p></foxy-product-form>`,
+    const missing = await mountHtml<ProductForm>(
+      `<foxy-product-form href="${productHref('NOPE-1')}"><p>Not here</p></foxy-product-form>`,
       'foxy-product-form'
     );
+    const unread = await mountHtml<ProductForm>(
+      `<foxy-product-form href="${productHref('TEE-ORG')}"><p>Back soon</p></foxy-product-form>`,
+      'foxy-product-form'
+    );
+    await until(() => missing.in('fail') && unread.in('fail'));
     await settle();
     window.fetch = stubbed;
-    expect(root(element).querySelector('slot')!.assignedElements()[0].textContent).to.equal(
-      'Back soon'
-    );
-    expect(root(element).querySelector('.foxy-product-controls')).to.be.null;
+
+    for (const [element, fallback] of [
+      [missing, 'Not here'],
+      [unread, 'Back soon'],
+    ] as const) {
+      expect(root(element).querySelector('slot')!.assignedElements()[0].textContent).to.equal(
+        fallback
+      );
+      expect(root(element).querySelector('.foxy-product-controls')).to.be.null;
+    }
+    const said = warn.getCalls().map(call => String(call.args[0]));
+    expect(
+      said.filter(text => text.includes(`No product at ${productHref('NOPE-1')}`))
+    ).to.have.lengthOf(1);
+    expect(said.filter(text => text.includes(productHref('TEE-ORG')))).to.have.lengthOf(1);
+
+    // Rendering again says nothing new.
+    missing.requestUpdate();
+    unread.requestUpdate();
+    await missing.updateComplete;
+    await unread.updateComplete;
+    expect(warn.callCount).to.equal(said.length);
   });
 
-  it("keeps the merchant's content when there is no store", async () => {
+  it("keeps the merchant's content, and asks for nothing, when it has no href", async () => {
     stub = stubCatalog();
-    warn = sinonStub(console, 'warn');
     const element = await mountHtml<ProductForm>(
-      `<foxy-product-form sku="TEE-ORG"><p>No store</p></foxy-product-form>`,
+      `<foxy-product-form><p>No product yet</p></foxy-product-form>`,
       'foxy-product-form'
     );
     await settle();
     expect(root(element).querySelector('slot')!.assignedElements()[0].textContent).to.equal(
-      'No store'
+      'No product yet'
     );
-    expect(warn.calledWithMatch('needs a store attribute')).to.be.true;
+    expect(stub.requests).to.deep.equal([]);
   });
 
   it('shows the price in the add button only when there is room for it beside the label', async () => {
-    const element = await mount(`sku="MUG-ENM-WHT"`);
+    const element = await mount(`href="${productHref('MUG-ENM-WHT')}"`);
     const box = (selector: string) =>
       root(element).querySelector(selector)!.getBoundingClientRect();
     const priceShown = () =>
@@ -161,7 +186,7 @@ describe('foxy-product-form', () => {
   });
 
   it("chooses nothing for the shopper, and says what's missing", async () => {
-    const element = await mount(`sku="TEE-ORG"`);
+    const element = await mount(`href="${productHref('TEE-ORG')}"`);
     const recorder = recordSubmits();
     expect(price(element)).to.equal('$24.95 – $26.95');
     expect(buttonText(element)).to.equal('Choose a colour');
@@ -184,7 +209,7 @@ describe('foxy-product-form', () => {
   });
 
   it('leaves out combinations with no variant and marks sold-out ones, which can not be chosen', async () => {
-    const element = await mount(`sku="TEE-ORG" value="color=Black"`);
+    const element = await mount(`href="${productHref('TEE-ORG')}" value="color=Black"`);
     expect(items(control(element, 'Colour'))).to.deep.equal([
       'Choose a colour',
       'Black',
@@ -204,7 +229,7 @@ describe('foxy-product-form', () => {
   });
 
   it('drops a later choice the new one rules out', async () => {
-    const element = await mount(`sku="TEE-ORG" value="color=Black&size=S"`);
+    const element = await mount(`href="${productHref('TEE-ORG')}" value="color=Black&size=S"`);
     const recorder = recordSubmits();
     expect(sent(element, recorder)!.slice(0, 3)).to.deep.equal([
       'sku=TEE-ORG',
@@ -220,7 +245,7 @@ describe('foxy-product-form', () => {
   });
 
   it('starts from preselected values, matched without regard to case', async () => {
-    const element = await mount(`sku="TEE-ORG" value="color=natural&size=m"`);
+    const element = await mount(`href="${productHref('TEE-ORG')}" value="color=natural&size=m"`);
     const recorder = recordSubmits();
     expect(sent(element, recorder)!.slice(0, 3)).to.deep.equal([
       'sku=TEE-ORG',
@@ -232,7 +257,7 @@ describe('foxy-product-form', () => {
   });
 
   it("offers the chosen variant's modifiers, not the parent's", async () => {
-    const element = await mount(`sku="TEE-ORG"`);
+    const element = await mount(`href="${productHref('TEE-ORG')}"`);
     const recorder = recordSubmits();
     // Before a variant is chosen: what the parent declares.
     expect(control(element, 'Gift wrap')).to.exist;
@@ -270,7 +295,9 @@ describe('foxy-product-form', () => {
   });
 
   it('presets modifiers from value, which the shopper can still change, ignoring what the cart would refuse', async () => {
-    const element = await mount(`sku="MUG-ENM-ENGRAVE" value="engraving=JF&gift_wrap=yes"`);
+    const element = await mount(
+      `href="${productHref('MUG-ENM-ENGRAVE')}" value="engraving=JF&gift_wrap=yes"`
+    );
     const recorder = recordSubmits();
     expect(control<HTMLInputElement>(element, 'Engraving').value).to.equal('JF');
     expect(control(element, 'Gift wrap').value).to.equal('Yes');
@@ -292,14 +319,16 @@ describe('foxy-product-form', () => {
   });
 
   it('starts an optional choice on its first value and adds no None', async () => {
-    const element = await mount(`sku="TEE-ORG"`);
+    const element = await mount(`href="${productHref('TEE-ORG')}"`);
     const giftWrap = control(element, 'Gift wrap');
     expect(items(giftWrap)).to.deep.equal(['No thanks', 'Wrap it +$4.50']);
     expect(giftWrap.value).to.equal('No');
   });
 
   it('sends only what the cart allows', async () => {
-    const element = await mount(`sku="TEE-ORG" value="color=Black&size=2XL" show-quantity`);
+    const element = await mount(
+      `href="${productHref('TEE-ORG')}" value="color=Black&size=2XL" show-quantity`
+    );
     const recorder = recordSubmits();
     await choose(element, control(element, 'Gift wrap'), 'Yes');
     await commit(element, control<HTMLInputElement>(element, 'Quantity'), '2');
@@ -317,7 +346,7 @@ describe('foxy-product-form', () => {
   });
 
   it("adds through a hidden form in the page's body, which 2.0's delegated submit handler takes over and which is gone once submitted", async () => {
-    const element = await mount(`sku="TEE-ORG" value="color=Black&size=2XL"`);
+    const element = await mount(`href="${productHref('TEE-ORG')}" value="color=Black&size=2XL"`);
     const recorder = recordSubmits();
     const foxy2 = listenLikeFoxy2(FIXTURE_STORE);
     expect(document.querySelector('form[action]')).to.be.null;
@@ -348,7 +377,7 @@ describe('foxy-product-form', () => {
         },
       },
     ]);
-    const element = await mount(`sku="TEE-ORG" value="color=Black&size=S"`);
+    const element = await mount(`href="${productHref('TEE-ORG')}" value="color=Black&size=S"`);
     const recorder = recordSubmits();
     expect(buttonText(element)).to.equal('Sold out');
     expect(addButton(element).disabled).to.be.true;
@@ -360,7 +389,7 @@ describe('foxy-product-form', () => {
   });
 
   it('asks for a required modifier before adding', async () => {
-    const element = await mount(`sku="MUG-ENM-ENGRAVE"`);
+    const element = await mount(`href="${productHref('MUG-ENM-ENGRAVE')}"`);
     const recorder = recordSubmits();
     const input = control<HTMLInputElement>(element, 'Engraving');
     expect(
@@ -391,7 +420,7 @@ describe('foxy-product-form', () => {
   });
 
   it('refuses a modifier that is too long', async () => {
-    const element = await mount(`sku="MUG-ENM-ENGRAVE"`);
+    const element = await mount(`href="${productHref('MUG-ENM-ENGRAVE')}"`);
     const recorder = recordSubmits();
     const input = control<HTMLInputElement>(element, 'Engraving');
     // The input's maxlength stops typing; a value set by script, or an autofill, can still be longer.
@@ -405,7 +434,7 @@ describe('foxy-product-form', () => {
   });
 
   it("keeps the shopper's typing and focus while the price follows it", async () => {
-    const element = await mount(`sku="MUG-ENM-ENGRAVE"`);
+    const element = await mount(`href="${productHref('MUG-ENM-ENGRAVE')}"`);
     const input = control<HTMLInputElement>(element, 'Engraving');
     input.focus();
     await typeInto(element, input, 'Jo');
@@ -415,7 +444,7 @@ describe('foxy-product-form', () => {
   });
 
   it("lists a parent's variants by name when it has no options", async () => {
-    const element = await mount(`sku="SOCK-WOOL"`);
+    const element = await mount(`href="${productHref('SOCK-WOOL')}"`);
     const recorder = recordSubmits();
     expect(items(control(element, 'Choose one'))).to.deep.equal([
       'Merino Hiking Socks - Small',
@@ -438,13 +467,13 @@ describe('foxy-product-form', () => {
         },
       },
     ]);
-    const element = await mount(`sku="SOCK-WOOL"`);
+    const element = await mount(`href="${productHref('SOCK-WOOL')}"`);
     expect(control(element, 'Gift note').tagName).to.equal('INPUT');
     expect(control(element, 'Choose one').tagName).to.equal('SELECT');
   });
 
   it('offers options as buttons with option-style="buttons", with a swatch for each colour', async () => {
-    const element = await mount(`sku="TEE-ORG" option-style="buttons"`);
+    const element = await mount(`href="${productHref('TEE-ORG')}" option-style="buttons"`);
     expect(
       Array.from(root(element).querySelectorAll('legend')).map(l => l.textContent!.trim())
     ).to.deep.equal(['Colour', 'Size']);
@@ -458,7 +487,7 @@ describe('foxy-product-form', () => {
   });
 
   it('lists options as rows with option-style="rows", pricing a value once it has one price', async () => {
-    const element = await mount(`sku="TEE-ORG" option-style="rows"`);
+    const element = await mount(`href="${productHref('TEE-ORG')}" option-style="rows"`);
     const recorder = recordSubmits();
     const rows = (legend: string) =>
       Array.from(root(element).querySelectorAll('fieldset'))
@@ -476,7 +505,7 @@ describe('foxy-product-form', () => {
   });
 
   it("caps the quantity at what's in stock", async () => {
-    const element = await mount(`sku="MUG-ENM-WHT" show-quantity`);
+    const element = await mount(`href="${productHref('MUG-ENM-WHT')}" show-quantity`);
     const recorder = recordSubmits();
     await commit(element, control<HTMLInputElement>(element, 'Quantity'), '8');
     expect(sent(element, recorder)).to.deep.equal(['sku=MUG-ENM-WHT', 'quantity=3']);
@@ -486,7 +515,7 @@ describe('foxy-product-form', () => {
   });
 
   it('steps the quantity with its buttons', async () => {
-    const element = await mount(`sku="MUG-ENM-WHT" show-quantity`);
+    const element = await mount(`href="${productHref('MUG-ENM-WHT')}" show-quantity`);
     const recorder = recordSubmits();
     const more = root(element).querySelector<HTMLButtonElement>(
       'button[aria-label="Increase quantity"]'
@@ -502,13 +531,15 @@ describe('foxy-product-form', () => {
   });
 
   it('has no quantity field unless asked for one', async () => {
-    const element = await mount(`sku="MUG-ENM-WHT"`);
+    const element = await mount(`href="${productHref('MUG-ENM-WHT')}"`);
     expect(root(element).querySelector('.foxy-product-stepper')).to.be.null;
   });
 
   it("takes the look from attributes and the button's text from label", async () => {
     const element = await mount(
-      `sku="MUG-ENM-WHT" button-color="rgb(11, 93, 59)" button-radius="6" label="Add to bag"`
+      `href="${productHref(
+        'MUG-ENM-WHT'
+      )}" button-color="rgb(11, 93, 59)" button-radius="6" label="Add to bag"`
     );
     expect(getComputedStyle(addButton(element)).backgroundColor).to.equal('rgb(11, 93, 59)');
     expect(getComputedStyle(addButton(element)).borderRadius).to.equal('6px');
@@ -516,7 +547,7 @@ describe('foxy-product-form', () => {
   });
 
   it('changes its look, button text and option style where it stands, without asking the catalog again', async () => {
-    const element = await mount(`sku="TEE-ORG" value="color=Black&size=S"`);
+    const element = await mount(`href="${productHref('TEE-ORG')}" value="color=Black&size=S"`);
     await settle();
     const recorder = recordSubmits();
     const requests = stub!.requests.length;
@@ -583,7 +614,9 @@ describe('foxy-product-form', () => {
     // The page wants CAD, which no product has a price in; the catalog's prices are in USD.
     stub = stubCatalog();
     const element = await mountHtml<ProductForm>(
-      `<div currency="CAD"><foxy-product-form store="${FIXTURE_STORE}" lang="en-US" sku="TEE-ORG" option-style="select"></foxy-product-form></div>`,
+      `<div currency="CAD"><foxy-product-form lang="en-US" href="${productHref(
+        'TEE-ORG'
+      )}" option-style="select"></foxy-product-form></div>`,
       'foxy-product-form'
     );
     await until(() => root(element).querySelector('.foxy-product-controls') !== null);
@@ -605,7 +638,7 @@ describe('foxy-product-form', () => {
     stub.look = { analytics: true };
     const viewed = sinonStub();
     document.body.addEventListener('foxy-product:view-item', viewed);
-    const element = await mount(`sku="TEE-ORG" show-quantity`);
+    const element = await mount(`href="${productHref('TEE-ORG')}" show-quantity`);
     await until(() => handlers['cart-submit.done'] !== undefined);
     await settle();
     expect(window.dataLayer).to.deep.equal([
@@ -676,7 +709,7 @@ describe('foxy-product-form', () => {
     styles.textContent =
       'foxy-product-form { --lumo-header-text-color: rgb(180, 83, 9); --lumo-secondary-text-color: rgb(20, 20, 200); }';
     document.head.append(styles);
-    const element = await mount(`sku="MUG-ENM-WHT"`);
+    const element = await mount(`href="${productHref('MUG-ENM-WHT')}"`);
     const shown = root(element).querySelector('.foxy-product-summary .foxy-product-price')!;
     const was = shown.querySelector('.foxy-product-list-price')!;
     expect(getComputedStyle(shown).color).to.equal('rgb(180, 83, 9)');
@@ -684,7 +717,7 @@ describe('foxy-product-form', () => {
   });
 
   it('can be restyled through its variables', async () => {
-    const element = await mount(`sku="MUG-ENM-WHT"`);
+    const element = await mount(`href="${productHref('MUG-ENM-WHT')}"`);
     element.style.setProperty('--lumo-primary-contrast-color', 'rgb(250, 240, 200)');
     expect(getComputedStyle(addButton(element)).color).to.equal('rgb(250, 240, 200)');
   });
@@ -702,7 +735,9 @@ describe('foxy-product-form', () => {
       { ...teeParent, definition: { ...teeParent.definition, options }, _embedded: { variants } },
     ]);
     const element = await mountHtml<ProductForm>(
-      `<foxy-product-form store="${FIXTURE_STORE}" lang="en-US" sku="TEE-ORG" option-style="buttons"></foxy-product-form>`,
+      `<foxy-product-form lang="en-US" href="${productHref(
+        'TEE-ORG'
+      )}" option-style="buttons"></foxy-product-form>`,
       'foxy-product-form'
     );
     await until(() => root(element).querySelector('.foxy-product-controls') !== null);
@@ -711,16 +746,108 @@ describe('foxy-product-form', () => {
   });
 
   it('exposes its card, name, price, controls and button as parts', async () => {
-    const element = await mount(`sku="MUG-ENM-WHT"`);
+    const element = await mount(`href="${productHref('MUG-ENM-WHT')}"`);
     for (const part of ['form', 'name', 'brand', 'price', 'note', 'controls', 'button']) {
       expect(root(element).querySelector(`[part~="${part}"]`), part).to.exist;
     }
   });
 });
 
+describe("foxy-product-form's requests", () => {
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+
+  const nameOf = (element: ProductForm) => root(element).querySelector('h2')?.textContent;
+
+  it('makes one request for two elements with the same href', async () => {
+    stub = stubCatalog();
+    const first = await mountHtml<ProductForm>(
+      `<foxy-product-form href="${productHref('TEE-ORG')}"></foxy-product-form>`,
+      'foxy-product-form'
+    );
+    const second = await mountHtml<ProductForm>(
+      `<foxy-product-form href="${productHref('TEE-ORG')}"></foxy-product-form>`,
+      'foxy-product-form'
+    );
+    expect(first).to.not.equal(second);
+    await until(() => nameOf(first) === 'Organic Cotton Tee' && nameOf(second) === nameOf(first));
+    expect(stub.requests).to.deep.equal(['/s/products/TEE-ORG']);
+  });
+
+  it('sends its requests to a host that handles fetch events, the look included', async () => {
+    clearLookCache();
+    const fetch = sinonStub(window, 'fetch').rejects(new TypeError('Not this way'));
+    const heard: string[] = [];
+    const host = document.createElement('div');
+    host.addEventListener('fetch', event => {
+      const { request } = event as FetchEvent;
+      heard.push(`${request.method} ${request.url} ${request.headers.get('FOXY-API-VERSION')}`);
+      const body = request.url.endsWith('/store/settings') ? { low_stock_threshold: 5 } : teeParent;
+      (event as FetchEvent).respondWith(Promise.resolve(json(body)));
+    });
+    document.body.append(host);
+    try {
+      // Given its href before it is on the page, as a script or a template does.
+      const element = document.createElement('foxy-product-form') as ProductForm;
+      element.setAttribute('href', productHref('TEE-ORG'));
+      host.append(element);
+      await until(() => nameOf(element) === 'Organic Cotton Tee');
+      await settle();
+      expect(fetch.called).to.be.false;
+      expect(heard.sort()).to.deep.equal([
+        `GET ${productHref('TEE-ORG')} 1`,
+        `GET https://${FIXTURE_STORE}/s/products/store/settings 1`,
+      ]);
+    } finally {
+      fetch.restore();
+      clearLookCache();
+    }
+  });
+
+  it('shows only the product of its latest href', async () => {
+    clearLookCache();
+    const fetch = sinonStub(window, 'fetch').rejects(new TypeError('Not this way'));
+    const tee: { answer?: () => void } = {};
+    const host = document.createElement('div');
+    host.addEventListener('fetch', event => {
+      const { request } = event as FetchEvent;
+      if (request.url.endsWith('/store/settings')) {
+        (event as FetchEvent).respondWith(Promise.resolve(json({})));
+      } else if (request.url === productHref('TEE-ORG')) {
+        // The first product answers last.
+        const answer = new Promise<Response>(
+          resolve => (tee.answer = () => resolve(json(teeParent)))
+        );
+        (event as FetchEvent).respondWith(answer);
+      } else {
+        (event as FetchEvent).respondWith(Promise.resolve(json(plainMug)));
+      }
+    });
+    document.body.append(host);
+    try {
+      const element = document.createElement('foxy-product-form') as ProductForm;
+      host.append(element);
+      element.setAttribute('href', productHref('TEE-ORG'));
+      await until(() => tee.answer !== undefined);
+      element.setAttribute('href', productHref('MUG-ENM-WHT'));
+      await until(() => nameOf(element) === 'Enamel Camp Mug, White');
+      tee.answer!();
+      await settle(50);
+      expect(nameOf(element)).to.equal('Enamel Camp Mug, White');
+      expect(element.product?.sku).to.equal('MUG-ENM-WHT');
+    } finally {
+      fetch.restore();
+      clearLookCache();
+    }
+  });
+});
+
 describe("foxy-product-form's options", () => {
   it("gives each radio its value, or the variant's SKU", async () => {
-    const element = await mount(`sku="TEE-ORG" option-style="buttons"`);
+    const element = await mount(`href="${productHref('TEE-ORG')}" option-style="buttons"`);
     const values = (set: number) => {
       const fieldset = root(element).querySelectorAll('fieldset')[set];
       return Array.from(fieldset.querySelectorAll<HTMLInputElement>('input[type=radio]')).map(
@@ -733,7 +860,7 @@ describe("foxy-product-form's options", () => {
     stub!.restore();
     stub = undefined;
     unmount();
-    const socks = await mount(`sku="SOCK-WOOL" option-style="rows"`);
+    const socks = await mount(`href="${productHref('SOCK-WOOL')}" option-style="rows"`);
     expect(
       Array.from(root(socks).querySelectorAll<HTMLInputElement>('input[type=radio]')).map(
         radio => radio.value
@@ -746,7 +873,7 @@ describe("foxy-product-form's part tokens", () => {
   const SHADOW = '0 4px 5px rgb(1, 2, 3)';
 
   it('restyles the add button, the disabled one included', async () => {
-    const element = await mount(`sku="TEE-ORG"`);
+    const element = await mount(`href="${productHref('TEE-ORG')}"`);
     expect(addButton(element).disabled).to.be.true;
     expectTokens(element, root(element), [
       {
@@ -809,7 +936,7 @@ describe("foxy-product-form's part tokens", () => {
   });
 
   it('restyles the card', async () => {
-    const element = await mount(`sku="TEE-ORG"`);
+    const element = await mount(`href="${productHref('TEE-ORG')}"`);
     expectTokens(element, root(element), [
       {
         token: '--lumo-card-background',
@@ -857,7 +984,7 @@ describe("foxy-product-form's part tokens", () => {
   });
 
   it('takes a token from a wrapper, as a page sets it', async () => {
-    const element = await mount(`sku="TEE-ORG"`);
+    const element = await mount(`href="${productHref('TEE-ORG')}"`);
     expectTokens(element.parentElement!, root(element), [
       {
         token: '--lumo-card-border-radius',
@@ -877,7 +1004,7 @@ describe("foxy-product-form's part tokens", () => {
   });
 
   it('restyles the fields, the drop-down chevron and the quantity stepper', async () => {
-    const element = await mount(`sku="TEE-ORG" show-quantity`);
+    const element = await mount(`href="${productHref('TEE-ORG')}" show-quantity`);
     expectTokens(element, root(element), [
       {
         token: '--lumo-field-background',
@@ -939,7 +1066,7 @@ describe("foxy-product-form's part tokens", () => {
   });
 
   it('restyles option pills: their border, and the selected one', async () => {
-    const element = await mount(`sku="TEE-ORG" option-style="buttons"`);
+    const element = await mount(`href="${productHref('TEE-ORG')}" option-style="buttons"`);
     // Colours are swatches, so the pills are the sizes.
     root(element)
       .querySelector<HTMLInputElement>(
@@ -981,7 +1108,7 @@ describe("foxy-product-form's part tokens", () => {
   });
 
   it('restyles the radio of an option row', async () => {
-    const element = await mount(`sku="SOCK-WOOL" option-style="rows"`);
+    const element = await mount(`href="${productHref('SOCK-WOOL')}" option-style="rows"`);
     root(element).querySelector<HTMLInputElement>('input.foxy-product-radio')!.click();
     await element.updateComplete;
     expectTokens(element, root(element), [
@@ -1005,7 +1132,7 @@ describe("foxy-product-form's part tokens", () => {
   });
 
   it('restyles the price and the list price', async () => {
-    const element = await mount(`sku="MUG-ENM-WHT"`);
+    const element = await mount(`href="${productHref('MUG-ENM-WHT')}"`);
     expectTokens(element, root(element), [
       {
         token: '--lumo-price-text-color',
@@ -1025,7 +1152,7 @@ describe("foxy-product-form's part tokens", () => {
   });
 
   it('follows the core tokens when no part token is set', async () => {
-    const element = await mount(`sku="TEE-ORG" show-quantity`);
+    const element = await mount(`href="${productHref('TEE-ORG')}" show-quantity`);
     const style = (selector: string) => getComputedStyle(root(element).querySelector(selector)!);
     expect(style('.foxy-product-form').backgroundColor).to.equal(
       computedColor(themes.light['--lumo-base-color'])

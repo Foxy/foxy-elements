@@ -72,6 +72,11 @@ const PANEL = `flex flex-col gap-m box-border min-w-0 p-card md-p-card-xl ${CARD
  * the page. A block of the page's own with that `@id` is updated instead,
  * and put back as it was.
  *
+ * Its `href` is the product's catalog URL,
+ * `https://<store>/s/products/<encoded SKU>`. A page that serves many
+ * products sets it from its own address. Setting `data` instead shows a
+ * product with no request, as a preview of one not yet saved does.
+ *
  * @element foxy-product-page
  * @csspart main - The card with the photos and what is bought.
  * @csspart gallery - The photos.
@@ -89,7 +94,7 @@ export class ProductPage extends PurchaseElement {
   protected readonly saysInStock = true;
 
   static get storefrontAttributes(): string[] {
-    return [...super.storefrontAttributes, 'sku-param', 'description-layout', 'collection-href'];
+    return [...super.storefrontAttributes, 'description-layout', 'collection-href'];
   }
 
   static get styles(): CSSResultArray {
@@ -143,39 +148,8 @@ export class ProductPage extends PurchaseElement {
     this.setAttribute('collection-href', value);
   }
 
-  /**
-   * The name of a query parameter of the page's address that holds the SKU,
-   * so one page serves every product: `sku-param="sku"` reads `?sku=…`.
-   * A `sku` attribute wins over it.
-   */
-  get skuParam(): string {
-    return this.getAttribute('sku-param') ?? '';
-  }
-
-  set skuParam(value: string) {
-    this.setAttribute('sku-param', value);
-  }
-
-  /**
-   * The catalog's product. Setting it shows that product with no request,
-   * as a preview of one not yet saved does; it also sets `sku`.
-   */
-  get product(): CatalogProduct | null | undefined {
-    return super.product;
-  }
-
-  set product(value: CatalogProduct | null | undefined) {
-    this.setProduct(value);
-    if (value && this.getAttribute('sku') !== value.sku) this.setAttribute('sku', value.sku);
-  }
-
   protected get quantityStyle(): 'stepper' | 'none' {
     return 'stepper';
-  }
-
-  protected get wantedSku(): string {
-    const fromPage = this.skuParam && new URLSearchParams(location.search).get(this.skuParam);
-    return this.sku.trim() || fromPage?.trim() || '';
   }
 
   connectedCallback(): void {

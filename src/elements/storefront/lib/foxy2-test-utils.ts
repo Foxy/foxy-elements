@@ -119,6 +119,11 @@ export async function mountHtml<T extends HTMLElement & Updatable>(
   return element;
 }
 
+/** The URL `window.fetch` was called with: storefront elements pass a `Request`. */
+export function requestUrl(input: RequestInfo | URL): string {
+  return input instanceof Request ? input.url : String(input);
+}
+
 export function unmount(): void {
   document.body.innerHTML = '';
 }

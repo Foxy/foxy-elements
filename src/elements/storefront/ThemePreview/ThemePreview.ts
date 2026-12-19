@@ -2,11 +2,16 @@ import '../../internal/InternalButton/index';
 import '@vaadin/vaadin-checkbox';
 import '@vaadin/vaadin-text-field/vaadin-text-area';
 import '@vaadin/vaadin-text-field/vaadin-text-field';
+import '../../public/I18n/index';
+import '../lib/translations';
 
-import { css, CSSResultArray, html, TemplateResult } from 'lit-element';
+import { css, CSSResultArray, html, LitElement, TemplateResult } from 'lit-element';
+import { InferrableMixin } from '../../../mixins/inferrable';
+import { ResponsiveMixin } from '../../../mixins/responsive';
+import { ThemeableMixin } from '../../../mixins/themeable';
+import { TranslatableMixin } from '../../../mixins/translatable';
 import { MessageKey, registerMessages } from '../lib/messages';
 import { formatPrice, resolveCurrency, resolveLocale } from '../lib/price';
-import { StorefrontBase } from '../lib/ProductElement';
 import { StoreThemeFollower } from '../lib/StoreThemeFollower';
 import {
   backdropStyles,
@@ -78,7 +83,9 @@ const SIZES = ['S', 'M', 'L', 'XL'];
  * @csspart panel - The panel's content.
  * @csspart form - The card around the form controls.
  */
-export class ThemePreview extends StorefrontBase {
+export class ThemePreview extends ThemeableMixin(
+  ResponsiveMixin(TranslatableMixin(InferrableMixin(LitElement)))
+) {
   /** The Lumo variables each theme sets, as on the product elements. */
   static readonly themes = themes;
 

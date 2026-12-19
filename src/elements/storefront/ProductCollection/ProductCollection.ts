@@ -1,6 +1,6 @@
 import '../ProductTile/index';
 
-import { CSSResultArray, html, PropertyValues, TemplateResult } from 'lit-element';
+import { CSSResultArray, html, LitElement, PropertyValues, TemplateResult } from 'lit-element';
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { repeat } from 'lit-html/directives/repeat';
 import { analyticsDetail, analyticsItem, tileLists, track } from '../lib/analytics';
@@ -8,7 +8,11 @@ import { CatalogQuery, fetchProducts, resolveStoreDomain } from '../lib/catalog'
 import { applyFetchedLook, LOOK_ATTRIBUTES, syncLookAttributes } from '../lib/look';
 import { MessageKey, registerMessages } from '../lib/messages';
 import { resolveCurrency, resolveLocale } from '../lib/price';
-import { followLook, StorefrontBase } from '../lib/ProductElement';
+import { InferrableMixin } from '../../../mixins/inferrable';
+import { ResponsiveMixin } from '../../../mixins/responsive';
+import { ThemeableMixin } from '../../../mixins/themeable';
+import { TranslatableMixin } from '../../../mixins/translatable';
+import { followLook } from '../lib/ProductElement';
 import { Translate } from '../lib/render';
 import { whenParsed } from '../lib/session';
 import {
@@ -83,7 +87,9 @@ const TILE_PARTS = ['tile', 'media', 'name', 'brand', 'price', 'note', 'button']
  * @csspart status - What is said when nothing could be listed.
  * @csspart more - The "Load more" button.
  */
-export class ProductCollection extends StorefrontBase {
+export class ProductCollection extends ThemeableMixin(
+  ResponsiveMixin(TranslatableMixin(InferrableMixin(LitElement)))
+) {
   /** The Lumo variables each theme sets, as on the other product elements. */
   static readonly themes = themes;
 
@@ -351,20 +357,18 @@ export class ProductCollection extends StorefrontBase {
   }
 
   private __tile(product: CatalogProduct): TemplateResult {
-    const store = resolveStoreDomain(this);
     const value = (name: string) => this.getAttribute(name) ?? undefined;
     // A tile reads the store's theme itself, so the collection's own has to be on it to win.
     return html`<li>
       <foxy-product-tile
         exportparts=${TILE_PARTS}
-        store=${store ?? ''}
-        .href=${value('product-href') ?? ''}
+        .productHref=${value('product-href') ?? ''}
         .quickAdd=${value('quick-add') === 'never' ? 'never' : 'auto'}
         label=${ifDefined(value('label'))}
         heading-level=${ifDefined(value('heading-level'))}
         theme=${ifDefined(value('theme'))}
         analytics=${ifDefined(value('analytics'))}
-        .product=${product}
+        .data=${product}
       ></foxy-product-tile>
     </li>`;
   }

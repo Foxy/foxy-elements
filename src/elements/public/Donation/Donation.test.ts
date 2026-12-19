@@ -263,7 +263,7 @@ describe('foxy-donation part tokens', () => {
       settingsRequests = [];
       const stubbed = window.fetch;
       window.fetch = (input, init) => {
-        const url = String(input);
+        const url = input instanceof Request ? input.url : String(input);
         if (!url.endsWith('/s/products/store/settings')) return stubbed(input, init);
         settingsRequests.push(url);
         return url.includes(FIXTURE_STORE)

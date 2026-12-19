@@ -174,7 +174,7 @@ export abstract class PurchaseElement extends ProductElement {
   updated(changes: PropertyValues): void {
     super.updated(changes);
     const product = this.purchased;
-    const store = this.storeDomain;
+    const store = this.storeHost;
     if (!product || !store) return;
     const viewed = `${store}\n${product.sku}`;
     if (viewed === this.__viewed) return;
@@ -194,10 +194,7 @@ export abstract class PurchaseElement extends ProductElement {
 
   protected renderContent(): TemplateResult {
     const product = this.product;
-    const store = this.storeDomain;
-    if (!store && this.started) {
-      this.warn(`[Foxy] ${this.localName} needs a store attribute or a 2.0 loader.js on the page.`);
-    }
+    const store = this.storeHost;
     if (!product || !store) {
       this.purchased = null;
       return html`<slot></slot>`;
@@ -855,7 +852,7 @@ export abstract class PurchaseElement extends ProductElement {
     event.preventDefault();
     const product = this.purchased;
     const chosen = this.chosen;
-    const store = this.storeDomain;
+    const store = this.storeHost;
     if (!product || !store || !chosen?.is_in_stock) return;
 
     if (invalidModifiers(product, this.state).size) {

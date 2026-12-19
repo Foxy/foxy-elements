@@ -16,6 +16,9 @@ registerMessages(NS, ALL_KEYS);
  * built in the page's light DOM, so 2.0's `foxycart.js` takes it over as it
  * would any add-to-cart form.
  *
+ * Its `href` is the product's catalog URL,
+ * `https://<store>/s/products/<encoded SKU>`.
+ *
  * @element foxy-product-form
  * @csspart form - The card.
  * @csspart name - The product's name.

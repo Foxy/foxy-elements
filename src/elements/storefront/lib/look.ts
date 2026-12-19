@@ -1,4 +1,5 @@
-import { getJson, storeHost } from './catalog';
+import { CatalogError, storeHost } from './catalog';
+import { clearStorefrontCache, StorefrontAPI } from './StorefrontAPI';
 import {
   applyStoreTheme,
   cappedRadius,
@@ -70,14 +71,24 @@ export function parseLook(body: unknown): StoreLook {
 
 const lookCache = new Map<string, Promise<StoreLook>>();
 
+async function requestLook(store: string, target: EventTarget): Promise<unknown> {
+  const url = lookUrl(store);
+  const response = await new StorefrontAPI(target).fetch(url);
+  if (!response.ok)
+    throw new CatalogError(response.status, `[Foxy] ${url} answered ${response.status}.`);
+  return response.json();
+}
+
 /**
  * The store's look, fetched once per store per page and shared by every
- * element. Never rejects: a store that can't be read gets the defaults, and no theme.
+ * element. The request is sent from `target`, so a page that handles `fetch`
+ * events answers it. Never rejects: a store that can't be read gets the
+ * defaults, and no theme.
  */
-export function fetchLook(store: string): Promise<StoreLook> {
+export function fetchLook(store: string, target: EventTarget): Promise<StoreLook> {
   let request = lookCache.get(store);
   if (!request) {
-    request = getJson<unknown>(lookUrl(store)).then(parseLook, (error: unknown) => {
+    request = requestLook(store, target).then(parseLook, (error: unknown) => {
       console.warn(error);
       return UNREAD_LOOK;
     });
@@ -86,12 +97,17 @@ export function fetchLook(store: string): Promise<StoreLook> {
   return request;
 }
 
-/** Forgets every fetched look. For tests and stories. */
+/** Forgets every fetched look, and the answers they came from. For tests and stories. */
 export function clearLookCache(): void {
   lookCache.clear();
+  clearStorefrontCache();
 }
 
-/** The event a page dispatches on `window` to set a store's settings itself. */
+/**
+ * The event a page dispatches on `window` to set a store's settings itself:
+ * `detail.store` is the store's host (a product element's `href` host), and
+ * `detail.settings` what its settings endpoint would answer.
+ */
 export const SETTINGS_EVENT = 'foxy-product-settings';
 
 const lookWatchers = new Set<(store: string, look: StoreLook) => void>();
@@ -123,10 +139,10 @@ window.addEventListener(SETTINGS_EVENT, event => {
  * it stops: other elements may still use the theme.
  */
 export function followStoreTheme(element: HTMLElement, store: string): () => void {
-  const request = fetchLook(store);
+  const request = fetchLook(store, element);
   void request.then(look => {
     // Settings the page gave in the meantime are newer than the request's.
-    if (element.isConnected && fetchLook(store) === request && look.theme) {
+    if (element.isConnected && fetchLook(store, element) === request && look.theme) {
       applyStoreTheme(store, look.theme);
     }
   });
@@ -141,9 +157,11 @@ export function followStoreTheme(element: HTMLElement, store: string): () => voi
  * page gave newer settings, by the time it answers.
  */
 export function applyFetchedLook(element: HTMLElement, store: string): void {
-  const request = fetchLook(store);
+  const request = fetchLook(store, element);
   void request.then(look => {
-    if (element.isConnected && fetchLook(store) === request) applyLook(element, store, look);
+    if (element.isConnected && fetchLook(store, element) === request) {
+      applyLook(element, store, look);
+    }
   });
 }
 

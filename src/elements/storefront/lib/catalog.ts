@@ -68,48 +68,38 @@ export class CatalogError extends Error {
   }
 }
 
-const productCache = new Map<string, Promise<CatalogProduct | null>>();
-
 const CURRENCY_CODE = /^[A-Za-z]{3}$/;
 
 /**
- * Gives each product the currency code its amounts are in: its own, else
- * `inherited` (a variant's parent's, or the list's). Anything that isn't a
- * code becomes `null`, and the amounts are then shown as plain numbers.
+ * A copy of the product with the currency code its amounts are in: its own,
+ * else `inherited` (a variant's parent's, or the list's). Anything that isn't
+ * a code becomes `null`, and the amounts are then shown as plain numbers.
  */
 export function withCurrency(product: CatalogProduct, inherited: unknown): CatalogProduct {
   const own = product.currency_code ?? inherited;
-  product.currency_code =
-    typeof own === 'string' && CURRENCY_CODE.test(own) ? own.toUpperCase() : null;
-  for (const variant of product._embedded?.variants ?? [])
-    withCurrency(variant, product.currency_code);
-  return product;
+  const code = typeof own === 'string' && CURRENCY_CODE.test(own) ? own.toUpperCase() : null;
+  const variants = product._embedded?.variants;
+  if (!variants) return { ...product, currency_code: code };
+  return {
+    ...product,
+    currency_code: code,
+    _embedded: { ...product._embedded, variants: variants.map(v => withCurrency(v, code)) },
+  };
 }
 
+const PRODUCT_PATH = /^\/s\/products\/([^/]+)$/;
+
 /**
- * One product by SKU, or `null` when the store has no such product. Hidden
- * products load here too. Every element on the page shares one request per
- * SKU; a failed request is forgotten so the next element retries.
+ * The SKU a product's catalog URL names (`https://<store>/s/products/<sku>`),
+ * or `null` for any other URL.
  */
-export function fetchProduct(store: string, sku: string): Promise<CatalogProduct | null> {
-  const key = `${store}\n${sku}`;
-  let request = productCache.get(key);
-
-  if (!request) {
-    request = getJson<CatalogProduct>(
-      `https://${store}/s/products/${encodeURIComponent(sku)}`
-    ).then(
-      product => withCurrency(product, null),
-      (error: unknown) => {
-        productCache.delete(key);
-        if (error instanceof CatalogError && error.status === 404) return null;
-        throw error;
-      }
-    );
-    productCache.set(key, request);
+export function skuOfProductHref(href: string): string | null {
+  try {
+    const match = PRODUCT_PATH.exec(new URL(href).pathname);
+    return match ? decodeURIComponent(match[1]) : null;
+  } catch {
+    return null;
   }
-
-  return request;
 }
 
 export interface CatalogQuery {
@@ -149,14 +139,7 @@ export async function fetchProducts(
 
   const body = await getJson<CatalogList>(url);
 
-  const products = body._embedded?.['fx:products'] ?? [];
-  for (const product of products) {
-    withCurrency(product, null);
-    // A parent listed without its variants isn't cached as if it had them.
-    if (product.product_type !== 'parent' || product._embedded?.variants) {
-      productCache.set(`${store}\n${product.sku}`, Promise.resolve(product));
-    }
-  }
+  const products = (body._embedded?.['fx:products'] ?? []).map(p => withCurrency(p, null));
 
   return {
     products,
@@ -185,9 +168,4 @@ export async function getJson<T>(url: string): Promise<T> {
     throw new CatalogError(response.status, `[Foxy] ${url} answered ${response.status}.`);
   }
   return (await response.json()) as T;
-}
-
-/** Forgets every cached product. For tests and stories. */
-export function clearCatalogCache(): void {
-  productCache.clear();
 }

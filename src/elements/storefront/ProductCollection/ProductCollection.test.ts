@@ -46,7 +46,7 @@ describe('foxy-product-collection', () => {
     );
     await until(() => names(element).length === 2);
     expect(stub.requests[0]).to.equal('/s/products?tag=mugs&sort=-price');
-    expect(tiles(element)[0].getAttribute('href')).to.equal('/shop/{sku}');
+    expect(tiles(element)[0].getAttribute('product-href')).to.equal('/shop/{sku}');
     expect(root(element).querySelector('.foxy-product-showing')?.textContent?.trim()).to.equal(
       'Showing 2 of 5'
     );

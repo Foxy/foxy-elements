@@ -1,10 +1,16 @@
-import { clearCatalogCache } from './catalog';
+import type { Resource } from '@foxy.io/sdk/core';
+import type { Rels } from '@foxy.io/sdk/products';
 import { forgetFoxy2Session } from './session';
 import { clearLookCache } from './look';
 import type { CatalogProduct, ProductImage, ProductModifier } from './types';
 
 /** The store domain every fixture is served from. */
 export const FIXTURE_STORE = 'demo-goods.foxycart.com';
+
+/** A product's catalog URL on `FIXTURE_STORE`: what a product element's `href` names. */
+export function productHref(sku: string): string {
+  return `https://${FIXTURE_STORE}/s/products/${encodeURIComponent(sku)}`;
+}
 
 /**
  * A placeholder photo, served at the size in its address. Which photo comes
@@ -31,6 +37,7 @@ function catalogProduct(
     variant_count: 0,
     hidden: false,
     ...fields,
+    _links: { self: { href: productHref(fields.sku) }, ...fields._links },
   };
 }
 
@@ -134,7 +141,6 @@ export const teeParent = catalogProduct({
   is_in_stock: true,
   variant_count: 6,
   definition: teeDefinition,
-  _links: { self: { href: '/s/products/TEE-ORG' } },
   _embedded: {
     variants: [
       teeVariant('TEE-ORG-BLK-S', 'Black', 'S', 17),
@@ -388,7 +394,6 @@ export const fieldJacket = catalogProduct({
     { id: 38, name: 'Outerwear' },
   ],
   definition: jacketDefinition,
-  _links: { self: { href: '/s/products/JKT-WAX' } },
   _embedded: {
     variants: [
       jacketVariant('Tobacco', 'S', 7),
@@ -404,6 +409,14 @@ export const fieldJacket = catalogProduct({
     ],
   },
 });
+
+/**
+ * A fixture as a product element's `data`. The SDK's type requires every
+ * link; the catalog leaves out the ones a product doesn't have.
+ */
+export function asData(product: CatalogProduct): Resource<Rels.Product> {
+  return product as unknown as Resource<Rels.Product>;
+}
 
 /** A listed parent, as `/s/products` returns it: without its variants. */
 export function listed(product: CatalogProduct): CatalogProduct {
@@ -425,7 +438,6 @@ export interface CatalogStub {
  * look. Anything else goes to the real `fetch`.
  */
 export function stubCatalog(products: CatalogProduct[] = fixtureProducts): CatalogStub {
-  clearCatalogCache();
   clearLookCache();
   const realFetch = window.fetch;
   const requests: string[] = [];
@@ -471,7 +483,6 @@ export function stubCatalog(products: CatalogProduct[] = fixtureProducts): Catal
     requests,
     restore() {
       window.fetch = realFetch;
-      clearCatalogCache();
       clearLookCache();
       forgetFoxy2Session();
       document.querySelectorAll('style[data-foxy-store-theme]').forEach(style => style.remove());

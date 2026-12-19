@@ -2,6 +2,7 @@ import { CSSResultArray, html, TemplateResult } from 'lit-element';
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { analyticsDetail, analyticsItem } from '../lib/analytics';
 import { addToCartHref, sendCartLink } from '../lib/cart';
+import { skuOfProductHref } from '../lib/catalog';
 import { livePrice, presetModifiers } from '../lib/choices';
 import { productPageHref } from '../lib/look';
 import { registerMessages } from '../lib/messages';
@@ -33,6 +34,11 @@ registerMessages(NS, [
  * sidecart for. For a product without choices, or one variant; a parent's SKU
  * can't be added, because the 2.0 cart has nowhere to choose its options, so
  * its link goes to the product's page instead.
+ *
+ * Its `href` is the product's catalog URL,
+ * `https://<store>/s/products/<encoded SKU>`. The cart link is made from
+ * that URL alone, so it is there before the catalog answers, and stays when
+ * the catalog can't be read.
  *
  * @element foxy-product-link
  * @csspart link - The link: a button, or a text link with `appearance="text"`.
@@ -125,19 +131,13 @@ export class ProductLink extends ProductElement {
   }
 
   protected renderContent(): TemplateResult {
-    const store = this.storeDomain;
-    const sku = this.wantedSku;
+    const store = this.storeHost;
     const product = this.product;
+    // The href names the SKU, so the link works before the catalog answers, and when it can't.
+    const sku = product?.sku ?? skuOfProductHref(this.href);
     const t = this.tr;
 
-    if (!store || !sku) {
-      if (!store && this.started) {
-        this.warn(
-          '[Foxy] foxy-product-link needs a store attribute or a 2.0 loader.js on the page.'
-        );
-      }
-      return html`<slot></slot>`;
-    }
+    if (!store || !sku) return html`<slot></slot>`;
 
     const className =
       this.appearance === 'text'

@@ -32,6 +32,12 @@ registerMessages(NS, [
  * root, so a click on it is sent to the cart as a form in the page's light
  * DOM, which 2.0's `foxycart.js` takes over.
  *
+ * Its `href` is the product's catalog URL,
+ * `https://<store>/s/products/<encoded SKU>`; `product-href` is the
+ * merchant's page for it. `foxy-product-collection` sets each tile's `data`
+ * from its list, so a grid needs no request per tile. A parent given
+ * without its variants shows its own price, not a range.
+ *
  * @element foxy-product-tile
  * @csspart tile - The card.
  * @csspart media - The photo's frame.
@@ -43,7 +49,7 @@ registerMessages(NS, [
  */
 export class ProductTile extends ProductElement {
   static get storefrontAttributes(): string[] {
-    return [...super.storefrontAttributes, 'href', 'quick-add', 'label', 'heading-level'];
+    return [...super.storefrontAttributes, 'product-href', 'quick-add', 'label', 'heading-level'];
   }
 
   static get styles(): CSSResultArray {
@@ -59,12 +65,12 @@ export class ProductTile extends ProductElement {
    * The merchant's page for this product; `{sku}` is replaced with its SKU.
    * Unset, the store's own setting is used.
    */
-  get href(): string {
-    return this.getAttribute('href') ?? '';
+  get productHref(): string {
+    return this.getAttribute('product-href') ?? '';
   }
 
-  set href(value: string) {
-    this.setAttribute('href', value);
+  set productHref(value: string) {
+    this.setAttribute('product-href', value);
   }
 
   /** `never` leaves the add button out; anything else shows it when one click can add the product. */
@@ -95,29 +101,18 @@ export class ProductTile extends ProductElement {
     this.setAttribute('heading-level', String(value));
   }
 
-  /**
-   * The catalog's product. `foxy-product-collection` sets it from its list,
-   * so a grid needs no request per tile; setting it also sets `sku`. A
-   * parent given without its variants shows its own price, not a range.
-   */
-  get product(): CatalogProduct | null | undefined {
-    return super.product;
-  }
-
-  set product(value: CatalogProduct | null | undefined) {
-    this.setProduct(value);
-    if (value && this.getAttribute('sku') !== value.sku) this.setAttribute('sku', value.sku);
-  }
-
   protected renderContent(): TemplateResult {
     const product = this.product;
-    const store = this.storeDomain;
+    const store = this.storeHost;
     if (!product || !store) return html`<slot></slot>`;
 
     const t = this.tr;
     const locale = this.locale;
     const name = productName(product, locale);
-    const pageHref = productPageHref(this.href.trim() || this.look.productUrl || '', product);
+    const pageHref = productPageHref(
+      this.productHref.trim() || this.look.productUrl || '',
+      product
+    );
     const stock = stockNote(product, this.look.lowStockThreshold, t);
     const image = productImage(
       product.definition.images?.[0],
@@ -243,7 +238,9 @@ export class ProductTile extends ProductElement {
     if (!product.is_in_stock) return null;
     const oneClick = isOneClick(product);
     if (!oneClick && !pageHref) {
-      this.warn(`[Foxy] ${product.sku} needs choices; give foxy-product-tile an href to its page.`);
+      this.warn(
+        `[Foxy] ${product.sku} needs choices; give foxy-product-tile a product-href to its page.`
+      );
     }
     if (!oneClick || this.quickAdd === 'never') return null;
 
