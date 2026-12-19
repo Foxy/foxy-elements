@@ -7548,6 +7548,7 @@ describe('AdminProductForm', () => {
         compiled_definition: {
           name: 'Tee',
           price: 20,
+          list_price: 24.95,
           prices: { EUR: 17.4, GBP: '14.85' },
           list_prices: { EUR: '19.90' },
         },
@@ -7558,6 +7559,7 @@ describe('AdminProductForm', () => {
       await click('save-button');
       expect(element.form.definition).to.deep.include({
         price: 20,
+        list_price: 24.95,
         prices: { EUR: '17.4', GBP: '15.10' },
         list_prices: { EUR: '19.90' },
       });

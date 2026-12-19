@@ -83,7 +83,8 @@ export function editDefinition(
 /**
  * Sets a field of the pricing group (`editDefinition`). The API replaces the inherited group as
  * one once a product sets any of it, so a product that sets none yet and edits anything but
- * `price` also takes the inherited `price`, to keep selling at one.
+ * `price` also takes the inherited `price`, to keep selling at one. Setting other currencies
+ * also takes the inherited `list_price`, which the form showed.
  */
 export function editPricing(
   form: { form: Partial<Data>; edit(changes: Partial<Data>): void } | null,
@@ -97,8 +98,12 @@ export function editPricing(
   const own = form.form.definition as ProductDefinition | undefined;
   // Clearing a field that is already empty sets nothing, so it takes nothing either.
   const sets = !isEmptyValue(value);
-  if (key !== 'price' && sets && hasPrice && !ownsPricing(own))
-    editDefinition(form, 'price', price);
+  const starts = sets && !ownsPricing(own);
+  if (key !== 'price' && starts && hasPrice) editDefinition(form, 'price', price);
+  const listPrice = inherited?.list_price;
+  if ((key === 'prices' || key === 'list_prices') && starts && !isBlank(listPrice)) {
+    editDefinition(form, 'list_price', listPrice);
+  }
   editDefinition(form, key, value);
 }
 
