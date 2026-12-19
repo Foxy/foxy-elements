@@ -859,4 +859,12 @@ describe('renderMarkdown', () => {
       '<p>Fits sizes &lt;M or &gt;L, and &lt;XL on request.</p>'
     );
   });
+
+  // Old Mac line ends and pasted text: neither splits a line, and `.` stops at both.
+  it('reads a heading with a lone carriage return or a line separator in it', () => {
+    expect(html('# Care\rWash cold')).to.equal('<h2>Care\rWash cold</h2>');
+    expect(html('## Fit\u2028Runs small\nTrue to size.')).to.equal(
+      '<h2>Fit\u2028Runs small</h2><p>True to size.</p>'
+    );
+  });
 });

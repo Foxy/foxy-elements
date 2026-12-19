@@ -33,7 +33,7 @@ export function renderMarkdown(source: string): DocumentFragment {
       continue;
     }
 
-    const heading = /^(#{1,6})\s+(.*)$/.exec(line);
+    const heading = HEADING.exec(line);
     if (heading) {
       // The page's own heading is the product's name, so these start at h2.
       const level = Math.max(2, heading[1].length);
@@ -62,7 +62,7 @@ export function renderMarkdown(source: string): DocumentFragment {
     while (
       index < lines.length &&
       lines[index].trim() &&
-      !/^#{1,6}\s/.test(lines[index]) &&
+      !HEADING.test(lines[index]) &&
       !BULLET.test(lines[index]) &&
       !NUMBERED.test(lines[index])
     ) {
@@ -74,6 +74,9 @@ export function renderMarkdown(source: string): DocumentFragment {
   return fragment;
 }
 
+// One pattern for both uses: a line a paragraph stops at must be read as a heading, or no branch
+// takes it and the loop never ends. `[\s\S]`, since `.` stops at a lone `\r` or U+2028.
+const HEADING = /^(#{1,6})\s+([\s\S]*)$/;
 const BULLET = /^\s*[-*]\s+/;
 const NUMBERED = /^\s*\d+\.\s+/;
 const TABLE_ROW = /^\s*\|.*\|\s*$/;
