@@ -119,6 +119,14 @@ export class InternalSliderControl extends InternalEditableControl {
     const at = (i: number) => `calc(var(--thumb) / 2 + (100% - var(--thumb)) * ${i / last})`;
     const active = !this.disabled && !this.readonly;
     const fill = this.disabled ? 'var(--lumo-contrast-30pct)' : 'var(--lumo-primary-color)';
+    // With no option picked, the range still sits on the first step, where a press or a key
+    // that leaves it there fires no input event. A press, not a click: a click on the label
+    // reaches the input as one.
+    const pickUnset = (evt: Event) => {
+      if (this.options.some(o => o.value === this._value)) return;
+      const option = this.options[Number((evt.target as HTMLInputElement).value)];
+      if (option) this._value = option.value;
+    };
 
     return html`
       <div class="leading-xs">
@@ -156,6 +164,12 @@ export class InternalSliderControl extends InternalEditableControl {
                 if (option) this._value = option.value;
               }}
               @change=${(evt: Event) => evt.stopPropagation()}
+              @pointerup=${pickUnset}
+              @keydown=${(evt: KeyboardEvent) => {
+                if (['ArrowLeft', 'ArrowDown', 'Home', 'PageDown'].includes(evt.key)) {
+                  pickUnset(evt);
+                }
+              }}
             />
             <div class="track" style="background: var(--lumo-contrast-20pct)"></div>
             ${index > 0

@@ -3,6 +3,7 @@ import '../InternalSelectControl/index';
 
 import { InternalSliderControl as Control } from './InternalSliderControl';
 import { expect, fixture, html } from '@open-wc/testing';
+import { resetMouse, sendKeys, sendMouse } from '@web/test-runner-commands';
 import { InternalEditableControl } from '../InternalEditableControl/InternalEditableControl';
 
 const options = [
@@ -78,6 +79,39 @@ describe('InternalSliderControl', () => {
     await control.requestUpdate();
     expect(current()).to.equal('999');
     expect(shown()).to.equal('Pill');
+  });
+
+  it('picks the first option from no value by a click on its step', async () => {
+    const { control, input, shown, current } = await mount('5');
+    const box = input.getBoundingClientRect();
+    await sendMouse({
+      type: 'click',
+      position: [Math.round(box.left + 4), Math.round(box.top + box.height / 2)],
+    });
+    await resetMouse();
+    await control.requestUpdate();
+    expect(current()).to.equal('0');
+    expect(shown()).to.equal('Square');
+  });
+
+  it('picks the first option from no value by a key toward it', async () => {
+    const { control, input, current } = await mount('5');
+    input.focus();
+    await sendKeys({ press: 'ArrowLeft' });
+    await control.requestUpdate();
+    expect(current()).to.equal('0');
+  });
+
+  it('picks nothing from no value by a click on its label', async () => {
+    const { control, current } = await mount('5');
+    const box = control.renderRoot.querySelector('label')!.getBoundingClientRect();
+    await sendMouse({
+      type: 'click',
+      position: [Math.round(box.left + 4), Math.round(box.top + box.height / 2)],
+    });
+    await resetMouse();
+    await control.requestUpdate();
+    expect(current()).to.equal('5');
   });
 
   it('disables the input when disabled', async () => {
