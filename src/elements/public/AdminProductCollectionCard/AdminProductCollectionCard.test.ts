@@ -92,7 +92,7 @@ describe('AdminProductCollectionCard', () => {
 
     // A 1x1 GIF, which loads without a network.
     const image = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-    element.data = { ...data, id: 2, image };
+    element.data = { ...data, name: 'Mugs', image };
     await element.requestUpdate();
     expect(thumbnail()).to.have.attribute('src', image);
     expect(thumbnail()!.hidden, 'the next one').to.be.false;
