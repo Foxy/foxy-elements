@@ -351,7 +351,7 @@ export function skuPatternError(
 export type Combination = Record<string, string>;
 
 /** Orders `[key, ...]` entries by their key, as plain strings compare. */
-export const byKey = ([a]: string[], [b]: string[]): number => (a < b ? -1 : a > b ? 1 : 0);
+export const byKey = ([a]: string[], [b]: string[]): number => Number(a > b) - Number(a < b);
 
 /** Whether a field has no value: it's unset, null or an empty string. */
 export function isBlank(value: unknown): boolean {

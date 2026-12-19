@@ -132,7 +132,9 @@ export function sortableRow(params: {
       }}
       @dragend=${params.onDragEnd}
       @keydown=${(evt: KeyboardEvent) => {
-        const step = evt.key === 'ArrowUp' ? -1 : evt.key === 'ArrowDown' ? 1 : 0;
+        let step = 0;
+        if (evt.key === 'ArrowUp') step = -1;
+        else if (evt.key === 'ArrowDown') step = 1;
         if (!step) return;
         evt.preventDefault();
         const to = index + step;

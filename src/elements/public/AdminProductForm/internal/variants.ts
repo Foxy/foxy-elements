@@ -172,10 +172,12 @@ export function newCombinations(saved: ProductOption[], edited: ProductOption[])
   // Grouped by the first option with a new value, so none is built twice.
   return split.flatMap(({ fresh }, index) => {
     if (!fresh.length) return [];
-    const options = split.map((part, at) => ({
-      ...part.option,
-      values: at < index ? part.old : at === index ? fresh : part.option.values,
-    }));
+    const options = split.map((part, at) => {
+      let values = part.option.values;
+      if (at < index) values = part.old;
+      else if (at === index) values = fresh;
+      return { ...part.option, values };
+    });
     return allCombinations(options);
   });
 }

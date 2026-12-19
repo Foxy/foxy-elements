@@ -350,11 +350,10 @@ describe('AdminProductCard', () => {
       const onFetch = (evt: FetchEvent) => {
         const url = new URL(evt.request.url);
         const params = url.searchParams;
-        const total_items = params.has('stock_level:lessthanorequal')
-          ? params.has('stock_level:greaterthan')
-            ? counts.low
-            : counts.out
-          : counts.in;
+        let total_items = counts.in;
+        if (params.has('stock_level:lessthanorequal')) {
+          total_items = params.has('stock_level:greaterthan') ? counts.low : counts.out;
+        }
         requests.push(evt.request.url);
         evt.respondWith(Promise.resolve(new Response(JSON.stringify({ total_items }))));
       };

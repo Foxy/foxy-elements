@@ -88,8 +88,9 @@ function entryKind(data: Data): {
     icon = data.type;
   }
 
-  const tint =
-    icon === 'problem' || icon === 'deleted' ? 'error' : icon === 'created' ? 'success' : '';
+  let tint = '';
+  if (icon === 'problem' || icon === 'deleted') tint = 'error';
+  else if (icon === 'created') tint = 'success';
   return { isStock, stock, failed, takenByOrder, typeKey, icon, tint };
 }
 
@@ -127,20 +128,24 @@ export class AdminProductLogCard extends Base<Data> {
       ? `source_${data.source}`
       : 'source_other';
     const reason = String(details.reason ?? '');
+    let stockLine: TemplateResult | null = null;
+    if (shortage) {
+      stockLine = html`
+        <foxy-i18n
+          data-testid="shortage"
+          infer=""
+          key="stock_shortage"
+          .options=${{ requested, available }}
+        >
+        </foxy-i18n>
+      `;
+    } else if (stock && !failed) {
+      stockLine = html`<span data-testid="stock"
+        >${this.__change(stock.before, stock.after)}</span
+      >`;
+    }
     const summary = [
-      shortage
-        ? html`
-            <foxy-i18n
-              data-testid="shortage"
-              infer=""
-              key="stock_shortage"
-              .options=${{ requested, available }}
-            >
-            </foxy-i18n>
-          `
-        : stock && !failed
-        ? html`<span data-testid="stock">${this.__change(stock.before, stock.after)}</span>`
-        : null,
+      stockLine,
       isStock && details.oversold
         ? html`<foxy-i18n data-testid="oversold" infer="" key="oversold"></foxy-i18n>`
         : null,
@@ -237,12 +242,9 @@ export class AdminProductLogCard extends Base<Data> {
   /** A round icon for the kind of entry, tinted green or red when it matters. The title says it in words. */
   private __renderAvatar(icon: keyof typeof ICONS | null, tint: string): TemplateResult {
     // Whole class names, so Tailwind finds them.
-    const colors =
-      tint === 'error'
-        ? 'text-error bg-error-10'
-        : tint === 'success'
-        ? 'text-success bg-success-10'
-        : 'text-body bg-contrast-5';
+    let colors = 'text-body bg-contrast-5';
+    if (tint === 'error') colors = 'text-error bg-error-10';
+    else if (tint === 'success') colors = 'text-success bg-success-10';
     return html`
       <div
         class="flex flex-shrink-0 rounded-full ${colors}"

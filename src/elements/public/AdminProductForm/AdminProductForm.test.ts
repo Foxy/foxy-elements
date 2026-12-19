@@ -7129,25 +7129,26 @@ describe('AdminProductForm', () => {
                 evt.respondWith(Promise.resolve(new Response('{}', { status: 500 })));
                 return;
               }
-              const body = pathname.endsWith('/property_helpers/7')
-                ? {
-                    values: {
-                      en_US: 'English (Currency: USD:$)',
-                      en_GB: 'English (Currency: GBP:&pound;)',
-                      de_DE: 'German (Currency: EUR:&euro;)',
-                      xx_XX: 'Other (Currency: ZZZ:z)',
-                    },
-                  }
-                : pathname.endsWith('/template_sets')
-                ? {
-                    total_items: options.sets.length,
-                    _embedded: {
-                      'fx:template_sets': options.sets
-                        .slice(offset, offset + limit)
-                        .map(locale_code => ({ locale_code })),
-                    },
-                  }
-                : null;
+              let body: Record<string, unknown> | null = null;
+              if (pathname.endsWith('/property_helpers/7')) {
+                body = {
+                  values: {
+                    en_US: 'English (Currency: USD:$)',
+                    en_GB: 'English (Currency: GBP:&pound;)',
+                    de_DE: 'German (Currency: EUR:&euro;)',
+                    xx_XX: 'Other (Currency: ZZZ:z)',
+                  },
+                };
+              } else if (pathname.endsWith('/template_sets')) {
+                body = {
+                  total_items: options.sets.length,
+                  _embedded: {
+                    'fx:template_sets': options.sets
+                      .slice(offset, offset + limit)
+                      .map(locale_code => ({ locale_code })),
+                  },
+                };
+              }
               if (body) {
                 evt.preventDefault();
                 const reply = () => new Response(JSON.stringify(body));

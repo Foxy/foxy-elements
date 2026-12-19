@@ -925,8 +925,9 @@ export class InternalAdminProductFormImagesControl extends InternalControl {
           @click=${(evt: Event) => this.__openEdit(index, evt.currentTarget as HTMLElement)}
           @keydown=${(evt: KeyboardEvent) => {
             if (!reorderable) return;
-            const back = evt.key === 'ArrowLeft' || evt.key === 'ArrowUp';
-            const step = back ? -1 : evt.key === 'ArrowRight' || evt.key === 'ArrowDown' ? 1 : 0;
+            let step = 0;
+            if (evt.key === 'ArrowLeft' || evt.key === 'ArrowUp') step = -1;
+            else if (evt.key === 'ArrowRight' || evt.key === 'ArrowDown') step = 1;
             if (!step) return;
             evt.preventDefault();
             moveTo(index + step);

@@ -560,7 +560,10 @@ export class AdminProductForm extends Base<Data> {
     }
     const name = productName(data);
     const sku = data.sku || '';
-    const context = name && sku ? 'name_sku' : name ? 'name' : sku ? 'sku' : 'existing';
+    let context = 'existing';
+    if (name && sku) context = 'name_sku';
+    else if (name) context = 'name';
+    else if (sku) context = 'sku';
     return { ...options, name, sku, context };
   }
 
@@ -1383,6 +1386,17 @@ export class AdminProductForm extends Base<Data> {
     const atLimit = this.variantLimitLeft <= 0;
     const tooMany = this.__saveAttempted && this.errors.includes('combinations:v8n_too_many');
 
+    let limitNote: TemplateResult | string = '';
+    if (tooMany) {
+      limitNote = html`<p class="text-xs text-error" role="alert" data-testid="pending-too-many">
+        ${this.t('pending-list.v8n_too_many')}
+      </p>`;
+    } else if (atLimit) {
+      limitNote = html`<p class="text-s text-secondary" role="status" data-testid="pending-limit">
+        ${this.t('pending-list.limit')}
+      </p>`;
+    }
+
     return html`
       ${failed.length || carry || atLimit || tooMany
         ? html`
@@ -1397,15 +1411,7 @@ export class AdminProductForm extends Base<Data> {
                     ${this.t('pending-list.carry_warning')}
                   </p>`
                 : ''}
-              ${tooMany
-                ? html`<p class="text-xs text-error" role="alert" data-testid="pending-too-many">
-                    ${this.t('pending-list.v8n_too_many')}
-                  </p>`
-                : atLimit
-                ? html`<p class="text-s text-secondary" role="status" data-testid="pending-limit">
-                    ${this.t('pending-list.limit')}
-                  </p>`
-                : ''}
+              ${limitNote}
             </div>
           `
         : ''}

@@ -285,6 +285,21 @@ export class InternalAdminProductFormOptionsControl extends InternalControl {
       form?.skuPattern && named.length ? skuPatternError(form.skuPattern, named) : null;
     const names = options.map(option => option.label || option.name || this.t('new_option'));
 
+    let optionsError: TemplateResult | string = '';
+    if (error('options')) {
+      optionsError = html`<p class="text-xs text-error" role="alert" data-testid="options-error">
+        ${error('options')}
+      </p>`;
+    } else if (shownMistake) {
+      optionsError = html`<p
+        class="text-xs text-error"
+        role="alert"
+        data-testid="options-need-fixing"
+      >
+        ${this.t('need_fixing')}
+      </p>`;
+    }
+
     // One box of rows: the options, then the SKU pattern of the variants a save makes.
     return html`
       <foxy-internal-summary-control
@@ -359,15 +374,7 @@ export class InternalAdminProductFormOptionsControl extends InternalControl {
                   </span>
                 </button>
               `}
-          ${error('options')
-            ? html`<p class="text-xs text-error" role="alert" data-testid="options-error">
-                ${error('options')}
-              </p>`
-            : shownMistake
-            ? html`<p class="text-xs text-error" role="alert" data-testid="options-need-fixing">
-                ${this.t('need_fixing')}
-              </p>`
-            : ''}
+          ${optionsError}
         </div>
         ${named.length && form
           ? html`
@@ -447,7 +454,9 @@ export class InternalAdminProductFormOptionsControl extends InternalControl {
           ?disabled=${locked}
           @click=${(evt: Event) => this.openEditor(index, evt.currentTarget as HTMLElement)}
           @keydown=${(evt: KeyboardEvent) => {
-            const step = evt.key === 'ArrowLeft' ? -1 : evt.key === 'ArrowRight' ? 1 : 0;
+            let step = 0;
+            if (evt.key === 'ArrowLeft') step = -1;
+            else if (evt.key === 'ArrowRight') step = 1;
             if (!step || !evt.altKey || !canMove) return;
             evt.preventDefault();
             void this.__moveOption(index, index + step, true);
@@ -740,6 +749,10 @@ export class InternalAdminProductFormOptionsControl extends InternalControl {
             : ''}
           ${removedValues.removed.map(value => {
             const used = this.__usedBy(option.name, value.value);
+            let usedNote = '';
+            if (used !== null) {
+              usedNote = used ? this.t('removed_used', { count: used }) : this.t('removed_unused');
+            }
             return html`
               <div
                 class="flex flex-wrap items-center rounded p-s bg-error-10 text-s"
@@ -747,13 +760,7 @@ export class InternalAdminProductFormOptionsControl extends InternalControl {
                 data-testid="removed-value"
               >
                 <span class="flex-1 line-through"> ${value.label || value.value} </span>
-                <span class="text-error">
-                  ${used === null
-                    ? ''
-                    : used
-                    ? this.t('removed_used', { count: used })
-                    : this.t('removed_unused')}
-                </span>
+                <span class="text-error"> ${usedNote} </span>
                 <button
                   class="text-primary font-medium"
                   type="button"

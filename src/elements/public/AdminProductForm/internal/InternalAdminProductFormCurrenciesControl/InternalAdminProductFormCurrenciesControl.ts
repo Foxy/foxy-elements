@@ -234,6 +234,29 @@ export class InternalAdminProductFormCurrenciesControl extends InternalControl {
       (el as HTMLElement).focus();
     };
 
+    let status: TemplateResult | string = '';
+    if (source?.error) {
+      status = html`<div class="grid gap-xs">
+        <p class="text-s text-error" data-testid="currency-error">${this.t('load_error')}</p>
+        <button
+          type="button"
+          class="pd-row-button"
+          data-testid="currency-retry"
+          @click=${() => void this.__retry(source)}
+        >
+          ${this.t('retry')}
+        </button>
+      </div>`;
+    } else if (source && !source.done) {
+      status = html`<p class="text-s text-secondary" data-testid="currency-loading">
+        ${this.t('loading')}
+      </p>`;
+    } else if (options.length === 0) {
+      status = html`<p class="text-s text-secondary" data-testid="currency-none">
+        ${this.t('none')}
+      </p>`;
+    }
+
     return html`
       <div
         class="grid gap-s"
@@ -294,25 +317,7 @@ export class InternalAdminProductFormCurrenciesControl extends InternalControl {
             `
           )}
         </div>
-        ${source?.error
-          ? html`<div class="grid gap-xs">
-              <p class="text-s text-error" data-testid="currency-error">${this.t('load_error')}</p>
-              <button
-                type="button"
-                class="pd-row-button"
-                data-testid="currency-retry"
-                @click=${() => void this.__retry(source)}
-              >
-                ${this.t('retry')}
-              </button>
-            </div>`
-          : source && !source.done
-          ? html`<p class="text-s text-secondary" data-testid="currency-loading">
-              ${this.t('loading')}
-            </p>`
-          : options.length === 0
-          ? html`<p class="text-s text-secondary" data-testid="currency-none">${this.t('none')}</p>`
-          : ''}
+        ${status}
       </div>
     `;
   }
@@ -330,6 +335,17 @@ export class InternalAdminProductFormCurrenciesControl extends InternalControl {
       (this.__rows = rows.map(row => (row.code === code ? { ...row, [field]: value } : row)));
     const mistake = (value: string) =>
       this.__tried && !isAmount(value) ? this.t('v8n_negative') : undefined;
+
+    let addOrPick: TemplateResult | string = '';
+    if (this.source && !locked) {
+      addOrPick = this.__picking
+        ? this.__renderPicker(rows)
+        : addRow({
+            testid: 'currency-add',
+            text: this.t('add'),
+            onClick: () => void this.__startPicking(),
+          });
+    }
 
     return html`
       <div class="grid gap-m" data-testid="currencies-editor">
@@ -397,15 +413,7 @@ export class InternalAdminProductFormCurrenciesControl extends InternalControl {
             </div>
           `
         )}
-        ${this.source && !locked
-          ? this.__picking
-            ? this.__renderPicker(rows)
-            : addRow({
-                testid: 'currency-add',
-                text: this.t('add'),
-                onClick: () => void this.__startPicking(),
-              })
-          : ''}
+        ${addOrPick}
       </div>
     `;
   }

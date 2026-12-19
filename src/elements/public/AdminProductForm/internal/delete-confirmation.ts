@@ -45,12 +45,7 @@ export function renderDeleteConfirmation(params: {
                 .map(
                   variant => html`
                     <li data-testid="deleting">
-                      <span class="pd-mono">${variant.sku}</span> ·
-                      ${variant.stock_level === null || variant.stock_level === undefined
-                        ? t('delete-variants.untracked')
-                        : variant.stock_level === 0
-                        ? t('delete-variants.no_stock')
-                        : t('delete-variants.in_stock', { count: variant.stock_level })}
+                      <span class="pd-mono">${variant.sku}</span> · ${stockNote(variant, t)}
                     </li>
                   `
                 )}
@@ -84,4 +79,16 @@ export function focusedElement(): HTMLElement | undefined {
   let element = document.activeElement;
   while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
   return element instanceof HTMLElement ? element : undefined;
+}
+
+/** A deleted variant's stock in words: not tracked, none, or how many. */
+function stockNote(
+  variant: Data,
+  t: (key: string, options?: Record<string, unknown>) => string
+): string {
+  if (variant.stock_level === null || variant.stock_level === undefined) {
+    return t('delete-variants.untracked');
+  }
+  if (variant.stock_level === 0) return t('delete-variants.no_stock');
+  return t('delete-variants.in_stock', { count: variant.stock_level });
 }

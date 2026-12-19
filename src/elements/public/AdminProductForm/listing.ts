@@ -260,7 +260,7 @@ export function collectionTree(
   // Segment by segment, so that /coffee-beans can't land between /coffee and /coffee/blends.
   const key = (collection: ListedCollection) => collection.path.split('/').join('\u0000');
   return [...collections]
-    .sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0))
+    .sort((a, b) => Number(key(a) > key(b)) - Number(key(a) < key(b)))
     .map(collection => {
       const slugs = collection.path.split('/').filter(Boolean);
       const trail = slugs.map((_, i) => names.get(`/${slugs.slice(0, i + 1).join('/')}`));

@@ -155,6 +155,26 @@ export class AdminProductCard extends Base<Data> {
     const counts = isParent && !hasStock ? this.__variantStock : null;
     const worst = worstState(counts);
 
+    let kindOrPrice: TemplateResult | string = '';
+    if (isParent) {
+      kindOrPrice = html`<foxy-i18n
+        class="text-secondary"
+        data-testid="variant-count"
+        infer=""
+        key="variant_count"
+        .options=${{ count: data.variant_count }}
+      >
+      </foxy-i18n>`;
+    } else if (Number.isFinite(price)) {
+      kindOrPrice = html`<span class="whitespace-nowrap" data-testid="price"
+        >${this.__formatPrice(price)}</span
+      >`;
+    }
+
+    let stockColumn: TemplateResult | string = '';
+    if (this.wide && hasStock) stockColumn = this.__renderStock(data, state);
+    else if (this.wide && worst) stockColumn = this.__renderVariantStock(counts!, worst);
+
     return html`
       <div class="flex items-center" style="gap: 0.75rem">
         <div
@@ -220,20 +240,7 @@ export class AdminProductCard extends Base<Data> {
             class="flex items-center text-s text-secondary leading-s"
             style="gap: 0.375rem; margin-top: 0.125rem"
           >
-            ${isParent
-              ? html`<foxy-i18n
-                  class="text-secondary"
-                  data-testid="variant-count"
-                  infer=""
-                  key="variant_count"
-                  .options=${{ count: data.variant_count }}
-                >
-                </foxy-i18n>`
-              : Number.isFinite(price)
-              ? html`<span class="whitespace-nowrap" data-testid="price"
-                  >${this.__formatPrice(price)}</span
-                >`
-              : ''}
+            ${kindOrPrice}
             ${!this.wide && data.sku
               ? html`
                   ${isParent || Number.isFinite(price)
@@ -271,11 +278,7 @@ export class AdminProductCard extends Base<Data> {
                 style="width: 12rem"
                 data-testid="stock-column"
               >
-                ${hasStock
-                  ? this.__renderStock(data, state)
-                  : worst
-                  ? this.__renderVariantStock(counts!, worst)
-                  : ''}
+                ${stockColumn}
               </div>
             `
           : ''}
