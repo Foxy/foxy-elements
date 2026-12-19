@@ -44,7 +44,14 @@ export function resolveCurrency(element: Element): string | null {
 }
 
 function readCookie(name: string): string | null {
-  for (const pair of document.cookie.split(';')) {
+  let cookies: string;
+  try {
+    cookies = document.cookie;
+  } catch {
+    // A sandboxed frame without allow-same-origin, such as a preview, may not read cookies.
+    return null;
+  }
+  for (const pair of cookies.split(';')) {
     const [key, ...rest] = pair.trim().split('=');
     if (key === name) {
       try {

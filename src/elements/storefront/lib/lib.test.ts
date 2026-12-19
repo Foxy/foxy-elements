@@ -300,6 +300,26 @@ describe('prices', () => {
     document.cookie = 'shop_currency=; max-age=0; path=/';
   });
 
+  it('falls back to the 2.0 session when the page may not read cookies', () => {
+    const element = document.createElement('span');
+    element.setAttribute('currency-cookie', 'shop_currency');
+    document.body.append(element);
+    setFoxy2({ json: { locale_info: { int_curr_symbol: 'AUD' } } });
+    // A sandboxed frame without allow-same-origin throws on any cookie read.
+    Object.defineProperty(document, 'cookie', {
+      configurable: true,
+      get: () => {
+        throw new DOMException('The document is sandboxed.', 'SecurityError');
+      },
+    });
+
+    try {
+      expect(resolveCurrency(element)).to.equal('AUD');
+    } finally {
+      delete (document as unknown as Record<string, unknown>).cookie;
+    }
+  });
+
   it("shows the name in the shopper's language when there's a translation", () => {
     expect(productName(teeParent, 'fr-FR')).to.equal('T-shirt en coton bio');
     expect(productName(teeParent, 'fr-CA')).to.equal('T-shirt en coton bio');
