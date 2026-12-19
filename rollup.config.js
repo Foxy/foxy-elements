@@ -15,8 +15,10 @@ const require = createRequire(import.meta.url);
 const tailwindConfig = require('./tailwind.config.cjs');
 const tailwindInJs = require('./.build/rollup-plugin-tailwind-in-js.cjs');
 
+// One graph for every element, so a page that loads several scripts gets one copy of each
+// shared module and defines each custom element once.
 export default {
-  input: ['src/elements/public/*/index.ts'],
+  input: ['src/elements/public/*/index.ts', 'src/elements/storefront/*/index.ts'],
   output: {
     dir: 'dist/cdn',
     format: 'esm',
@@ -24,8 +26,8 @@ export default {
   },
   plugins: [
     multiInput({
-      relative: 'src/elements/public',
-      transformOutputPath: output => `foxy-${paramCase(path.dirname(output))}.js`,
+      relative: 'src/elements',
+      transformOutputPath: output => `foxy-${paramCase(path.basename(path.dirname(output)))}.js`,
     }),
 
     alias({

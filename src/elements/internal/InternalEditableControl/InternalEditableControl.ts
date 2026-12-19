@@ -32,6 +32,7 @@ export class InternalEditableControl extends InternalControl {
       helperText: { type: String, attribute: 'helper-text', noAccessor: true },
       v8nPrefix: { type: String, attribute: 'v8n-prefix', noAccessor: true },
       jsonPath: { attribute: 'json-path' },
+      helperTextAsTooltip: { type: Boolean, attribute: 'helper-text-as-tooltip' },
       getValue: { attribute: false },
       setValue: { attribute: false },
       property: { type: String, noAccessor: true },
@@ -45,6 +46,12 @@ export class InternalEditableControl extends InternalControl {
   jsonTemplate: string | null = null;
 
   jsonPath: string | null = null;
+
+  /**
+   * In controls that support it, puts the helper text behind a (?) icon
+   * instead of showing it as text.
+   */
+  helperTextAsTooltip = false;
 
   getValue = (): unknown => {
     const value = get(this.nucleon?.form, this.property);
@@ -288,6 +295,11 @@ export class InternalEditableControl extends InternalControl {
   /** A shortcut returning the localized text of the first v8n error associated with this control. */
   protected get _errorMessage(): string | undefined {
     return this._error ? this.t(this._error.substring(this.v8nPrefix.length)) : undefined;
+  }
+
+  /** Whether the helper text should be shown in a tooltip rather than as text. */
+  protected get _hasHelpTooltip(): boolean {
+    return this.helperTextAsTooltip && !!this.helperText;
   }
 
   /** A helper returning a `.checkValidity()` function for use with Vaadin elements. */

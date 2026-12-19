@@ -243,6 +243,51 @@ describe('InternalTextControl', () => {
     expect(control.renderRoot).to.include.text('Test helper text');
   });
 
+  it('puts helper text behind a (?) icon in summary item layout with "helper-text-as-tooltip"', async () => {
+    const control = await fixture<TestControl>(html`
+      <test-internal-text-control layout="summary-item" helper-text-as-tooltip>
+      </test-internal-text-control>
+    `);
+
+    control.helperText = 'Test helper text';
+    await control.requestUpdate();
+
+    const help = control.renderRoot.querySelector('#help');
+    const tooltip = control.renderRoot.querySelector('vcf-tooltip');
+    const below = Array.from(control.renderRoot.querySelectorAll('p')).find(p =>
+      p.textContent?.includes('Test helper text')
+    );
+
+    expect(control).to.have.property('helperTextAsTooltip', true);
+    expect(help).to.exist;
+    expect(tooltip).to.have.attribute('for', 'help');
+    expect(tooltip).to.include.text('Test helper text');
+    expect(below).to.have.attribute('hidden');
+
+    control.helperText = '';
+    await control.requestUpdate();
+    expect(control.renderRoot.querySelector('#help')).to.not.exist;
+  });
+
+  it('does not focus input when clicking the (?) icon in summary item layout', async () => {
+    const control = await fixture<TestControl>(html`
+      <test-internal-text-control layout="summary-item" helper-text-as-tooltip>
+      </test-internal-text-control>
+    `);
+
+    const input = control.renderRoot.querySelector('input')!;
+    const help = control.renderRoot.querySelector('#help')!;
+    const focusStub = stub(input, 'focus');
+    const mockEvent = new MouseEvent('click', { bubbles: true });
+    Object.defineProperty(mockEvent, 'composedPath', { value: () => [help, control] });
+
+    // @ts-expect-error accessing protected member for testing purposes
+    control._handleHostClick(mockEvent);
+
+    expect(focusStub).to.not.have.been.called;
+    focusStub.restore();
+  });
+
   it('renders error text in summary item layout if available', async () => {
     const control = await fixture<TestControl>(html`
       <test-internal-text-control layout="summary-item"></test-internal-text-control>

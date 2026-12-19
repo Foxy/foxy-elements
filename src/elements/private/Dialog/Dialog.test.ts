@@ -135,4 +135,69 @@ describe('Dialog', () => {
 
     expect(root.querySelector('foxy-i18n[key="foo"]')).to.exist;
   });
+
+  it('gives its window the store theme of the element that holds it', async () => {
+    const holder = await fixture<HTMLDivElement>(html`
+      <div store-theme style="--lumo-primary-color: rgb(18, 52, 86); color: rgb(1, 2, 3)">
+        <test-dialog></test-dialog>
+      </div>
+    `);
+    const dialog = holder.querySelector('test-dialog') as TestDialog;
+    const window = TestDialog.dialogWindows.get(dialog) as DialogWindow;
+
+    await dialog.show();
+
+    expect(window).to.have.attribute('store-theme');
+    expect(window.style.getPropertyValue('--lumo-primary-color').trim()).to.equal(
+      'rgb(18, 52, 86)'
+    );
+    expect(window.style.getPropertyValue('color')).to.equal('');
+  });
+
+  it('finds the store theme across a shadow root', async () => {
+    const holder = await fixture<HTMLDivElement>(html`
+      <div store-theme style="--lumo-base-color: rgb(250, 240, 230)"></div>
+    `);
+    const dialog = document.createElement('test-dialog') as TestDialog;
+    holder.attachShadow({ mode: 'open' }).append(dialog);
+    const window = TestDialog.dialogWindows.get(dialog) as DialogWindow;
+
+    await dialog.show();
+
+    expect(window).to.have.attribute('store-theme');
+    expect(window.style.getPropertyValue('--lumo-base-color').trim()).to.equal(
+      'rgb(250, 240, 230)'
+    );
+  });
+
+  it('keeps the window plain when nothing around it has the store theme', async () => {
+    const holder = await fixture<HTMLDivElement>(html`
+      <div style="--lumo-primary-color: rgb(18, 52, 86)"><test-dialog></test-dialog></div>
+    `);
+    const dialog = holder.querySelector('test-dialog') as TestDialog;
+    const window = TestDialog.dialogWindows.get(dialog) as DialogWindow;
+
+    await dialog.show();
+
+    expect(window).not.to.have.attribute('store-theme');
+    expect(window.style.getPropertyValue('--lumo-primary-color')).to.equal('');
+  });
+
+  it('drops the store theme from its window once the holder stops using it', async () => {
+    const holder = await fixture<HTMLDivElement>(html`
+      <div store-theme style="--lumo-primary-color: rgb(18, 52, 86)">
+        <test-dialog></test-dialog>
+      </div>
+    `);
+    const dialog = holder.querySelector('test-dialog') as TestDialog;
+    const window = TestDialog.dialogWindows.get(dialog) as DialogWindow;
+
+    await dialog.show();
+    await dialog.hide();
+    holder.removeAttribute('store-theme');
+    await dialog.show();
+
+    expect(window).not.to.have.attribute('store-theme');
+    expect(window.style.getPropertyValue('--lumo-primary-color')).to.equal('');
+  });
 });

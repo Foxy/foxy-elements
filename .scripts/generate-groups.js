@@ -37,6 +37,19 @@ publicElements.forEach(file => {
   }
 });
 
+// The storefront elements sit in a directory of their own, so it is globbed here as well.
+const storefrontElementsURL = new URL('../src/elements/storefront', import.meta.url);
+const storefrontElements = await readdir(storefrontElementsURL, { withFileTypes: true });
+
+storefrontElements.forEach(file => {
+  if (file.isDirectory()) {
+    groups.push({
+      name: `storefront-${file.name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()}`,
+      files: `./src/elements/storefront/${file.name}/**/*.test.ts`,
+    });
+  }
+});
+
 // The mock HAL+JSON server is not a component directory, so it gets one group of its own. Without
 // it there is nothing globbing ./src/server, and since the config has no top-level `files` key a
 // test placed there is silently never run.

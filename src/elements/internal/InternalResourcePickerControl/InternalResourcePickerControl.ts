@@ -16,6 +16,7 @@ import { uniqueId } from 'lodash-es';
 import { spread } from '@open-wc/lit-helpers';
 
 import memoize from 'lodash-es/memoize';
+import { isHelpClick, renderHelpTooltip } from '../../../utils/render-help-tooltip';
 
 type DisplayValueOptionsCb = (resource: HALJSONResource) => Record<string, unknown>;
 
@@ -28,6 +29,8 @@ export class InternalResourcePickerControl extends InternalEditableControl {
       virtualHost: {},
       getItemUrl: { attribute: false },
       formProps: { type: Object },
+      itemProps: { attribute: false },
+      searchFields: { type: Array, attribute: 'search-fields' },
       filters: { type: Array },
       extendFilter: { type: Function, attribute: false },
       layout: {},
@@ -47,6 +50,12 @@ export class InternalResourcePickerControl extends InternalEditableControl {
   getItemUrl: ((href: string, data: unknown | null) => string) | null = null;
 
   formProps: Record<string, unknown> = {};
+
+  /** Spread onto every item, in the dialog's list and as the picked value, such as `{ '.indent': true }`. */
+  itemProps: Record<string, unknown> = {};
+
+  /** The fields a search box in the dialog looks in as the user types. No box without them. */
+  searchFields: string[] = [];
 
   filters: Option[] = [];
 
@@ -81,11 +90,13 @@ export class InternalResourcePickerControl extends InternalEditableControl {
   renderControl(): TemplateResult {
     const dialogProps = {
       ...this.formProps,
+      ...(this.searchFields.length ? { '.searchFields': this.searchFields } : {}),
       '.selectionProps': {
         '.extendFilter': this.extendFilter,
         '.filters': this.filters,
         '.first': this.first,
         '.item': this.item,
+        '.itemProps': this.itemProps,
       },
     };
 
@@ -122,7 +133,7 @@ export class InternalResourcePickerControl extends InternalEditableControl {
     if (this.layout !== 'summary-item') return;
     const composedPath = evt.composedPath() as HTMLElement[];
     const noOp = new Set(['BUTTON']);
-    if (!composedPath.some(el => noOp.has(el.tagName))) {
+    if (!isHelpClick(evt) && !composedPath.some(el => noOp.has(el.tagName))) {
       this.renderRoot.querySelector('button')?.click();
       super._handleHostClick(evt);
     }
@@ -134,6 +145,7 @@ export class InternalResourcePickerControl extends InternalEditableControl {
   }
 
   private __renderSummaryItemLayout() {
+    const tooltip = this._hasHelpTooltip;
     const resource = this.renderRoot.querySelector<NucleonElement<any>>('#value');
     const onClick = (evt: Event) => {
       if (this.disabled || this.readonly) return;
@@ -193,10 +205,12 @@ export class InternalResourcePickerControl extends InternalEditableControl {
           >
             ${svg`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="width: 1em; height: 1em; transform: scale(1.25); margin-right: -0.16em"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg>`}
           </button>
+
+          ${tooltip ? renderHelpTooltip(this.helperText) : ''}
         </div>
 
         <div style="max-width: 32rem">
-          <div class="text-xs text-secondary">${this.helperText}</div>
+          <div class="text-xs text-secondary" ?hidden=${tooltip}>${this.helperText}</div>
           <div
             class="text-xs text-error"
             ?hidden=${this.disabled || this.readonly || !this.__isErrorVisible}
@@ -301,7 +315,7 @@ export class InternalResourcePickerControl extends InternalEditableControl {
                 href: (this._value as string | undefined) || '',
                 related: [],
                 parent: '',
-                props: {},
+                props: this.itemProps,
                 spread: spread,
                 simplifyNsLoading: this.simplifyNsLoading,
                 disabled: this.disabled,

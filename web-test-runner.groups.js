@@ -32,6 +32,10 @@ export const groups = [
     files: './src/elements/internal/InternalCheckboxGroupControl/**/*.test.ts',
   },
   {
+    name: 'foxy-internal-color-control',
+    files: './src/elements/internal/InternalColorControl/**/*.test.ts',
+  },
+  {
     name: 'foxy-internal-confirm-dialog',
     files: './src/elements/internal/InternalConfirmDialog/**/*.test.ts',
   },
@@ -102,6 +106,10 @@ export const groups = [
   {
     name: 'foxy-internal-select-control',
     files: './src/elements/internal/InternalSelectControl/**/*.test.ts',
+  },
+  {
+    name: 'foxy-internal-slider-control',
+    files: './src/elements/internal/InternalSliderControl/**/*.test.ts',
   },
   {
     name: 'foxy-internal-source-control',
@@ -226,6 +234,42 @@ export const groups = [
   {
     name: 'foxy-address-form',
     files: './src/elements/public/AddressForm/**/*.test.ts',
+  },
+  {
+    name: 'foxy-admin-product-card',
+    files: './src/elements/public/AdminProductCard/**/*.test.ts',
+  },
+  {
+    name: 'foxy-admin-product-collection-card',
+    files: './src/elements/public/AdminProductCollectionCard/**/*.test.ts',
+  },
+  {
+    name: 'foxy-admin-product-collection-form',
+    files: './src/elements/public/AdminProductCollectionForm/**/*.test.ts',
+  },
+  {
+    name: 'foxy-admin-product-form',
+    files: './src/elements/public/AdminProductForm/**/*.test.ts',
+  },
+  {
+    name: 'foxy-admin-product-log-card',
+    files: './src/elements/public/AdminProductLogCard/**/*.test.ts',
+  },
+  {
+    name: 'foxy-admin-product-stock-rule-card',
+    files: './src/elements/public/AdminProductStockRuleCard/**/*.test.ts',
+  },
+  {
+    name: 'foxy-admin-product-stock-rule-form',
+    files: './src/elements/public/AdminProductStockRuleForm/**/*.test.ts',
+  },
+  {
+    name: 'foxy-admin-product-tag-card',
+    files: './src/elements/public/AdminProductTagCard/**/*.test.ts',
+  },
+  {
+    name: 'foxy-admin-product-tag-form',
+    files: './src/elements/public/AdminProductTagForm/**/*.test.ts',
   },
   {
     name: 'foxy-admin-subscription-card',
@@ -710,6 +754,34 @@ export const groups = [
   {
     name: 'foxy-webhook-status-card',
     files: './src/elements/public/WebhookStatusCard/**/*.test.ts',
+  },
+  {
+    name: 'storefront-product-collection',
+    files: './src/elements/storefront/ProductCollection/**/*.test.ts',
+  },
+  {
+    name: 'storefront-product-form',
+    files: './src/elements/storefront/ProductForm/**/*.test.ts',
+  },
+  {
+    name: 'storefront-product-link',
+    files: './src/elements/storefront/ProductLink/**/*.test.ts',
+  },
+  {
+    name: 'storefront-product-page',
+    files: './src/elements/storefront/ProductPage/**/*.test.ts',
+  },
+  {
+    name: 'storefront-product-tile',
+    files: './src/elements/storefront/ProductTile/**/*.test.ts',
+  },
+  {
+    name: 'storefront-theme-preview',
+    files: './src/elements/storefront/ThemePreview/**/*.test.ts',
+  },
+  {
+    name: 'storefront-lib',
+    files: './src/elements/storefront/lib/**/*.test.ts',
   },
   {
     name: 'server',

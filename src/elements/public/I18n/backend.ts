@@ -2,6 +2,9 @@ import { API } from '@foxy.io/sdk/core';
 import { BackendModule } from 'i18next';
 import { FetchEvent } from '../NucleonElement/FetchEvent';
 
+/** Where an unanswered read loads its file from, as `${base}${namespace}/${language}.json`. */
+export const fallback: { base: string | null } = { base: null };
+
 export const backend: BackendModule = {
   type: 'backend',
 
@@ -29,7 +32,15 @@ export const backend: BackendModule = {
     });
 
     dispatchEvent(event);
-    if (!event.defaultPrevented) fetch(event.request).then(resolve).catch(reject);
+    // The SDK's request class is a polyfill in browsers, and the native `fetch` reads one as
+    // the URL "[object Object]". Pass the URL itself: with no fallback base, `foxy://` has no
+    // network to go to, so an unhandled read fails here without a stray request.
+    if (event.defaultPrevented) return;
+    const url = fallback.base
+      ? new URL(`${namespace}/${language}.json`, fallback.base).toString()
+      : event.request.url;
+
+    fetch(url).then(resolve).catch(reject);
   },
 
   create: () => {

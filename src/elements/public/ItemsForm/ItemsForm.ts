@@ -1,11 +1,13 @@
 import '../../internal/InternalButton/index';
-import { html, PropertyDeclarations, TemplateResult } from 'lit-element';
+import { CSSResultArray, html, PropertyDeclarations, TemplateResult } from 'lit-element';
+import { backdropStyles } from '../../../utils/lumo-part-styles';
 import { parseDuration } from '../../../utils/parse-duration';
 import { Dropdown, ErrorScreen } from '../../private/index';
 import { ItemsFormChangeEvent, ItemsFormSubmitEvent } from './events';
 import { Item } from './private/Item';
 import { ItemInterface } from './types';
 import { SignableFields } from './private/SignableFields';
+import { StoreThemeFollower } from '../../storefront/lib/StoreThemeFollower';
 
 export { Item };
 
@@ -22,6 +24,11 @@ export { Item };
  *
  */
 export class ItemsForm extends SignableFields {
+  /** @readonly */
+  public static get styles(): CSSResultArray {
+    return [super.styles, backdropStyles];
+  }
+
   /** @readonly */
   public static get scopedElements(): Record<string, unknown> {
     return {
@@ -50,6 +57,7 @@ export class ItemsForm extends SignableFields {
       },
       target: { type: String },
       store: { type: String, attribute: 'store' },
+      storeTheme: { type: Boolean, attribute: 'store-theme', noAccessor: true },
       sub_frequency: { type: String },
       sub_startdate: {
         type: String,
@@ -137,6 +145,18 @@ export class ItemsForm extends SignableFields {
    * **Examples:** `"mystore.foxycart.com"` `"custom.mycoolstore.com"`
    */
   public store?: string;
+
+  /**
+   * When set, the form loads the store's theme and applies it to the page,
+   * the same theme the storefront elements apply with this attribute.
+   */
+  public get storeTheme(): boolean {
+    return this.hasAttribute('store-theme');
+  }
+
+  public set storeTheme(value: boolean) {
+    this.toggleAttribute('store-theme', !!value);
+  }
 
   /**
    * **Required** 3-letter lowercase currency code.
@@ -432,7 +452,25 @@ export class ItemsForm extends SignableFields {
     this.__removeItems((p: Item) => itemIds.includes(p.pid));
   }
 
-  public updated(): void {
+  private __themeFollower = new StoreThemeFollower(this);
+
+  attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
+    super.attributeChangedCallback(name, oldValue, value);
+    if (name === 'store-theme') this.__themeFollower.update(this.store, this.storeTheme);
+  }
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this.__themeFollower.update(this.store, this.storeTheme);
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.__themeFollower.stop();
+  }
+
+  public updated(changedProperties?: Map<PropertyKey, unknown>): void {
+    if (changedProperties?.has('store')) this.__themeFollower.update(this.store, this.storeTheme);
     this.dispatchEvent(new ItemsFormChangeEvent(this.__data!));
   }
 

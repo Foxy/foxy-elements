@@ -506,4 +506,35 @@ describe('InternalNumberControl', () => {
 
     focusStub.restore();
   });
+
+  it('puts helper text behind a (?) icon in summary-item layout with "helper-text-as-tooltip"', async () => {
+    const control = await fixture<TestControl>(html`
+      <test-internal-number-control layout="summary-item" helper-text-as-tooltip>
+      </test-internal-number-control>
+    `);
+
+    control.helperText = 'Test helper text';
+    await control.requestUpdate();
+
+    const tooltip = control.renderRoot.querySelector('vcf-tooltip');
+    const below = Array.from(control.renderRoot.querySelectorAll('p')).find(p =>
+      p.textContent?.includes('Test helper text')
+    );
+    expect(control).to.have.property('helperTextAsTooltip', true);
+    expect(control.renderRoot.querySelector('#help')).to.exist;
+    expect(tooltip).to.have.attribute('for', 'help');
+    expect(tooltip).to.include.text('Test helper text');
+    expect(below).to.have.attribute('hidden');
+
+    // Clicking the icon leaves the input alone.
+    const input = control.renderRoot.querySelector('input')!;
+    const focusStub = stub(input, 'focus');
+    const help = control.renderRoot.querySelector('#help')!;
+    const mockEvent = new MouseEvent('click', { bubbles: true });
+    Object.defineProperty(mockEvent, 'composedPath', { value: () => [help, control] });
+    // @ts-expect-error accessing protected member for testing purposes
+    control._handleHostClick(mockEvent);
+    expect(focusStub).to.not.have.been.called;
+    focusStub.restore();
+  });
 });

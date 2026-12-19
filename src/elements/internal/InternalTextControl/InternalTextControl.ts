@@ -6,6 +6,7 @@ import { html, css, svg } from 'lit-element';
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { classMap } from '../../../utils/class-map';
 import { live } from 'lit-html/directives/live';
+import { isHelpClick, renderHelpTooltip } from '../../../utils/render-help-tooltip';
 
 /**
  * Internal control displaying a basic text box.
@@ -92,13 +93,15 @@ export class InternalTextControl extends InternalEditableControl {
     if (this.layout !== 'summary-item') return;
     const composedPath = evt.composedPath() as HTMLElement[];
     const noOp = new Set(['INPUT', 'LABEL', 'BUTTON']);
-    if (!composedPath.some(el => noOp.has(el.tagName))) {
+    if (!isHelpClick(evt) && !composedPath.some(el => noOp.has(el.tagName))) {
       this.renderRoot.querySelector('input')?.focus();
       super._handleHostClick(evt);
     }
   }
 
   private __renderSummaryItemLayout() {
+    const tooltip = this._hasHelpTooltip;
+
     return html`
       <div class="leading-xs">
         <div class="flex items-center gap-xs">
@@ -148,10 +151,12 @@ export class InternalTextControl extends InternalEditableControl {
           >
             ${svg`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="width: 1em; height: 1em; transform: scale(1.25); margin-right: -0.16em"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg>`}
           </button>
+
+          ${tooltip ? renderHelpTooltip(this.helperText) : ''}
         </div>
 
         <div style="max-width: 32rem">
-          <p class="text-xs text-secondary">${this.helperText}</p>
+          <p class="text-xs text-secondary" ?hidden=${tooltip}>${this.helperText}</p>
           <p
             class="text-xs text-error"
             ?hidden=${!this.__isErrorVisible || this.disabled || this.readonly}
