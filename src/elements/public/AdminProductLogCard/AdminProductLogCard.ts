@@ -199,7 +199,10 @@ export class AdminProductLogCard extends Base<Data> {
                 <div class="text-s text-secondary" data-testid="summary">
                   ${summary.map(
                     (part, index) => html`
-                      ${index > 0 ? html`<span class="text-tertiary">&bull;</span>` : ''} ${part}
+                      ${index > 0
+                        ? html`<span class="text-tertiary" aria-hidden="true">&bull;</span>`
+                        : ''}
+                      ${part}
                     `
                   )}
                 </div>

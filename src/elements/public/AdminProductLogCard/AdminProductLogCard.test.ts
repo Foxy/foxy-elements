@@ -66,6 +66,11 @@ describe('AdminProductLogCard', () => {
     expect(fields).to.have.length(2);
     expect(text(fields[0])).to.match(/^Price: 17\.25 → .*18\.75$/);
     expect(text(fields[1]).startsWith('Discount details: — →')).to.be.true;
+    const bullets = Array.from(part(element, 'summary')!.querySelectorAll('span')).filter(
+      span => span.textContent === '\u2022'
+    );
+    expect(bullets).to.have.length(1);
+    expect(bullets[0], 'not read out').to.have.attribute('aria-hidden', 'true');
   });
 
   it('names a field with a long or structured value without the value', async () => {
