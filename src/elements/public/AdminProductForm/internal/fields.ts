@@ -303,7 +303,7 @@ export function enterSaves(dialog: () => { save: () => Promise<void> } | null): 
       // A button in a row, such as a field's clear button, takes its own Enter.
       if (evt.key !== 'Enter' || evt.composedPath()[0] instanceof HTMLButtonElement) return;
       evt.stopPropagation();
-      // That Enter picks what an IME wrote, and stopping it keeps the input's own Enter from saving the product.
+      // That Enter picks what an IME wrote.
       if (evt.isComposing) return;
       evt.preventDefault();
       void dialog()?.save();

@@ -3331,8 +3331,14 @@ describe('AdminProductForm', () => {
       const input = label.row.renderRoot.querySelector('input')!;
       const init = { key: 'Enter', bubbles: true, composed: true, cancelable: true };
 
+      const submit = element.submit.bind(element);
+      let submits = 0;
+      element.submit = (...args) => {
+        submits++;
+        submit(...args);
+      };
       input.dispatchEvent(new KeyboardEvent('keydown', { ...init, isComposing: true }));
-      expect(element.in('busy'), 'no product save').to.be.false;
+      expect(submits, 'no product save').to.equal(0);
       await settle(element, options);
       expect(element.form.definition!.options![1].label, 'while composing').to.equal('Size');
 
