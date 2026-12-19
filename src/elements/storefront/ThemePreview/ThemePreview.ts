@@ -389,11 +389,17 @@ export class ThemePreview extends StorefrontBase {
           class=${`foxy-product-sections w-full box-border min-w-0 pb-card ${CARD}`}
           part="sections"
         >
-          <div class="foxy-product-tablist flex gap-xs mb-l overflow-x-auto bg-panel-header">
+          <div
+            class="foxy-product-tablist flex gap-xs mb-l overflow-x-auto bg-panel-header"
+            role="tablist"
+          >
             <button
               type="button"
               class="foxy-product-tab flex-none px-m py-m border-b-2 border-transparent bg-transparent text-secondary text-m font-medium cursor-pointer hover-text-header"
               part="tab"
+              role="tab"
+              id="theme-preview-tab"
+              aria-controls="theme-preview-panel"
               aria-selected="true"
             >
               Details
@@ -402,6 +408,7 @@ export class ThemePreview extends StorefrontBase {
               type="button"
               class="foxy-product-tab flex-none px-m py-m border-b-2 border-transparent bg-transparent text-secondary text-m font-medium cursor-pointer hover-text-header"
               part="tab"
+              role="tab"
               aria-selected="false"
             >
               Shipping
@@ -410,6 +417,9 @@ export class ThemePreview extends StorefrontBase {
           <div
             class="foxy-product-panel flex flex-col gap-m overflow-x-auto px-card text-description text-m leading-m"
             part="panel"
+            role="tabpanel"
+            id="theme-preview-panel"
+            aria-labelledby="theme-preview-tab"
           >
             A panel groups longer content under a header.
           </div>

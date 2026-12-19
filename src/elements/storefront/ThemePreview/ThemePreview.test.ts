@@ -201,6 +201,21 @@ describe('foxy-theme-preview', () => {
     }
   });
 
+  it('marks the sample tabs up as a tab list, with the selected one controlling the panel', async () => {
+    const element = await mount();
+    const list = root(element).querySelector('.foxy-product-tablist')!;
+    expect(list).to.have.attribute('role', 'tablist');
+    const tabs = Array.from(list.querySelectorAll('.foxy-product-tab'));
+    expect(tabs.map(tab => tab.getAttribute('role'))).to.deep.equal(['tab', 'tab']);
+
+    const selected = tabs.find(tab => tab.getAttribute('aria-selected') === 'true')!;
+    const panel = root(element).getElementById(selected.getAttribute('aria-controls')!)!;
+    expect(panel).to.have.class('foxy-product-panel');
+    expect(panel).to.have.attribute('role', 'tabpanel');
+    expect(panel).to.have.attribute('aria-labelledby', selected.id);
+    expect(selected.id).to.not.be.empty;
+  });
+
   it('applies the store theme with store-theme', async () => {
     window.dispatchEvent(
       new CustomEvent(SETTINGS_EVENT, {
