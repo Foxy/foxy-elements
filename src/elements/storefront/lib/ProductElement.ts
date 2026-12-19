@@ -12,12 +12,12 @@ import { TranslatableMixin } from '../../../mixins/translatable';
 import { track, AnalyticsDetail, AnalyticsEvent } from './analytics';
 import { foxy2Global, withCurrency } from './catalog';
 import {
-  applyFetchedLook,
   applyLook,
   DEFAULT_LOOK,
   fetchLook,
   LOOK_ATTRIBUTES,
   lookUrl,
+  sharedLook,
   StoreLook,
   syncLookAttributes,
   watchLook,
@@ -31,28 +31,47 @@ import { themes } from './themes';
 import type { CatalogProduct } from './types';
 
 /**
- * Keeps the store's look on the element: fetched from `url` once per store
- * per page, and again whenever the page replaces it. Calls `onLook` after
- * each. Returns a function that stops it.
+ * Calls `show` with the look `request` gives for `url`'s store, unless the
+ * element has left the page by then.
+ */
+function showLoadedLook(
+  element: HTMLElement,
+  url: string,
+  request: Promise<StoreLook>,
+  show: (look: StoreLook) => void
+): void {
+  void request.then(look => {
+    // Settings the page gave in the meantime are newer than the request's.
+    if (element.isConnected && sharedLook(url) === request) show(look);
+  });
+}
+
+/**
+ * Keeps the store's look on the element: `request`'s, and again whenever
+ * the page replaces it. Calls `onLook` after each. Returns a function that
+ * stops it, a look still on its way included.
  */
 function followLook(
   element: HTMLElement,
   url: string,
+  request: Promise<StoreLook>,
   onLook: (look: StoreLook) => void
 ): () => void {
   const store = new URL(url).host;
+  let following = true;
   const show = (look: StoreLook): void => {
+    if (!following) return;
     applyLook(element, store, look);
     onLook(look);
   };
-  const request = fetchLook(url, element);
-  void request.then(look => {
-    // Settings the page gave in the meantime are newer than the request's.
-    if (element.isConnected && fetchLook(url, element) === request) show(look);
-  });
-  return watchLook((changed, look) => {
+  showLoadedLook(element, url, request, show);
+  const unwatch = watchLook((changed, look) => {
     if (changed === store && element.isConnected) show(look);
   });
+  return () => {
+    following = false;
+    unwatch();
+  };
 }
 
 const Base = ThemeableMixin(ResponsiveMixin(TranslatableMixin(NucleonElement)));
@@ -111,7 +130,10 @@ export class StorefrontBase<TData extends HALJSONResource> extends Base<TData> {
     if (name === 'store-theme') {
       // Added after the look was fetched: the shared request answers again from its cache.
       const url = this.lookUrl;
-      if (value !== null && url && this.isConnected) applyFetchedLook(this, url);
+      if (value !== null && url && this.isConnected) {
+        const store = new URL(url).host;
+        showLoadedLook(this, url, this.loadLook(url), look => applyLook(this, store, look));
+      }
     }
   }
 
@@ -160,6 +182,15 @@ export class StorefrontBase<TData extends HALJSONResource> extends Base<TData> {
     return `[Foxy] Nothing at ${this.href}.`;
   }
 
+  /**
+   * The store's look from `url`, shared by every element on the page. An
+   * element whose own `data` is the store's settings gives the look from
+   * that instead, so the settings aren't requested twice.
+   */
+  protected loadLook(url: string): Promise<StoreLook> {
+    return fetchLook(url, this);
+  }
+
   /** Called once the page around the element has been parsed, each time it is connected. */
   protected parsedCallback(): void {
     // For subclasses.
@@ -201,7 +232,7 @@ export class StorefrontBase<TData extends HALJSONResource> extends Base<TData> {
     if (!url || url === this.__followedLookUrl) return;
     this.__followedLookUrl = url;
     this.__unfollowLook?.();
-    this.__unfollowLook = followLook(this, url, look => {
+    this.__unfollowLook = followLook(this, url, this.loadLook(url), look => {
       const before = this.__look;
       this.__look = look;
       const changesContent =

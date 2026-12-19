@@ -23,7 +23,6 @@ import {
   quantityBounds,
 } from './choices';
 import {
-  applyFetchedLook,
   applyLook,
   DEFAULT_LOOK,
   fetchLook,
@@ -772,7 +771,6 @@ describe('the store theme in the head', () => {
           document.body.append(element);
 
           const stop = followStoreTheme(element, FIXTURE_LOOK_URL);
-          applyFetchedLook(element, FIXTURE_LOOK_URL);
           await settle();
 
           expect(styles().length).to.equal(1);

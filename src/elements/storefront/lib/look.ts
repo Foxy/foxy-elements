@@ -34,7 +34,8 @@ export const DEFAULT_LOOK: StoreLook = {
   theme: EMPTY_STORE_THEME,
 };
 
-const UNREAD_LOOK: StoreLook = { ...DEFAULT_LOOK, theme: null };
+/** The look of a store whose settings can't be read: the defaults, and no theme. */
+export const UNREAD_LOOK: StoreLook = { ...DEFAULT_LOOK, theme: null };
 
 const FONT_STACKS = {
   system: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
@@ -102,6 +103,23 @@ export function fetchLook(url: string, target: EventTarget): Promise<StoreLook> 
   return request;
 }
 
+/** The look the page shares for `url`'s store, if any yet. */
+export function sharedLook(url: string): Promise<StoreLook> | undefined {
+  return lookCache.get(lookStore(url));
+}
+
+/**
+ * The store's look as the page shares it: the one already shared for `url`'s
+ * store, else `look`, which is shared from now on. For an element that loads
+ * the settings itself, so they aren't requested twice.
+ */
+export function shareLook(url: string, look: Promise<StoreLook>): Promise<StoreLook> {
+  const shared = sharedLook(url);
+  if (shared) return shared;
+  lookCache.set(lookStore(url), look);
+  return look;
+}
+
 /** Forgets every fetched look, and the answers they came from. For tests and stories. */
 export function clearLookCache(): void {
   lookCache.clear();
@@ -158,20 +176,6 @@ export function followStoreTheme(element: HTMLElement, url: string): () => void 
   });
   return watchLook((changed, look) => {
     if (changed === store && element.isConnected && look.theme) applyStoreTheme(store, look.theme);
-  });
-}
-
-/**
- * Applies the store's look, as the shared request has it, to an element that
- * just gained `store-theme`. Skipped if the element left the page, or if the
- * page gave newer settings, by the time it answers.
- */
-export function applyFetchedLook(element: HTMLElement, url: string): void {
-  const request = fetchLook(url, element);
-  void request.then(look => {
-    if (element.isConnected && fetchLook(url, element) === request) {
-      applyLook(element, lookStore(url), look);
-    }
   });
 }
 

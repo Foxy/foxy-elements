@@ -844,6 +844,48 @@ describe("foxy-product-form's requests", () => {
     }
   });
 
+  it("keeps the theme of its latest href's store when the old store's look answers last", async () => {
+    clearLookCache();
+    const fetch = sinonStub(window, 'fetch').rejects(new TypeError('Not this way'));
+    const oldStore = productHref('TEE-ORG');
+    const newStore = 'https://other.example.com/s/products/TEE-ORG';
+    let answerOldLook: () => void = () => undefined;
+    const host = document.createElement('div');
+    host.addEventListener('fetch', event => {
+      const { request } = event as FetchEvent;
+      if (request.url === `https://${FIXTURE_STORE}/s/products/store/settings`) {
+        const look = json({ theme: { tokens: { 'primary-color': '#9a3412' }, custom_css: null } });
+        (event as FetchEvent).respondWith(
+          new Promise(resolve => (answerOldLook = () => resolve(look)))
+        );
+      } else if (request.url.endsWith('/store/settings')) {
+        const look = json({ theme: { tokens: { 'primary-color': '#0f766e' }, custom_css: null } });
+        (event as FetchEvent).respondWith(Promise.resolve(look));
+      } else {
+        (event as FetchEvent).respondWith(Promise.resolve(json(teeParent)));
+      }
+    });
+    document.body.append(host);
+    const primaryColor = (element: HTMLElement) =>
+      getComputedStyle(element).getPropertyValue('--lumo-primary-color').trim();
+    try {
+      const element = document.createElement('foxy-product-form') as ProductForm;
+      element.setAttribute('store-theme', '');
+      element.setAttribute('href', oldStore);
+      host.append(element);
+      await until(() => nameOf(element) === 'Organic Cotton Tee');
+      element.setAttribute('href', newStore);
+      await until(() => primaryColor(element) === '#0f766e');
+      answerOldLook();
+      await settle(50);
+      expect(primaryColor(element)).to.equal('#0f766e');
+    } finally {
+      fetch.restore();
+      clearLookCache();
+      document.head.querySelectorAll('style[data-foxy-store-theme]').forEach(s => s.remove());
+    }
+  });
+
   describe('from a catalog on another scheme and port', () => {
     const href = 'http://localhost:3000/s/products/TEE-ORG';
     const settingsHref = 'http://localhost:3000/s/products/store/settings';

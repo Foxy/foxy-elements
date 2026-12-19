@@ -5,14 +5,14 @@ import '@vaadin/vaadin-text-field/vaadin-text-field';
 import '../../public/I18n/index';
 import '../lib/translations';
 
-import { css, CSSResultArray, html, LitElement, TemplateResult } from 'lit-element';
-import { InferrableMixin } from '../../../mixins/inferrable';
-import { ResponsiveMixin } from '../../../mixins/responsive';
-import { ThemeableMixin } from '../../../mixins/themeable';
-import { TranslatableMixin } from '../../../mixins/translatable';
+import type { Resource } from '@foxy.io/sdk/core';
+import type { Rels } from '@foxy.io/sdk/products';
+import { css, CSSResultArray, html, PropertyValues, TemplateResult } from 'lit-element';
+import type { HALJSONResource } from '../../public/NucleonElement/types';
+import { parseLook, shareLook, StoreLook, UNREAD_LOOK } from '../lib/look';
 import { MessageKey, registerMessages } from '../lib/messages';
 import { formatPrice, resolveCurrency, resolveLocale } from '../lib/price';
-import { StoreThemeFollower } from '../lib/StoreThemeFollower';
+import { StorefrontBase } from '../lib/ProductElement';
 import {
   backdropStyles,
   baseStyles,
@@ -24,9 +24,11 @@ import {
   NOTE_TONES,
   tileStyles,
 } from '../lib/styles';
-import { themes } from '../lib/themes';
 
 const NS = 'theme-preview';
+
+// Nucleon's data type wants a self link. The settings have none, and Nucleon reads it only when it is there.
+type StoreSettings = Resource<Rels.StoreSettings> & HALJSONResource;
 
 const KEYS: MessageKey[] = [
   'add_to_cart',
@@ -57,8 +59,13 @@ const SIZES = ['S', 'M', 'L', 'XL'];
 /**
  * A fixed sample page for a store's theme: one of each part the theme styles,
  * with the same classes and parts as the product elements, and the form
- * controls of the donation form, items form and portal. It loads nothing and
- * a click on it does nothing, so it can sit in a page that is editing the theme.
+ * controls of the donation form, items form and portal. A click on it does
+ * nothing, so it can sit in a page that is editing the theme.
+ *
+ * Its `href` is the store's settings in the catalog
+ * (`https://<store>/s/products/store/settings`). With `store-theme`, it shows
+ * the theme they hold, or the settings the page gives in their place. The
+ * sample is the same whether they load or not.
  *
  * @element foxy-theme-preview
  * @csspart name - The headings.
@@ -83,16 +90,9 @@ const SIZES = ['S', 'M', 'L', 'XL'];
  * @csspart panel - The panel's content.
  * @csspart form - The card around the form controls.
  */
-export class ThemePreview extends ThemeableMixin(
-  ResponsiveMixin(TranslatableMixin(InferrableMixin(LitElement)))
-) {
-  /** The Lumo variables each theme sets, as on the product elements. */
-  static readonly themes = themes;
-
+export class ThemePreview extends StorefrontBase<StoreSettings> {
   static get observedAttributes(): string[] {
-    return Array.from(
-      new Set([...super.observedAttributes, 'store', 'store-theme', 'currency', 'lang', 'theme'])
-    );
+    return Array.from(new Set([...super.observedAttributes, 'currency', 'lang']));
   }
 
   static get styles(): CSSResultArray {
@@ -146,19 +146,16 @@ export class ThemePreview extends ThemeableMixin(
     ];
   }
 
-  private __themeFollower = new StoreThemeFollower(this);
+  /** The look its own settings give, for the look URL they were loaded for. */
+  private __ownLook: {
+    url: string;
+    look: Promise<StoreLook>;
+    resolve: (look: StoreLook) => void;
+  } | null = null;
 
   constructor() {
     super();
     this.ns = NS;
-  }
-
-  get store(): string {
-    return this.getAttribute('store') ?? '';
-  }
-
-  set store(value: string) {
-    this.setAttribute('store', value);
   }
 
   get currency(): string {
@@ -169,20 +166,14 @@ export class ThemePreview extends ThemeableMixin(
     this.setAttribute('currency', value);
   }
 
-  connectedCallback(): void {
-    super.connectedCallback();
-    this.__follow();
-  }
-
-  disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.__themeFollower.stop();
-  }
-
   attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
     super.attributeChangedCallback(name, oldValue, value);
-    if (name === 'store' || name === 'store-theme') this.__follow();
     if (name === 'currency' || name === 'lang') this.requestUpdate();
+  }
+
+  updated(changes: PropertyValues): void {
+    super.updated(changes);
+    this.__settleOwnLook();
   }
 
   render(): TemplateResult {
@@ -435,7 +426,29 @@ export class ThemePreview extends ThemeableMixin(
     </div>`;
   }
 
-  private __follow(): void {
-    this.__themeFollower.update(this.store, this.hasAttribute('store-theme'));
+  protected get notFoundWarning(): string {
+    return `[Foxy] No store settings at ${this.href}.`;
+  }
+
+  // Its `data` is the store's settings, so the look comes from there and isn't requested again.
+  protected loadLook(url: string): Promise<StoreLook> {
+    if (this.__ownLook?.url !== url) {
+      // A look no longer loaded may still be shared: it gets what a store that can't be read gets.
+      this.__ownLook?.resolve(UNREAD_LOOK);
+      let resolve: (look: StoreLook) => void = () => undefined;
+      const look = new Promise<StoreLook>(settle => (resolve = settle));
+      this.__ownLook = { url, look, resolve };
+      this.__settleOwnLook();
+    }
+    return shareLook(url, this.__ownLook.look);
+  }
+
+  private __settleOwnLook(): void {
+    const own = this.__ownLook;
+    if (!own) return;
+    // Settings it no longer loads, as when `href` is cleared, mustn't keep a shared look waiting.
+    if (own.url !== this.lookUrl) own.resolve(UNREAD_LOOK);
+    else if (this.data) own.resolve(parseLook(this.data));
+    else if (this.in('fail')) own.resolve(UNREAD_LOOK);
   }
 }

@@ -1,12 +1,18 @@
 import { expect } from '@open-wc/testing';
 import { stub as sinonStub } from 'sinon';
+import type { FetchEvent } from '../../public/NucleonElement/FetchEvent';
+import { FIXTURE_STORE, stubCatalog } from '../lib/fixtures';
+import type { CatalogStub } from '../lib/fixtures';
 import { mountHtml, recordSubmits, settle, unmount, until } from '../lib/foxy2-test-utils';
-import { clearLookCache, SETTINGS_EVENT } from '../lib/look';
+import { clearLookCache, fetchLook, SETTINGS_EVENT } from '../lib/look';
 import { STORE_THEME_SELECTOR } from '../lib/storeTheme';
 import { ThemePreview } from './ThemePreview';
 import './index';
 
-const STORE = 'example.foxycart.com';
+const STORE = FIXTURE_STORE;
+const SETTINGS = `https://${STORE}/s/products/store/settings`;
+
+let stub: CatalogStub | undefined;
 
 const mount = (markup = '<foxy-theme-preview></foxy-theme-preview>') =>
   mountHtml<ThemePreview>(markup, 'foxy-theme-preview');
@@ -16,7 +22,41 @@ const root = (element: ThemePreview) => element.shadowRoot!;
 const variable = (element: HTMLElement) =>
   getComputedStyle(element).getPropertyValue('--lumo-primary-color').trim();
 
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+const themed = (color: string) => ({
+  theme: { tokens: { 'primary-color': color }, custom_css: null },
+});
+
+/**
+ * A host page that answers every `fetch` event itself, through `answer`,
+ * and records each request it hears, repeats included.
+ */
+function hostPage(answer: (request: Request) => Promise<Response>) {
+  const heard: string[] = [];
+  const host = document.createElement('div');
+  host.addEventListener('fetch', event => {
+    const { request } = event as FetchEvent;
+    heard.push(`${request.method} ${request.url} ${request.headers.get('FOXY-API-VERSION')}`);
+    (event as FetchEvent).respondWith(answer(request));
+  });
+  document.body.append(host);
+  return { host, heard };
+}
+
+/** Appends a preview of `href` under `host`, given its attributes before it is on the page. */
+function appendPreview(host: HTMLElement, href: string, attributes = ''): ThemePreview {
+  const element = document.createElement('foxy-theme-preview') as ThemePreview;
+  for (const name of attributes.split(' ').filter(Boolean)) element.setAttribute(name, '');
+  element.setAttribute('href', href);
+  host.append(element);
+  return element;
+}
+
 afterEach(() => {
+  stub?.restore();
+  stub = undefined;
   unmount();
   clearLookCache();
   document.head.querySelectorAll('style[data-foxy-store-theme]').forEach(style => style.remove());
@@ -151,6 +191,7 @@ describe('foxy-theme-preview', () => {
   });
 
   it('keeps its form controls inside the form with a pill border radius', async () => {
+    stub = stubCatalog();
     window.dispatchEvent(
       new CustomEvent(SETTINGS_EVENT, {
         detail: {
@@ -160,7 +201,7 @@ describe('foxy-theme-preview', () => {
       })
     );
     const element = await mount(
-      `<foxy-theme-preview store="${STORE}" store-theme></foxy-theme-preview>`
+      `<foxy-theme-preview href="${SETTINGS}" store-theme></foxy-theme-preview>`
     );
     const form = root(element).querySelector<HTMLElement>('[data-section="forms"]')!;
     await until(() =>
@@ -217,15 +258,11 @@ describe('foxy-theme-preview', () => {
   });
 
   it('applies the store theme with store-theme', async () => {
+    stub = stubCatalog();
     window.dispatchEvent(
-      new CustomEvent(SETTINGS_EVENT, {
-        detail: {
-          store: STORE,
-          settings: { theme: { tokens: { 'primary-color': '#0f766e' }, custom_css: null } },
-        },
-      })
+      new CustomEvent(SETTINGS_EVENT, { detail: { store: STORE, settings: themed('#0f766e') } })
     );
-    const plain = await mount(`<foxy-theme-preview store="${STORE}"></foxy-theme-preview>`);
+    const plain = await mount(`<foxy-theme-preview href="${SETTINGS}"></foxy-theme-preview>`);
     await settle();
     expect(variable(plain)).to.not.equal('#0f766e');
 
@@ -234,18 +271,213 @@ describe('foxy-theme-preview', () => {
     expect(plain.matches(STORE_THEME_SELECTOR)).to.equal(true);
   });
 
-  it('follows the same store theme when store has a scheme', async () => {
-    window.dispatchEvent(
-      new CustomEvent(SETTINGS_EVENT, {
-        detail: {
-          store: STORE,
-          settings: { theme: { tokens: { 'primary-color': '#9a3412' }, custom_css: null } },
-        },
-      })
-    );
+  it('applies the theme from the settings its href names', async () => {
+    stub = stubCatalog();
+    stub.look = themed('#9a3412');
     const element = await mount(
-      `<foxy-theme-preview store="https://${STORE}/" store-theme></foxy-theme-preview>`
+      `<foxy-theme-preview href="${SETTINGS}" store-theme></foxy-theme-preview>`
     );
     await until(() => variable(element) === '#9a3412');
+    expect(element.data).to.deep.equal(themed('#9a3412'));
+  });
+
+  it('asks a host page for its settings once, store-theme added later included', async () => {
+    clearLookCache();
+    const fetch = sinonStub(window, 'fetch').rejects(new TypeError('Not this way'));
+    try {
+      const { host, heard } = hostPage(async () => json(themed('#0b5d3b')));
+      const element = appendPreview(host, SETTINGS);
+      await until(() => element.data !== null);
+      element.setAttribute('store-theme', '');
+      await until(() => variable(element) === '#0b5d3b');
+      element.removeAttribute('store-theme');
+      element.setAttribute('store-theme', '');
+      await settle(50);
+      expect(heard).to.deep.equal([`GET ${SETTINGS} 1`]);
+      expect(fetch.called).to.equal(false);
+    } finally {
+      fetch.restore();
+    }
+  });
+
+  it('asks a host page for its settings once when it has store-theme from the start', async () => {
+    clearLookCache();
+    const fetch = sinonStub(window, 'fetch').rejects(new TypeError('Not this way'));
+    try {
+      const { host, heard } = hostPage(async () => json(themed('#0b5d3b')));
+      const element = appendPreview(host, SETTINGS, 'store-theme');
+      await until(() => variable(element) === '#0b5d3b');
+      await settle(50);
+      expect(heard).to.deep.equal([`GET ${SETTINGS} 1`]);
+      expect(fetch.called).to.equal(false);
+    } finally {
+      fetch.restore();
+    }
+  });
+
+  it('asks a host page for nothing more when it is upgraded in place with store-theme', async () => {
+    const fetch = sinonStub(window, 'fetch').rejects(new TypeError('Not this way'));
+    // Counted against the same markup without store-theme: an in-place upgrade asks for href itself more than once.
+    const upgrade = async (attributes: string) => {
+      clearLookCache();
+      const { host, heard } = hostPage(async () => json(themed('#0b5d3b')));
+      host.innerHTML = `<foxy-theme-preview href="${SETTINGS}" ${attributes}></foxy-theme-preview>`;
+      const element = host.firstElementChild as ThemePreview;
+      await until(() => element.data !== null);
+      await settle(50);
+      host.remove();
+      return heard;
+    };
+    try {
+      const plain = await upgrade('');
+      const withTheme = await upgrade('store-theme');
+      expect(withTheme).to.deep.equal(plain);
+      expect(Array.from(new Set(withTheme))).to.deep.equal([`GET ${SETTINGS} 1`]);
+      expect(fetch.called).to.equal(false);
+    } finally {
+      fetch.restore();
+    }
+  });
+
+  it('keeps the settings the page gives over its own, given before they load', async () => {
+    let answer: () => void = () => undefined;
+    const { host } = hostPage(
+      () => new Promise<Response>(resolve => (answer = () => resolve(json(themed('#9a3412')))))
+    );
+    const element = appendPreview(host, SETTINGS, 'store-theme');
+    await settle();
+    window.dispatchEvent(
+      new CustomEvent(SETTINGS_EVENT, { detail: { store: STORE, settings: themed('#0f766e') } })
+    );
+    await until(() => variable(element) === '#0f766e');
+    answer();
+    await until(() => element.data !== null);
+    await settle(50);
+    expect(variable(element)).to.equal('#0f766e');
+  });
+
+  it('takes the settings the page gives after its own have loaded', async () => {
+    const { host } = hostPage(async () => json(themed('#9a3412')));
+    const element = appendPreview(host, SETTINGS, 'store-theme');
+    await until(() => variable(element) === '#9a3412');
+    window.dispatchEvent(
+      new CustomEvent(SETTINGS_EVENT, { detail: { store: STORE, settings: themed('#0f766e') } })
+    );
+    await until(() => variable(element) === '#0f766e');
+  });
+
+  for (const [failure, fail] of [
+    ['a 404', (resolve: (r: Response) => void) => resolve(json({}, 404))],
+    [
+      'a network failure',
+      (_: unknown, reject: (e: Error) => void) => reject(new TypeError('Failed to fetch')),
+    ],
+  ] as const) {
+    it(`shows the sample while its settings load and after ${failure}, and warns once`, async () => {
+      const warn = sinonStub(console, 'warn');
+      try {
+        let answer: () => void = () => undefined;
+        const { host } = hostPage(
+          () => new Promise<Response>((resolve, reject) => (answer = () => fail(resolve, reject)))
+        );
+        const element = appendPreview(host, SETTINGS, 'store-theme');
+        await element.updateComplete;
+        expect(root(element).querySelector('[data-section="card"]')).to.exist;
+        answer();
+        await until(() => element.in('fail'));
+        await element.updateComplete;
+        expect(root(element).querySelector('[data-section="card"]')).to.exist;
+        element.requestUpdate();
+        await element.updateComplete;
+        const warnings = warn.args.filter(([message]) => String(message).includes(SETTINGS));
+        expect(warnings).to.have.length(1);
+      } finally {
+        warn.restore();
+      }
+    });
+  }
+
+  it('makes one request for two previews of the same settings on a page without a host', async () => {
+    clearLookCache();
+    const asked: string[] = [];
+    const fetch = sinonStub(window, 'fetch').callsFake(async input => {
+      asked.push(input instanceof Request ? input.url : String(input));
+      return json(themed('#0b5d3b'));
+    });
+    try {
+      const first = await mount(
+        `<foxy-theme-preview href="${SETTINGS}" store-theme></foxy-theme-preview>`
+      );
+      const second = await mountHtml<ThemePreview>(
+        `<foxy-theme-preview href="${SETTINGS}" store-theme></foxy-theme-preview>`,
+        'foxy-theme-preview'
+      );
+      expect(first).to.not.equal(second);
+      await until(() => first.data !== null && second.data !== null);
+      await until(() => variable(first) === '#0b5d3b' && variable(second) === '#0b5d3b');
+      await settle(50);
+      expect(asked).to.deep.equal([SETTINGS]);
+    } finally {
+      fetch.restore();
+    }
+  });
+
+  describe('when its href moves to another store', () => {
+    const OTHER = 'https://other.example.com/s/products/store/settings';
+    const held = new Map<string, () => void>();
+    let host: HTMLElement;
+
+    beforeEach(() => {
+      held.clear();
+      const colors: Record<string, string> = { [SETTINGS]: '#9a3412', [OTHER]: '#0f766e' };
+      host = hostPage(
+        request =>
+          new Promise<Response>(resolve =>
+            held.set(request.url, () => resolve(json(themed(colors[request.url]))))
+          )
+      ).host;
+    });
+
+    it("shows the new store's theme once its settings load, not the old store's meanwhile", async () => {
+      const element = appendPreview(host, SETTINGS, 'store-theme');
+      await until(() => held.has(SETTINGS));
+      held.get(SETTINGS)!();
+      await until(() => variable(element) === '#9a3412');
+
+      element.href = OTHER;
+      await until(() => held.has(OTHER));
+      await settle(50);
+      expect(element.data).to.equal(null);
+      expect(variable(element)).to.equal('#9a3412');
+
+      held.get(OTHER)!();
+      await until(() => variable(element) === '#0f766e');
+      expect(element.data).to.deep.equal(themed('#0f766e'));
+    });
+
+    it("ignores the old store's settings when they answer last", async () => {
+      const element = appendPreview(host, SETTINGS, 'store-theme');
+      await until(() => held.has(SETTINGS));
+      element.href = OTHER;
+      await until(() => held.has(OTHER));
+      held.get(OTHER)!();
+      await until(() => variable(element) === '#0f766e');
+
+      held.get(SETTINGS)!();
+      await settle(50);
+      expect(variable(element)).to.equal('#0f766e');
+      expect(element.data).to.deep.equal(themed('#0f766e'));
+    });
+
+    it('leaves no shared look waiting when its href is cleared before the settings answer', async () => {
+      const element = appendPreview(host, SETTINGS, 'store-theme');
+      await until(() => held.has(SETTINGS));
+      element.href = '';
+      await element.updateComplete;
+      const shared = fetchLook(SETTINGS, document.createElement('div'));
+      const outcome = await Promise.race([shared, settle(200).then(() => 'still waiting')]);
+      expect(outcome).to.not.equal('still waiting');
+      expect(Array.from(held.keys())).to.deep.equal([SETTINGS]);
+    });
   });
 });
