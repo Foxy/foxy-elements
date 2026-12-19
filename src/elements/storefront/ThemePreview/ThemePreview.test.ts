@@ -1,12 +1,29 @@
 import { expect } from '@open-wc/testing';
 import { stub as sinonStub } from 'sinon';
 import type { FetchEvent } from '../../public/NucleonElement/FetchEvent';
-import { FIXTURE_STORE, stubCatalog } from '../lib/fixtures';
+import {
+  FIXTURE_STORE,
+  fixtureProducts,
+  plainMug,
+  productHref,
+  stubCatalog,
+} from '../lib/fixtures';
 import type { CatalogStub } from '../lib/fixtures';
-import { mountHtml, recordSubmits, settle, unmount, until } from '../lib/foxy2-test-utils';
+import {
+  mountHtml,
+  recordSubmits,
+  requestUrl,
+  settle,
+  unmount,
+  until,
+} from '../lib/foxy2-test-utils';
 import { clearLookCache, fetchLook, SETTINGS_EVENT } from '../lib/look';
 import { STORE_THEME_SELECTOR } from '../lib/storeTheme';
+import type { ProductCollection } from '../ProductCollection/ProductCollection';
+import type { ProductForm } from '../ProductForm/ProductForm';
 import { ThemePreview } from './ThemePreview';
+import '../ProductCollection/index';
+import '../ProductForm/index';
 import './index';
 
 const STORE = FIXTURE_STORE;
@@ -438,7 +455,7 @@ describe('foxy-theme-preview', () => {
       ).host;
     });
 
-    it("shows the new store's theme once its settings load, not the old store's meanwhile", async () => {
+    it("shows the new store's theme only once its settings load", async () => {
       const element = appendPreview(host, SETTINGS, 'store-theme');
       await until(() => held.has(SETTINGS));
       held.get(SETTINGS)!();
@@ -479,5 +496,131 @@ describe('foxy-theme-preview', () => {
       expect(outcome).to.not.equal('still waiting');
       expect(Array.from(held.keys())).to.deep.equal([SETTINGS]);
     });
+  });
+
+  describe('on a page with a collection, a form and a theme preview of one store', () => {
+    const LIST = `https://${STORE}/s/products?limit=2`;
+    const PRODUCT = productHref(plainMug.sku);
+    const COLOR = '#0b5d3b';
+
+    interface Page {
+      preview: ThemePreview;
+      form: ProductForm;
+      collection: ProductCollection;
+    }
+
+    /**
+     * Answers the catalog from fixtures and returns that `fetch`. The form's
+     * mug has 12 left: "Only 12 left" under the store's threshold of 20,
+     * nothing under the default of 5.
+     */
+    function stubStore(): Window['fetch'] {
+      stub = stubCatalog(
+        fixtureProducts.map(p => (p === plainMug ? { ...plainMug, stock_level: 12 } : p))
+      );
+      stub.look = { ...themed(COLOR), product_url: '/products/{sku}', low_stock_threshold: 20 };
+      return window.fetch;
+    }
+
+    /** Appends the three under `host` in `order`, each given its attributes before it is on the page. */
+    function appendPage(host: HTMLElement, order: (keyof Page)[]): Page {
+      const create = <T extends HTMLElement>(tag: string, href: string) => {
+        const element = document.createElement(tag) as T;
+        element.setAttribute('store-theme', '');
+        element.setAttribute('href', href);
+        return element;
+      };
+      const page: Page = {
+        preview: create<ThemePreview>('foxy-theme-preview', SETTINGS),
+        form: create<ProductForm>('foxy-product-form', PRODUCT),
+        collection: create<ProductCollection>('foxy-product-collection', LIST),
+      };
+      order.forEach(name => host.append(page[name]));
+      return page;
+    }
+
+    /** Writes the three into `host`, already on the page, in `order`: upgraded in place, as a merchant's markup is. */
+    function writePage(host: HTMLElement, order: (keyof Page)[]): Page {
+      const tags = {
+        preview: 'foxy-theme-preview',
+        form: 'foxy-product-form',
+        collection: 'foxy-product-collection',
+      };
+      const hrefs = { preview: SETTINGS, form: PRODUCT, collection: LIST };
+      host.innerHTML = order
+        .map(name => `<${tags[name]} href="${hrefs[name]}" store-theme></${tags[name]}>`)
+        .join('');
+      return {
+        preview: host.querySelector<ThemePreview>(tags.preview)!,
+        form: host.querySelector<ProductForm>(tags.form)!,
+        collection: host.querySelector<ProductCollection>(tags.collection)!,
+      };
+    }
+
+    /** Waits until each element shows what the store's settings give it. */
+    async function untilEachHasTheStoreLook({ preview, form, collection }: Page): Promise<void> {
+      const tileLinks = () =>
+        Array.from(collection.shadowRoot!.querySelectorAll('foxy-product-tile')).map(tile =>
+          tile.shadowRoot?.querySelector('.foxy-product-name a')?.getAttribute('href')
+        );
+      const listedLinks = () =>
+        (collection.data?._embedded['fx:products'] ?? []).map(
+          product => `/products/${encodeURIComponent(product.sku)}`
+        );
+      await until(() => preview.data !== null);
+      await until(() => listedLinks().length === 2);
+      await until(() => JSON.stringify(tileLinks()) === JSON.stringify(listedLinks()));
+      await until(
+        () =>
+          form.shadowRoot!.querySelector('.foxy-product-note')?.textContent?.trim() ===
+          'Only 12 left'
+      );
+      await until(() => [preview, form, collection].every(element => variable(element) === COLOR));
+      await settle(50);
+    }
+
+    for (const order of [
+      ['preview', 'form', 'collection'],
+      ['form', 'collection', 'preview'],
+    ] as (keyof Page)[][]) {
+      it(`makes one request per URL without a host, connected as ${order.join(', ')}`, async () => {
+        const catalog = stubStore();
+        const asked: string[] = [];
+        window.fetch = async (input, init) => {
+          asked.push(requestUrl(input));
+          return catalog(input, init);
+        };
+        const host = document.createElement('div');
+        document.body.append(host);
+        await untilEachHasTheStoreLook(writePage(host, order));
+        expect(asked.slice().sort()).to.deep.equal([LIST, PRODUCT, SETTINGS].sort());
+      });
+    }
+
+    for (const [order, settingsHeard] of [
+      [['preview', 'form', 'collection'], 1],
+      // The form asks for the look first, and the preview then loads its href itself:
+      // a host's answers aren't shared, only the network's are.
+      [['form', 'collection', 'preview'], 2],
+    ] as [(keyof Page)[], number][]) {
+      it(`sends every request to a host page, connected as ${order.join(', ')}`, async () => {
+        const catalog = stubStore();
+        const fetch = sinonStub(window, 'fetch').rejects(new TypeError('Not this way'));
+        try {
+          const { host, heard } = hostPage(request => catalog(request.url));
+          await untilEachHasTheStoreLook(appendPage(host, order));
+          expect(fetch.called).to.equal(false);
+          expect(heard.slice().sort()).to.deep.equal(
+            [
+              `GET ${LIST} 1`,
+              `GET ${PRODUCT} 1`,
+              ...Array<string>(settingsHeard).fill(`GET ${SETTINGS} 1`),
+            ].sort()
+          );
+        } finally {
+          fetch.restore();
+        }
+      });
+    }
   });
 });
