@@ -24,18 +24,3 @@ export type CatalogProduct = Omit<SdkProduct, '_links' | '_embedded'> & {
   _links?: Partial<SdkProduct['_links']>;
   _embedded?: { variants?: CatalogProduct[] };
 };
-
-type SdkProducts = Resource<Rels.Products>;
-
-/** A page of `/s/products`, as read from the network: any part of it may be missing. */
-export type CatalogList = Partial<Pick<SdkProducts, 'total_items'>> & {
-  _links?: Partial<SdkProducts['_links']>;
-  _embedded?: { 'fx:products'?: CatalogProduct[] };
-};
-
-export interface CatalogPage {
-  products: CatalogProduct[];
-  total: number;
-  /** The path of the next page, as the catalog gave it. */
-  next: string | null;
-}

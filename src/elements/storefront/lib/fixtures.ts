@@ -424,6 +424,19 @@ export function listed(product: CatalogProduct): CatalogProduct {
   return rest;
 }
 
+/**
+ * A list's `self` link as the catalog writes it: absolute, with the query
+ * rebuilt in its own order, so it can differ from the URL that was asked for.
+ */
+function listSelfHref(url: URL): string {
+  const self = new URL(url.pathname, url.origin);
+  for (const name of ['sort', 'collection', 'tag', 'in_stock', 'limit', 'zoom', 'cursor']) {
+    const value = url.searchParams.get(name);
+    if (value !== null) self.searchParams.set(name, value);
+  }
+  return self.href;
+}
+
 export interface CatalogStub {
   requests: string[];
   /** What the store's look endpoint answers; unset, a store with nothing saved. */
@@ -434,8 +447,8 @@ export interface CatalogStub {
 /**
  * Answers the catalog's URLs for `FIXTURE_STORE` from fixtures:
  * `/s/products/<sku>`, `/s/products` (two products a page, unless the
- * request sets a `limit`) and the store's
- * look. Anything else goes to the real `fetch`.
+ * request sets a `limit`; its links absolute, as the catalog's are) and the
+ * store's look. Anything else goes to the real `fetch`.
  */
 export function stubCatalog(products: CatalogProduct[] = fixtureProducts): CatalogStub {
   clearLookCache();
@@ -467,11 +480,16 @@ export function stubCatalog(products: CatalogProduct[] = fixtureProducts): Catal
       const size = Number(url.searchParams.get('limit')) || 2;
       const zoomed = url.searchParams.get('zoom') === 'variants';
       const page = listedProducts.slice(start, start + size).map(p => (zoomed ? p : listed(p)));
-      const next =
-        start + size < listedProducts.length ? `/s/products?cursor=${start + size}` : null;
+      const self = listSelfHref(url);
+      const links: Record<string, { href: string }> = { self: { href: self } };
+      if (start + size < listedProducts.length) {
+        const next = new URL(self);
+        next.searchParams.set('cursor', String(start + size));
+        links.next = { href: next.href };
+      }
       return json({
         total_items: listedProducts.length,
-        _links: { self: { href: url.pathname }, ...(next ? { next: { href: next } } : {}) },
+        _links: links,
         _embedded: { 'fx:products': page },
       });
     }

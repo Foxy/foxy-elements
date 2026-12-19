@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import { stub as sinonStub, useFakeTimers } from 'sinon';
 import type { Foxy2Global } from './catalog';
-import { fetchProducts, resolveStoreDomain, skuOfProductHref, withCurrency } from './catalog';
+import { skuOfProductHref, withCurrency } from './catalog';
 import {
   engravedMug,
   FIXTURE_STORE,
@@ -65,48 +65,7 @@ afterEach(() => {
   stub?.restore();
   stub = undefined;
   document.body.innerHTML = '';
-  document.head.querySelectorAll('script[data-test]').forEach(s => s.remove());
   delete (window as unknown as { FC?: unknown }).FC;
-});
-
-describe('resolveStoreDomain', () => {
-  it('prefers the store attribute, without a scheme or trailing slash', () => {
-    const element = document.createElement('div');
-    element.setAttribute('store', 'https://shop.example.com/');
-    setFoxy2({ settings: { storedomain: 'other.foxycart.com' } });
-    expect(resolveStoreDomain(element)).to.equal('shop.example.com');
-  });
-
-  it('reads a bare store name, with or without a scheme, as a foxycart.com store', () => {
-    const element = document.createElement('div');
-    element.setAttribute('store', 'demo-goods');
-    expect(resolveStoreDomain(element)).to.equal('demo-goods.foxycart.com');
-    element.setAttribute('store', 'https://demo-goods/');
-    expect(resolveStoreDomain(element)).to.equal('demo-goods.foxycart.com');
-  });
-
-  it("uses the domain 2.0's foxycart.js was loaded for", () => {
-    setFoxy2({ settings: { storedomain: 'demo-goods.foxycart.com' } });
-    expect(resolveStoreDomain(document.createElement('div'))).to.equal('demo-goods.foxycart.com');
-  });
-
-  it('reads the loader.js URL before foxycart.js has loaded', () => {
-    const script = document.createElement('script');
-    script.dataset.test = '';
-    script.type = 'text/plain';
-    script.src = 'https://cdn.foxycart.com/shop.example.com/loader.js';
-    document.head.append(script);
-    expect(resolveStoreDomain(document.createElement('div'))).to.equal('shop.example.com');
-  });
-
-  it('completes a loader.js URL that names the store by its subdomain', () => {
-    const script = document.createElement('script');
-    script.dataset.test = '';
-    script.type = 'text/plain';
-    script.src = 'https://cdn.foxycart.com/demo-goods/loader.js';
-    document.head.append(script);
-    expect(resolveStoreDomain(document.createElement('div'))).to.equal('demo-goods.foxycart.com');
-  });
 });
 
 describe('watchFoxy2Session', () => {
@@ -147,41 +106,6 @@ describe('skuOfProductHref', () => {
     expect(skuOfProductHref('/s/products/TEE-ORG')).to.be.null;
     expect(skuOfProductHref('https://shop.example.com/s/products/%E0%A4%A')).to.be.null;
     expect(skuOfProductHref('')).to.be.null;
-  });
-});
-
-describe('fetchProducts', () => {
-  it('follows the next link the catalog gives', async () => {
-    stub = stubCatalog();
-    const first = await fetchProducts(FIXTURE_STORE, { tag: 'mugs', limit: 2 });
-    expect(stub.requests[0]).to.equal('/s/products?tag=mugs&limit=2');
-    expect(first.next).to.equal('/s/products?cursor=2');
-    await fetchProducts(FIXTURE_STORE, {}, first.next);
-    expect(stub.requests[1]).to.equal('/s/products?cursor=2');
-  });
-
-  it("drops a next link that isn't on the store's own domain", async () => {
-    const answer = (next: string) =>
-      new Response(JSON.stringify({ total_items: 9, _links: { next: { href: next } } }));
-    const fetch = sinonStub(window, 'fetch');
-    try {
-      fetch.callsFake(async () => answer('https://catalog.example.net/s/products?cursor=2'));
-      expect((await fetchProducts(FIXTURE_STORE, {})).next).to.be.null;
-      fetch.callsFake(async () => answer('//catalog.example.net/s/products?cursor=2'));
-      expect((await fetchProducts(FIXTURE_STORE, {})).next).to.be.null;
-      const own = `https://${FIXTURE_STORE}/s/products?cursor=2`;
-      fetch.callsFake(async () => answer(own));
-      expect((await fetchProducts(FIXTURE_STORE, {})).next).to.equal(own);
-    } finally {
-      fetch.restore();
-    }
-  });
-
-  it("asks for each parent's variants when wanted", async () => {
-    stub = stubCatalog();
-    const page = await fetchProducts(FIXTURE_STORE, { variants: true });
-    expect(stub.requests).to.deep.equal(['/s/products?zoom=variants']);
-    expect(page.products[0]._embedded?.variants).to.have.lengthOf(6);
   });
 });
 

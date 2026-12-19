@@ -34,9 +34,9 @@ registerMessages(NS, [
  *
  * Its `href` is the product's catalog URL,
  * `https://<store>/s/products/<encoded SKU>`; `product-href` is the
- * merchant's page for it. `foxy-product-collection` sets each tile's `data`
- * from its list, so a grid needs no request per tile. A parent given
- * without its variants shows its own price, not a range.
+ * merchant's page for it. `foxy-product-collection` answers each tile's
+ * request from its list, so a grid needs no request per tile. A parent
+ * listed without its variants shows its own price, not a range.
  *
  * @element foxy-product-tile
  * @csspart tile - The card.

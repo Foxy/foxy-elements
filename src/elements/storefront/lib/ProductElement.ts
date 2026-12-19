@@ -34,7 +34,7 @@ import type { CatalogProduct } from './types';
  * and again whenever the page replaces it. Calls `onLook` after each.
  * Returns a function that stops it.
  */
-export function followLook(
+function followLook(
   element: HTMLElement,
   store: string,
   onLook: (look: StoreLook) => void
@@ -60,14 +60,143 @@ const Base = ThemeableMixin(ResponsiveMixin(TranslatableMixin(NucleonElement)));
  * `href` is a catalog URL, with this library's i18n, breakpoint attributes
  * and Tailwind with Lumo's variables. Its requests go through the `fetch`
  * event first, and to the network when no page handles it.
+ *
+ * It keeps the store's look on the element once the page is parsed, and
+ * warns once in the console when its `href` can't be loaded.
  */
 export class StorefrontBase<TData extends HALJSONResource> extends Base<TData> {
   static readonly API = StorefrontAPI;
+
+  /** The Lumo variables each theme sets: `customElements.get("foxy-product-link").themes`. */
+  static readonly themes = themes;
+
+  static get observedAttributes(): string[] {
+    return Array.from(new Set([...super.observedAttributes, 'store-theme', ...LOOK_ATTRIBUTES]));
+  }
+
+  private __look: StoreLook = DEFAULT_LOOK;
+
+  private __lookStore = '';
+
+  private __unfollowLook: (() => void) | null = null;
+
+  private __started = false;
+
+  private __warned = new Set<string>();
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    syncLookAttributes(this);
+    whenParsed(() => {
+      if (!this.isConnected || this.__started) return;
+      this.__started = true;
+      this.__followLook();
+      this.parsedCallback();
+    });
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.__started = false;
+    this.__unfollowLook?.();
+    this.__unfollowLook = null;
+    this.__lookStore = '';
+  }
+
+  attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
+    super.attributeChangedCallback(name, oldValue, value);
+    if (LOOK_ATTRIBUTES.includes(name)) syncLookAttributes(this);
+    if (name === 'store-theme') {
+      // Added after the look was fetched: the shared request answers again from its cache.
+      const store = this.storeHost;
+      if (value !== null && store && this.isConnected) applyFetchedLook(this, store);
+    }
+  }
+
+  updated(changes: PropertyValues): void {
+    super.updated(changes);
+    if (this.__started) this.__followLook();
+    if (this.in('fail')) this.__warnFailure();
+  }
+
+  /** Whether the page around the element has been parsed since it was connected. */
+  protected get started(): boolean {
+    return this.__started;
+  }
+
+  /** The store's domain: `href`'s host. `null` without an absolute `href`. */
+  protected get storeHost(): string | null {
+    try {
+      return this.href ? new URL(this.href).host || null : null;
+    } catch {
+      return null;
+    }
+  }
+
+  protected get look(): StoreLook {
+    return this.__look;
+  }
+
+  /** Whether the merchant wrote anything inside the tag. */
+  protected get hasFallback(): boolean {
+    return Array.from(this.childNodes).some(
+      node => node instanceof Element || Boolean(node.textContent?.trim())
+    );
+  }
+
+  /** What the console is told when the catalog has nothing at `href`. */
+  protected get notFoundWarning(): string {
+    return `[Foxy] Nothing at ${this.href}.`;
+  }
+
+  /** Called once the page around the element has been parsed, each time it is connected. */
+  protected parsedCallback(): void {
+    // For subclasses.
+  }
+
+  /** Called when the store's look changes what the element says. */
+  protected lookChanged(): void {
+    this.requestUpdate();
+  }
+
+  /** Warns the merchant in the console, once per message. */
+  protected warn(message: string): void {
+    if (this.__warned.has(message)) return;
+    this.__warned.add(message);
+    console.warn(message);
+  }
 
   protected async _fetch<TResult = TData>(...args: Parameters<Window['fetch']>): Promise<TResult> {
     // A detached element's `fetch` event reaches no host page. Connecting sends the request again.
     if (!this.isConnected) return new Promise<TResult>(() => undefined);
     return super._fetch<TResult>(...args);
+  }
+
+  // Only a warning: the cart is the authority, so a failed request changes nothing shown.
+  private __warnFailure(): void {
+    const failure = this.failure as unknown;
+    if (failure instanceof Response && failure.status === 404) {
+      this.warn(this.notFoundWarning);
+    } else {
+      const reason =
+        failure instanceof Response ? `it answered ${failure.status}` : String(failure);
+      this.warn(`[Foxy] Could not load ${this.href}: ${reason}.`);
+    }
+  }
+
+  private __followLook(): void {
+    const store = this.storeHost;
+    if (!store || store === this.__lookStore) return;
+    this.__lookStore = store;
+    this.__unfollowLook?.();
+    this.__unfollowLook = followLook(this, store, look => {
+      const before = this.__look;
+      this.__look = look;
+      const changesContent =
+        look.lowStockThreshold !== before.lowStockThreshold ||
+        look.productUrl !== before.productUrl;
+      if (changesContent && this.__started) this.lookChanged();
+    });
   }
 }
 
@@ -82,12 +211,9 @@ export class StorefrontBase<TData extends HALJSONResource> extends Base<TData> {
  * can't be loaded.
  */
 export abstract class ProductElement extends StorefrontBase<Resource<Rels.Product>> {
-  /** The Lumo variables each theme sets: `customElements.get("foxy-product-link").themes`. */
-  static readonly themes = themes;
-
   /** Attributes this element reads directly, kept in step with its properties synchronously. */
   static get storefrontAttributes(): string[] {
-    return ['currency', 'lang', 'store-theme', ...LOOK_ATTRIBUTES];
+    return ['currency', 'lang'];
   }
 
   static get observedAttributes(): string[] {
@@ -99,21 +225,11 @@ export abstract class ProductElement extends StorefrontBase<Resource<Rels.Produc
     product: null,
   };
 
-  private __look: StoreLook = DEFAULT_LOOK;
-
-  private __lookStore = '';
-
-  private __unfollowLook: (() => void) | null = null;
-
-  private __started = false;
-
   private __unwatch: (() => void) | null = null;
 
   private __requestedCurrency: string | null = null;
 
   private __pendingAdd: { count: number; detail: AnalyticsDetail } | null = null;
-
-  private __warned = new Set<string>();
 
   get currency(): string {
     return this.getAttribute('currency') ?? '';
@@ -138,78 +254,26 @@ export abstract class ProductElement extends StorefrontBase<Resource<Rels.Produc
     return this.__shown.product;
   }
 
-  connectedCallback(): void {
-    super.connectedCallback();
-    syncLookAttributes(this);
-    whenParsed(() => {
-      if (!this.isConnected || this.__started) return;
-      this.__started = true;
-      this.__followLook();
-      // Re-rendering replaces a link, and with it the shopper's focus, so
-      // only a change of currency does.
-      this.__unwatch = watchFoxy2Session(event => {
-        const pending = this.__pendingAdd;
-        if (event === 'cart-submit' && pending) {
-          this.__pendingAdd = null;
-          // The cart holds more than before only when it took the add.
-          if ((foxy2Global()?.json?.item_count ?? 0) > pending.count)
-            this.track('add_to_cart', pending.detail);
-        }
-        if (resolveCurrency(this) !== this.__requestedCurrency) this.requestUpdate();
-      });
-      this.requestUpdate();
-    });
-  }
-
   disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.__started = false;
     this.__unwatch?.();
     this.__unwatch = null;
-    this.__unfollowLook?.();
-    this.__unfollowLook = null;
-    this.__lookStore = '';
   }
 
   attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
     super.attributeChangedCallback(name, oldValue, value);
-    if (LOOK_ATTRIBUTES.includes(name)) {
-      syncLookAttributes(this);
-      return;
-    }
-    if (name === 'store-theme') {
-      // Added after the look was fetched: the shared request answers again from its cache.
-      const store = this.storeHost;
-      if (value !== null && store && this.isConnected) applyFetchedLook(this, store);
-      return;
-    }
     const constructor = this.constructor as typeof ProductElement;
-    if (this.__started && constructor.storefrontAttributes.includes(name)) {
+    if (this.started && constructor.storefrontAttributes.includes(name)) {
       this.attributeChanged(name);
     }
-  }
-
-  updated(changes: PropertyValues): void {
-    super.updated(changes);
-    if (this.__started) this.__followLook();
-    if (this.in('fail')) this.__warnFailure();
   }
 
   render(): TemplateResult {
     return this.renderContent();
   }
 
-  /** The store's domain: `href`'s host. `null` without an absolute `href`. */
-  protected get storeHost(): string | null {
-    try {
-      return this.href ? new URL(this.href).host || null : null;
-    } catch {
-      return null;
-    }
-  }
-
-  protected get look(): StoreLook {
-    return this.__look;
+  protected get notFoundWarning(): string {
+    return `[Foxy] No product at ${this.href}.`;
   }
 
   protected get locale(): string {
@@ -225,13 +289,6 @@ export abstract class ProductElement extends StorefrontBase<Resource<Rels.Produc
     return (this.__requestedCurrency = resolveCurrency(this));
   }
 
-  /** Whether the merchant wrote anything inside the tag. */
-  protected get hasFallback(): boolean {
-    return Array.from(this.childNodes).some(
-      node => node instanceof Element || Boolean(node.textContent?.trim())
-    );
-  }
-
   /** This element's messages, in the shopper's language when the page has them. */
   protected get tr(): Translate {
     const lng = this.locale;
@@ -239,16 +296,28 @@ export abstract class ProductElement extends StorefrontBase<Resource<Rels.Produc
       this.t(key, { lng, ...values });
   }
 
-  /** What the shadow root shows: the merchant's content is `<slot></slot>`. */
-  protected abstract renderContent(): TemplateResult;
-
-  /** Called for a change to any of `storefrontAttributes` but `store-theme` and the look's. */
-  protected attributeChanged(_name: string): void {
+  protected parsedCallback(): void {
+    super.parsedCallback();
+    // Re-rendering replaces a link, and with it the shopper's focus, so
+    // only a change of currency does.
+    this.__unwatch = watchFoxy2Session(event => {
+      const pending = this.__pendingAdd;
+      if (event === 'cart-submit' && pending) {
+        this.__pendingAdd = null;
+        // The cart holds more than before only when it took the add.
+        if ((foxy2Global()?.json?.item_count ?? 0) > pending.count)
+          this.track('add_to_cart', pending.detail);
+      }
+      if (resolveCurrency(this) !== this.__requestedCurrency) this.requestUpdate();
+    });
     this.requestUpdate();
   }
 
-  /** Called when the store's look changes what the element says. */
-  protected lookChanged(): void {
+  /** What the shadow root shows: the merchant's content is `<slot></slot>`. */
+  protected abstract renderContent(): TemplateResult;
+
+  /** Called for a change to any of `storefrontAttributes`. */
+  protected attributeChanged(_name: string): void {
     this.requestUpdate();
   }
 
@@ -264,39 +333,5 @@ export abstract class ProductElement extends StorefrontBase<Resource<Rels.Produc
    */
   protected addStarted(detail: AnalyticsDetail): void {
     this.__pendingAdd = { count: foxy2Global()?.json?.item_count ?? 0, detail };
-  }
-
-  /** Warns the merchant in the console, once per message. */
-  protected warn(message: string): void {
-    if (this.__warned.has(message)) return;
-    this.__warned.add(message);
-    console.warn(message);
-  }
-
-  // Only a warning: the cart is the authority, so a failed request changes nothing shown.
-  private __warnFailure(): void {
-    const failure = this.failure as unknown;
-    if (failure instanceof Response && failure.status === 404) {
-      this.warn(`[Foxy] No product at ${this.href}.`);
-    } else {
-      const reason =
-        failure instanceof Response ? `it answered ${failure.status}` : String(failure);
-      this.warn(`[Foxy] Could not load ${this.href}: ${reason}.`);
-    }
-  }
-
-  private __followLook(): void {
-    const store = this.storeHost;
-    if (!store || store === this.__lookStore) return;
-    this.__lookStore = store;
-    this.__unfollowLook?.();
-    this.__unfollowLook = followLook(this, store, look => {
-      const before = this.__look;
-      this.__look = look;
-      const changesContent =
-        look.lowStockThreshold !== before.lowStockThreshold ||
-        look.productUrl !== before.productUrl;
-      if (changesContent && this.__started) this.lookChanged();
-    });
   }
 }
