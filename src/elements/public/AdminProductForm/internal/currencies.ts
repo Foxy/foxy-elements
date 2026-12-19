@@ -30,11 +30,11 @@ export function effectivePricing(
 
 /** `amounts` with `code` set to `value`, or removed when `value` is blank. Undefined when empty. */
 export function withAmount(
-  amounts: Amounts | undefined,
+  amounts: Amounts | null | undefined,
   code: string,
   value: string | number
 ): Amounts | undefined {
-  const next = { ...amounts };
+  const next: Amounts = { ...amounts };
   const text = String(value);
   if (text.trim() === '') delete next[code];
   else next[code] = text;
@@ -42,7 +42,7 @@ export function withAmount(
 }
 
 /** A short line of prices, such as `EUR 17.40, GBP 14.85 +1`. */
-export function summarize(prices: Amounts | undefined, max = 2): string {
+export function summarize(prices: Amounts | null | undefined, max = 2): string {
   const entries = Object.entries(prices ?? {}).sort(byKey);
   const shown = entries.slice(0, max).map(([code, amount]) => `${code} ${amount}`);
   const more = entries.length - max;

@@ -105,8 +105,7 @@ export class ItemForm extends TranslatableMixin(InternalForm, 'item-form')<Data>
   }
 
   renderHeaderActions(): TemplateResult {
-    const links = this.data?._links as Record<string, { href: string } | undefined> | undefined;
-    const productHref = links?.['fx:product']?.href;
+    const productHref = this.data?._links['fx:product']?.href;
     const productPageHref = productHref ? this.getProductPageHref?.(productHref) : undefined;
     const linkClass =
       'text-primary font-medium cursor-pointer hover-underline rounded-sm focus-outline-none focus-ring-2 focus-ring-primary-50';

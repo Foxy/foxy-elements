@@ -9,9 +9,8 @@ import { html, svg } from 'lit-html';
 const NS = 'admin-product-log-card';
 const Base = ConfigurableMixin(TranslatableMixin(InternalCard, NS));
 
-const TYPES = ['created', 'updated', 'deleted', 'stock_adjustment', 'stock_reset'];
+const TYPES = ['created', 'updated', 'deleted', 'stock_adjustment'];
 const SOURCES = ['mit_admin', 'mit_api', 'mit_system', 'cit_customer_portal'];
-const STOCK_TYPES = ['stock_adjustment', 'stock_reset'];
 /** Why the API deleted a product itself, as `details.reason` gives it. */
 const DELETE_REASONS = ['parent_deleted', 'option_removed', 'option_value_removed'];
 /** Heroicons (MIT), 20px solid: one for each kind of entry. */
@@ -26,8 +25,6 @@ const ICONS = {
     'M2.24 6.8a.75.75 0 0 0 1.06-.04l1.95-2.1v8.59a.75.75 0 0 0 1.5 0V4.66l1.95 2.1a.75.75 0 1 0 1.1-1.02l-3.25-3.5a.75.75 0 0 0-1.1 0L2.2 5.74a.75.75 0 0 0 .04 1.06Zm8 6.4a.75.75 0 0 0-.04 1.06l3.25 3.5a.75.75 0 0 0 1.1 0l3.25-3.5a.75.75 0 1 0-1.1-1.02l-1.95 2.1V6.75a.75.75 0 0 0-1.5 0v8.59l-1.95-2.1a.75.75 0 0 0-1.06-.04Z',
   order:
     'M1 1.75A.75.75 0 0 1 1.75 1h1.628a1.75 1.75 0 0 1 1.734 1.51L5.18 3a65.25 65.25 0 0 1 13.36 1.412.75.75 0 0 1 .58.875 48.645 48.645 0 0 1-1.618 6.2.75.75 0 0 1-.712.513H6a2.503 2.503 0 0 0-2.292 1.5H17.25a.75.75 0 0 1 0 1.5H2.76a.75.75 0 0 1-.748-.807 4.002 4.002 0 0 1 2.716-3.486L3.626 2.716a.25.25 0 0 0-.248-.216H1.75A.75.75 0 0 1 1 1.75ZM6 17.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0ZM15.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z',
-  reset:
-    'M15.312 11.424a5.5 5.5 0 0 1-9.201 2.466l-.312-.311h2.433a.75.75 0 0 0 0-1.5H3.989a.75.75 0 0 0-.75.75v4.242a.75.75 0 0 0 1.5 0v-2.43l.31.31a7 7 0 0 0 11.712-3.138.75.75 0 0 0-1.449-.39Zm1.23-3.723a.75.75 0 0 0 .219-.53V2.929a.75.75 0 0 0-1.5 0V5.36l-.31-.31A7 7 0 0 0 3.239 8.188a.75.75 0 1 0 1.448.389A5.5 5.5 0 0 1 13.89 6.11l.311.31h-2.432a.75.75 0 0 0 0 1.5h4.243a.75.75 0 0 0 .53-.219Z',
   problem:
     'M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495ZM10 5a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 10 5Zm0 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z',
   other:
@@ -68,7 +65,7 @@ function entryKind(data: Data): {
   icon: keyof typeof ICONS;
   tint: string;
 } {
-  const isStock = STOCK_TYPES.includes(data.type);
+  const isStock = data.type === 'stock_adjustment';
   const stock = isStock ? data.changes?.stock_level : undefined;
   const failed = isStock && !!data.error_message;
   const takenByOrder =
@@ -83,7 +80,6 @@ function entryKind(data: Data): {
   if (failed || data.details?.oversold) icon = 'problem';
   else if (takenByOrder) icon = 'order';
   else if (data.type === 'stock_adjustment') icon = 'stock';
-  else if (data.type === 'stock_reset') icon = 'reset';
   else if (data.type === 'created' || data.type === 'updated' || data.type === 'deleted') {
     icon = data.type;
   }

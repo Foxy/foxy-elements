@@ -26,8 +26,8 @@ type Row = { code: string; price: string; list: string; added?: boolean };
 const isAmount = (value: string) => value.trim() === '' || (isDecimal(value) && Number(value) >= 0);
 
 /** Whether two amounts objects hold the same entries, a number being the same as its text. */
-const same = (a: Amounts | undefined, b: Amounts | undefined) => {
-  const entries = (amounts?: Amounts) =>
+const same = (a: Amounts | null | undefined, b: Amounts | null | undefined) => {
+  const entries = (amounts?: Amounts | null) =>
     Object.entries(amounts ?? {})
       .map(([code, amount]) => [code, String(amount)])
       .sort();
@@ -454,7 +454,7 @@ export class InternalAdminProductFormCurrenciesControl extends InternalControl {
 
     const own = this.__own;
     const form = this.nucleon as AdminProductForm | null;
-    const amounts = (field: 'price' | 'list', shown?: Amounts) =>
+    const amounts = (field: 'price' | 'list', shown?: Amounts | null) =>
       rows.reduce<Amounts | undefined>(
         (all, row) =>
           withAmount(all, row.code, row[field].trim() || String(shown?.[row.code] ?? '')),

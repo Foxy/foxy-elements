@@ -192,7 +192,7 @@ function checkValues(
  * the product ends up with, which options can't share.
  */
 export function validateOptions(
-  options: ProductOption[] | undefined,
+  options: ProductOption[] | null | undefined,
   otherNames: string[] = []
 ): CatalogError[] {
   const errors: CatalogError[] = [];
@@ -248,7 +248,7 @@ export function isImageUrl(src: string): boolean {
  * the compiled modifiers it inherits; `optionNames` the options it has.
  */
 export function validateModifiers(
-  own: (ProductModifier | ProductModifierRemoval)[] | undefined,
+  own: (ProductModifier | ProductModifierRemoval)[] | null | undefined,
   inherited: ProductModifier[] = [],
   optionNames: string[] = []
 ): CatalogError[] {

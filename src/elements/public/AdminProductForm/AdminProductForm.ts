@@ -1833,7 +1833,7 @@ export class AdminProductForm extends Base<Data> {
         ...o,
         values: (o.values ?? []).filter(v => typeof v?.value === 'string'),
       }));
-    const edited = named(form.definition?.options);
+    const edited = named(form.definition?.options ?? undefined);
     if (!edited.length || !this.__makesVariants(form)) return { count: 0, room: 0, list: [] };
 
     const saved = withRenames(named(this.__savedDefinitionOptions), edited);

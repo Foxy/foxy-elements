@@ -3,7 +3,6 @@
   "type_updated": "Edited",
   "type_deleted": "Deleted",
   "type_stock_adjustment": "Stock changed",
-  "type_stock_reset": "Stock reset",
   "type_stock_failed": "Stock change failed",
   "type_stock_taken_by_order": "Stock taken by order",
   "type_other": "{{ type }}",

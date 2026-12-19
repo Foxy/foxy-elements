@@ -823,9 +823,7 @@ describe('AdminProductForm', () => {
         </foxy-admin-product-form>
       `);
       await waitUntil(() => element.in({ idle: 'snapshot' }), '', { timeout: 5000 });
-      const template = { ...element.data } as Partial<Data>;
-      delete template.id;
-      element.data = template as Data;
+      element.data = { ...element.data! };
       await element.requestUpdate();
 
       const list = element.renderRoot.querySelector(

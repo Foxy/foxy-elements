@@ -9,7 +9,6 @@ describe('AdminProductLogCard', () => {
   const log = (overrides: Partial<Data> = {}) =>
     ({
       _links: { self: { href: 'https://demo.api/hapi/product_logs/4127' } },
-      id: 4127,
       transaction_id: null,
       type: 'updated',
       source: 'mit_admin',
