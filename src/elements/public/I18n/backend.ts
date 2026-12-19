@@ -1,9 +1,9 @@
 import { API } from '@foxy.io/sdk/core';
 import { BackendModule } from 'i18next';
 import { FetchEvent } from '../NucleonElement/FetchEvent';
+import { fallback } from './fallback';
 
-/** Where an unanswered read loads its file from, as `${base}${namespace}/${language}.json`. */
-export const fallback: { base: string | null } = { base: null };
+export { fallback };
 
 export const backend: BackendModule = {
   type: 'backend',

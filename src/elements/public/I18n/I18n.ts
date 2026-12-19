@@ -26,7 +26,9 @@ export class I18n extends TranslatableMixin(InferrableMixin(LitElement), '') {
   /**
    * Folder URL a translation file is loaded from when no `fetch` handler (for example one
    * set with `I18n.onResourceFetch`) answers its request: `${translationsBase}${ns}/${lang}.json`.
-   * Unset by default, and then such a request fails.
+   * The CDN build sets it to the `translations/` folder beside its scripts, for example
+   * `https://cdn.example.com/elements/translations/`, unless the page set it first.
+   * Unset by default in the npm build, and then such a request fails.
    */
   static get translationsBase(): string | null {
     return fallback.base;
