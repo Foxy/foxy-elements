@@ -3113,8 +3113,14 @@ describe('AdminProductForm', () => {
         .empty;
 
       const list = byTestId(window, 'option-values')[0];
-      // The rows move while the dialog slides in, so measure them once it has shown.
+      // The rows move while the dialog slides in. Showing it can settle before the slide ends,
+      // so measure them once nothing in the dialog moves.
       await shown;
+      await waitUntil(
+        () => window.querySelector('[role="dialog"]')!.getAnimations().length === 0,
+        'the dialog stops moving',
+        { timeout: 5000 }
+      );
       const tops = rows().map(row => row.getBoundingClientRect().top);
       const transfer = new DataTransfer();
       const drag = (type: string, target: HTMLElement, clientY = 0) =>
