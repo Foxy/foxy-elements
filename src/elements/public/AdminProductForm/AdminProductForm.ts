@@ -1770,6 +1770,7 @@ export class AdminProductForm extends Base<Data> {
     if (changed) {
       this.__clearPending();
       this.__resetVariantCounts();
+      this.__saveAttempted = false;
     }
     super.data = value;
   }
@@ -2062,6 +2063,7 @@ export class AdminProductForm extends Base<Data> {
   /** Drops every unsaved change. */
   discard(): void {
     this.__deleteConfirmed = [];
+    this.__saveAttempted = false;
     this.undo();
     this.dispatchEvent(new CustomEvent('update'));
   }
@@ -2645,6 +2647,7 @@ export class AdminProductForm extends Base<Data> {
     changed = false
   ): Promise<void> {
     this.__lookup = null;
+    this.__saveAttempted = false;
     if (!changed && !pending.length) {
       this.__declined = [];
       this.failedCombinations = [];

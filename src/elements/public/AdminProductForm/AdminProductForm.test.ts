@@ -2975,6 +2975,41 @@ describe('AdminProductForm', () => {
       expect(row('sku')).to.not.have.class('pd-invalid');
     });
 
+    it('waits for the next save before marking fields after Discard, a save or another product', async () => {
+      const { element, router } = await load(0);
+      const row = (infer: string) =>
+        element.renderRoot.querySelector(`foxy-internal-summary-control [infer="${infer}"]`)!;
+      const clearSku = async () => {
+        element.edit({ sku: '' });
+        await element.requestUpdate();
+      };
+      const trySave = async () => {
+        element.submit();
+        await element.requestUpdate();
+        expect(row('sku'), 'marked once a save is tried').to.have.class('pd-invalid');
+      };
+
+      await clearSku();
+      await trySave();
+      element.discard();
+      await clearSku();
+      expect(row('sku'), 'after Discard').to.not.have.class('pd-invalid');
+
+      await trySave();
+      element.edit({ sku: 'TSHIRT-OLIVE-M' });
+      element.submit();
+      await waitUntil(() => element.in({ idle: { snapshot: 'clean' } }), 'saved', {
+        timeout: 5000,
+      });
+      await clearSku();
+      expect(row('sku'), 'after a save').to.not.have.class('pd-invalid');
+
+      await trySave();
+      element.data = await getTestData<Data>('https://demo.api/hapi/products/1', router);
+      await clearSku();
+      expect(row('sku'), 'on another product').to.not.have.class('pd-invalid');
+    });
+
     it("marks a new option's empty fields only once they are left, or Create or a save is tried", async () => {
       const element = await fixture<AdminProductForm>(
         html`<foxy-admin-product-form></foxy-admin-product-form>`
