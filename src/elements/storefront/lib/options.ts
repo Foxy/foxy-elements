@@ -1,9 +1,4 @@
-import type {
-  CatalogProduct,
-  OptionValue,
-  ProductModifier,
-  ProductOptionDefinition,
-} from './types';
+import type { CatalogProduct, OptionValue, ProductModifier } from './types';
 
 export interface ProductOption {
   name: string;
@@ -13,14 +8,10 @@ export interface ProductOption {
 
 /** A parent's declared options, with every label filled in. */
 export function productOptions(product: CatalogProduct): ProductOption[] {
-  return (product.definition.options ?? []).map((option: ProductOptionDefinition) => ({
+  return (product.definition.options ?? []).map(option => ({
     name: option.name,
     label: option.label || option.name,
-    values: option.values.map(value =>
-      typeof value === 'string'
-        ? { value, label: value }
-        : { ...value, label: value.label || value.value }
-    ),
+    values: option.values.map(value => ({ ...value, label: value.label || value.value })),
   }));
 }
 

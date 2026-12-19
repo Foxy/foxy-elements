@@ -204,7 +204,7 @@ describe('foxy-product-link', () => {
   });
 
   it("shows a plain amount when the catalog doesn't say which currency the price is in", async () => {
-    stub = stubCatalog([{ ...plainMug, currency_code: undefined }]);
+    stub = stubCatalog([{ ...plainMug, currency_code: null }]);
     const element = await mount(
       `<foxy-product-link store="${FIXTURE_STORE}" sku="MUG-ENM-WHT" currency="GBP"></foxy-product-link>`
     );

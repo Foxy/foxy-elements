@@ -199,7 +199,7 @@ describe('foxy-product-tile', () => {
   });
 
   it("shows a plain amount when the catalog doesn't say which currency the price is in", async () => {
-    stub = stubCatalog([{ ...plainMug, currency_code: undefined }]);
+    stub = stubCatalog([{ ...plainMug, currency_code: null }]);
     const element = await mount(`sku="MUG-ENM-WHT"`);
     expect(text(element, '.foxy-product-price')).to.equal('16.40 18.90');
   });

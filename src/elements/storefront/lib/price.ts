@@ -64,7 +64,7 @@ function readCookie(name: string): string | null {
   return null;
 }
 
-function toNumber(value: Amount | undefined): number | null {
+function toNumber(value: Amount | null | undefined): number | null {
   if (value === undefined || value === null || value === '') return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
@@ -72,8 +72,8 @@ function toNumber(value: Amount | undefined): number | null {
 
 /** `map[currency]` when there is an amount for that currency, else `amount`. */
 export function amountIn(
-  amount: Amount | undefined,
-  map: PriceMap | undefined,
+  amount: Amount | null | undefined,
+  map: PriceMap | null | undefined,
   currency: string | null
 ): number | null {
   if (currency && map && map[currency] !== undefined) {
@@ -169,7 +169,8 @@ function translation(
   const key =
     keys.find(k => k.toLowerCase().replace(/_/g, '-') === wanted) ??
     keys.find(k => k.toLowerCase().split(/[-_]/)[0] === base);
-  return (key && translations[key]?.[field]) || undefined;
+  const text = key ? translations[key]?.[field] : undefined;
+  return typeof text === 'string' && text ? text : undefined;
 }
 
 /** The product's name in the shopper's language, when the catalog has it. */

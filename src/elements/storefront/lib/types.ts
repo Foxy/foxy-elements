@@ -1,102 +1,37 @@
+import type { Rels as BackendRels } from '@foxy.io/sdk/backend';
+import type { Resource } from '@foxy.io/sdk/core';
+import type { Rels } from '@foxy.io/sdk/products';
+
 /** Amounts arrive as numbers or decimal strings, depending on how they were saved. */
 export type Amount = number | string;
 
 export type PriceMap = Record<string, Amount>;
 
-export type ProductType = 'standalone' | 'parent' | 'variant';
+export type ProductImage = BackendRels.ProductDefinitionImage;
 
-export interface ProductImage {
-  src: string;
-  alt?: string;
-  width?: number;
-  height?: number;
-}
+export type OptionValue = BackendRels.ProductOptionValue;
 
-export interface OptionValue {
-  value: string;
-  label?: string;
-  sku_code?: string;
-  color?: string;
-  image?: { src: string; alt?: string };
-  price_mod?: Amount;
-  price_mods?: PriceMap;
-}
+export type ProductModifier = BackendRels.ProductModifier;
 
-export interface ProductOptionDefinition {
-  name: string;
-  label?: string;
-  /** Plain strings are an older shape some stores still return. */
-  values: Array<OptionValue | string>;
-}
+type SdkProduct = Resource<Rels.Product>;
 
-export interface ModifierValue {
-  value: string;
-  label?: string;
-  price_mod?: Amount;
-  price_mods?: PriceMap;
-}
-
-export interface ProductModifier {
-  name: string;
-  label?: string;
-  type: 'select' | 'text';
-  required?: boolean;
-  max_length?: number;
-  price_mod?: Amount;
-  price_mods?: PriceMap;
-  values?: ModifierValue[];
-}
-
-export interface ProductTranslation {
-  name?: string;
-  description?: string;
-}
-
-export interface ProductDefinition {
-  name?: string;
-  description?: string;
-  price?: Amount;
-  list_price?: Amount;
-  prices?: PriceMap;
-  list_prices?: PriceMap;
-  images?: ProductImage[];
-  brand?: string;
-  gtin?: string;
-  mpn?: string;
-  /** Facts shown to shoppers, never sent to the cart. */
-  properties?: Record<string, string | string[]>;
-  options?: ProductOptionDefinition[];
-  modifiers?: ProductModifier[];
-  /** This product's own low-stock threshold; unset, the store's applies. */
-  low_stock_threshold?: number | null;
-  quantity_min?: number;
-  quantity_max?: number;
-  translations?: Record<string, ProductTranslation>;
-}
-
-/** One product from the public catalog (`/s/products`). */
-export interface CatalogProduct {
-  sku: string;
-  /**
-   * The currency `definition.price`, `list_price` and the `price_mod`s are
-   * in, as an ISO 4217 code. A variant without one is in its parent's.
-   */
-  currency_code?: string | null;
-  product_type: ProductType;
-  definition: ProductDefinition;
-  display_name?: string | null;
-  display_price?: number | null;
-  is_in_stock: boolean;
-  /** Units left; `null` when the product doesn't track stock. */
-  stock_level?: number | null;
-  hidden?: boolean;
-  option_values?: Record<string, string> | null;
-  variant_count?: number;
-  /** The collections the product is in, from the top one down to its own. */
-  collections?: Array<{ id: string | number; name: string }> | null;
-  _links?: Record<string, { href: string } | undefined>;
+/**
+ * One product from the public catalog (`/s/products`). A parent listed or
+ * fetched with `zoom=variants` carries its variants.
+ */
+export type CatalogProduct = Omit<SdkProduct, '_links' | '_embedded'> & {
+  // The SDK's graph types can't mark a link optional, and `add_to_cart` and `collection` are.
+  _links?: Partial<SdkProduct['_links']>;
   _embedded?: { variants?: CatalogProduct[] };
-}
+};
+
+type SdkProducts = Resource<Rels.Products>;
+
+/** A page of `/s/products`, as read from the network: any part of it may be missing. */
+export type CatalogList = Partial<Pick<SdkProducts, 'total_items'>> & {
+  _links?: Partial<SdkProducts['_links']>;
+  _embedded?: { 'fx:products'?: CatalogProduct[] };
+};
 
 export interface CatalogPage {
   products: CatalogProduct[];

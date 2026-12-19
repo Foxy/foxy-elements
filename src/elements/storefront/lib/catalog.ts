@@ -1,4 +1,4 @@
-import type { CatalogPage, CatalogProduct } from './types';
+import type { CatalogList, CatalogPage, CatalogProduct } from './types';
 
 /** What a Foxy 2.0 page's `loader.js` leaves on `window`, as far as these elements read it. */
 export interface Foxy2Global {
@@ -147,16 +147,11 @@ export async function fetchProducts(
     url = `https://${store}/s/products${search ? `?${search}` : ''}`;
   }
 
-  const body = await getJson<{
-    total_items?: number;
-    currency_code?: unknown;
-    _links?: { next?: { href: string } };
-    _embedded?: { 'fx:products'?: CatalogProduct[] };
-  }>(url);
+  const body = await getJson<CatalogList>(url);
 
   const products = body._embedded?.['fx:products'] ?? [];
   for (const product of products) {
-    withCurrency(product, body.currency_code);
+    withCurrency(product, null);
     // A parent listed without its variants isn't cached as if it had them.
     if (product.product_type !== 'parent' || product._embedded?.variants) {
       productCache.set(`${store}\n${product.sku}`, Promise.resolve(product));

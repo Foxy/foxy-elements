@@ -14,6 +14,26 @@ function photo(width: number, height: number, alt: string): ProductImage {
   return { src: `https://placekittens.com/${width}/${height}`, alt, width, height };
 }
 
+/**
+ * A product as the catalog returns it: the fields a fixture leaves out are
+ * the ones a product has nothing to say for.
+ */
+function catalogProduct(
+  fields: Pick<CatalogProduct, 'sku' | 'product_type' | 'definition' | 'is_in_stock'> &
+    Partial<CatalogProduct>
+): CatalogProduct {
+  return {
+    display_name: null,
+    display_price: null,
+    currency_code: null,
+    collections: [],
+    stock_level: null,
+    variant_count: 0,
+    hidden: false,
+    ...fields,
+  };
+}
+
 const teeDefinition = {
   name: 'Organic Cotton Tee',
   brand: 'Foxy Goods',
@@ -79,7 +99,7 @@ function teeVariant(
   eur = '22.95',
   modifiers: ProductModifier[] = teeDefinition.modifiers
 ): CatalogProduct {
-  return {
+  return catalogProduct({
     sku,
     product_type: 'variant',
     currency_code: 'USD',
@@ -95,7 +115,7 @@ function teeVariant(
       modifiers,
     },
     _links: { add_to_cart: { href: `https://${FIXTURE_STORE}/cart?sku=${sku}` } },
-  };
+  });
 }
 
 /**
@@ -105,7 +125,7 @@ function teeVariant(
  * variant inherits the gift wrap modifier except Natural L, which has a
  * monogram in its place.
  */
-export const teeParent: CatalogProduct = {
+export const teeParent = catalogProduct({
   sku: 'TEE-ORG',
   product_type: 'parent',
   currency_code: 'USD',
@@ -125,10 +145,10 @@ export const teeParent: CatalogProduct = {
       teeVariant('TEE-ORG-MOS-S', 'Moss', 'S', 0),
     ],
   },
-};
+});
 
 /** A standalone product with a required text modifier and an optional select. */
-export const engravedMug: CatalogProduct = {
+export const engravedMug = catalogProduct({
   sku: 'MUG-ENM-ENGRAVE',
   product_type: 'standalone',
   currency_code: 'USD',
@@ -162,10 +182,10 @@ export const engravedMug: CatalogProduct = {
     ],
   },
   _links: { add_to_cart: { href: `https://${FIXTURE_STORE}/cart?sku=MUG-ENM-ENGRAVE` } },
-};
+});
 
 /** A standalone product with nothing to choose. */
-export const plainMug: CatalogProduct = {
+export const plainMug = catalogProduct({
   sku: 'MUG-ENM-WHT',
   product_type: 'standalone',
   currency_code: 'USD',
@@ -182,9 +202,9 @@ export const plainMug: CatalogProduct = {
     images: [photo(1000, 750, 'White enamel camp mug')],
   },
   _links: { add_to_cart: { href: `https://${FIXTURE_STORE}/cart?sku=MUG-ENM-WHT` } },
-};
+});
 
-export const soldOutBeans: CatalogProduct = {
+export const soldOutBeans = catalogProduct({
   sku: 'COF-HUILA-340',
   product_type: 'standalone',
   currency_code: 'USD',
@@ -198,13 +218,13 @@ export const soldOutBeans: CatalogProduct = {
     images: [photo(800, 1200, 'Bag of Huila coffee beans')],
   },
   _links: { add_to_cart: { href: `https://${FIXTURE_STORE}/cart?sku=COF-HUILA-340` } },
-};
+});
 
 /**
  * A parent whose variants predate options: no `options`, no
  * `option_values`, so the form lists the variants by name.
  */
-export const legacyParent: CatalogProduct = {
+export const legacyParent = catalogProduct({
   sku: 'SOCK-WOOL',
   product_type: 'parent',
   currency_code: 'USD',
@@ -218,30 +238,30 @@ export const legacyParent: CatalogProduct = {
   },
   _embedded: {
     variants: [
-      {
+      catalogProduct({
         sku: 'SOCK-WOOL-S',
         product_type: 'variant',
         is_in_stock: true,
         display_name: 'Merino Hiking Socks - Small',
         definition: { name: 'Merino Hiking Socks - Small', price: '18.00' },
-      },
-      {
+      }),
+      catalogProduct({
         sku: 'SOCK-WOOL-M',
         product_type: 'variant',
         is_in_stock: false,
         display_name: 'Merino Hiking Socks - Medium',
         definition: { name: 'Merino Hiking Socks - Medium', price: '18.00' },
-      },
-      {
+      }),
+      catalogProduct({
         sku: 'SOCK-WOOL-L',
         product_type: 'variant',
         is_in_stock: true,
         display_name: 'Merino Hiking Socks - Large',
         definition: { name: 'Merino Hiking Socks - Large', price: '19.50' },
-      },
+      }),
     ],
   },
-};
+});
 
 export const fixtureProducts = [teeParent, engravedMug, plainMug, soldOutBeans, legacyParent];
 
@@ -329,7 +349,7 @@ function jacketVariant(
 ): CatalogProduct {
   const sku = `JKT-WAX-${{ Tobacco: 'TOB', Olive: 'OLV', Navy: 'NVY' }[color]}-${size}`;
   const xl = size === 'XL';
-  return {
+  return catalogProduct({
     sku,
     product_type: 'variant',
     currency_code: 'USD',
@@ -345,7 +365,7 @@ function jacketVariant(
       images: [jacketPhotos[color], jacketPhotos.detail],
     },
     _links: { add_to_cart: { href: `https://${FIXTURE_STORE}/cart?sku=${sku}` } },
-  };
+  });
 }
 
 /**
@@ -355,7 +375,7 @@ function jacketVariant(
  * MPN and properties; a text and a select modifier; and stock that runs low
  * (Tobacco M, Olive M) or out (Tobacco XL, Navy L).
  */
-export const fieldJacket: CatalogProduct = {
+export const fieldJacket = catalogProduct({
   sku: 'JKT-WAX',
   product_type: 'parent',
   currency_code: 'USD',
@@ -383,7 +403,7 @@ export const fieldJacket: CatalogProduct = {
       jacketVariant('Navy', 'XL', 8),
     ],
   },
-};
+});
 
 /** A listed parent, as `/s/products` returns it: without its variants. */
 export function listed(product: CatalogProduct): CatalogProduct {
