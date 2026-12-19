@@ -75,7 +75,9 @@ const PANEL = `flex flex-col gap-m box-border min-w-0 p-card md-p-card-xl ${CARD
  * Its `href` is the product's catalog URL,
  * `https://<store>/s/products/<encoded SKU>`. A page that serves many
  * products sets it from its own address. Setting `data` instead shows a
- * product with no request, as a preview of one not yet saved does.
+ * product with no request, when its `_links.self.href` is an absolute
+ * catalog URL: the element reads the store from it. Otherwise it shows only
+ * the merchant's content.
  *
  * @element foxy-product-page
  * @csspart main - The card with the photos and what is bought.

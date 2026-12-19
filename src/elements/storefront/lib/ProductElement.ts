@@ -80,7 +80,9 @@ const Base = ThemeableMixin(ResponsiveMixin(TranslatableMixin(NucleonElement)));
  * The base every storefront element builds on: a `NucleonElement` whose
  * `href` is a catalog URL, with this library's i18n, breakpoint attributes
  * and Tailwind with Lumo's variables. Its requests go through the `fetch`
- * event first, and to the network when no page handles it.
+ * event first, and to the network when no page handles it. The request for
+ * `href` is sent as soon as the element is on the page, so a page that
+ * handles `fetch` events adds its listener before the elements' script runs.
  *
  * It keeps the store's look on the element once the page is parsed, and
  * warns once in the console when its `href` can't be loaded.
