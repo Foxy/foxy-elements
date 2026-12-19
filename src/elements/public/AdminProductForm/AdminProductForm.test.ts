@@ -3052,7 +3052,7 @@ describe('AdminProductForm', () => {
     it('reorders values as images are: Reorder, then drag a row or use the arrow keys', async () => {
       const { element } = await load(1);
       const options = (await control(element, 'foxy-internal-admin-product-form-options-control'))!;
-      void options.openEditor(1, opener());
+      const shown = options.openEditor(1, opener());
       await settle(element, options);
       const window = editorRoot(options);
       const rows = () => byTestId(window, 'option-value');
@@ -3071,6 +3071,8 @@ describe('AdminProductForm', () => {
         .empty;
 
       const list = byTestId(window, 'option-values')[0];
+      // The rows move while the dialog slides in, so measure them once it has shown.
+      await shown;
       const tops = rows().map(row => row.getBoundingClientRect().top);
       const transfer = new DataTransfer();
       const drag = (type: string, target: HTMLElement, clientY = 0) =>
