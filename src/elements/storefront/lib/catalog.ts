@@ -166,8 +166,19 @@ export async function fetchProducts(
   return {
     products,
     total: body.total_items ?? products.length,
-    next: body._links?.next?.href ?? null,
+    next: storePage(store, body._links?.next?.href),
   };
+}
+
+/** `href` when it is on the store's own domain: catalog requests go nowhere else. */
+function storePage(store: string, href: string | undefined): string | null {
+  if (!href) return null;
+  try {
+    const origin = new URL(`https://${store}`).origin;
+    return new URL(href, origin).origin === origin ? href : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function getJson<T>(url: string): Promise<T> {

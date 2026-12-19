@@ -157,6 +157,23 @@ describe('fetchProduct', () => {
     expect(stub.requests[1]).to.equal('/s/products?cursor=2');
   });
 
+  it("drops a next link that isn't on the store's own domain", async () => {
+    const answer = (next: string) =>
+      new Response(JSON.stringify({ total_items: 9, _links: { next: { href: next } } }));
+    const fetch = sinonStub(window, 'fetch');
+    try {
+      fetch.callsFake(async () => answer('https://catalog.example.net/s/products?cursor=2'));
+      expect((await fetchProducts(FIXTURE_STORE, {})).next).to.be.null;
+      fetch.callsFake(async () => answer('//catalog.example.net/s/products?cursor=2'));
+      expect((await fetchProducts(FIXTURE_STORE, {})).next).to.be.null;
+      const own = `https://${FIXTURE_STORE}/s/products?cursor=2`;
+      fetch.callsFake(async () => answer(own));
+      expect((await fetchProducts(FIXTURE_STORE, {})).next).to.equal(own);
+    } finally {
+      fetch.restore();
+    }
+  });
+
   it("asks for each parent's variants when wanted, and remembers a parent that came with them", async () => {
     stub = stubCatalog();
     const page = await fetchProducts(FIXTURE_STORE, { variants: true });
