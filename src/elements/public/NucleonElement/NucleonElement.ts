@@ -371,7 +371,7 @@ export class NucleonElement<TData extends HALJSONResource> extends InferrableMix
     const scope = (this as { currentUserScope?: string | null }).currentUserScope;
     if (typeof args[0] === 'string') args[0] = filterZoom(args[0], scope);
 
-    const response = await new API(this).fetch(...args);
+    const response = await new (this.constructor as typeof NucleonElement).API(this).fetch(...args);
 
     if (!response.ok) {
       if (await isAccessDenied(response)) {
@@ -557,7 +557,7 @@ export class NucleonElement<TData extends HALJSONResource> extends InferrableMix
   }
 
   private __processFetchEventQueue() {
-    const api = new NucleonElement.API(this);
+    const api = new (this.constructor as typeof NucleonElement).API(this);
 
     this.__fetchEventQueue.forEach(event => {
       const request = event.request;
