@@ -59,8 +59,9 @@ export const baseStyles: CSSResult = unsafeCSS(`
 :host([theme~='dark']) { ${darkVariables} color-scheme: dark; }
 :host([font='inherit']) { font-family: inherit; }
 :host([hidden]) { display: none !important; }
-/* A panel found by the browser's find is shown with its tab, so it must not be display: none. */
-[hidden='until-found'] { display: block !important; }
+/* A panel found by the browser's find is shown with its tab, so it must not be display: none. A browser without until-found hides it with content-visibility, or else with display: none. */
+[hidden='until-found'] { display: block !important; content-visibility: hidden; }
+@supports not (content-visibility: hidden) { [hidden='until-found'] { display: none !important; } }
 select, input { font-family: inherit; }
 
 /* A card's border is a shorthand, and its accent bar is drawn over the colour Tailwind sets. */

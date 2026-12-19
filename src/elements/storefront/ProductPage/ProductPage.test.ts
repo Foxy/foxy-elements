@@ -838,6 +838,7 @@ describe('foxy-product-page description-layout', () => {
     expect([first.tabIndex, second.tabIndex]).to.deep.equal([0, -1]);
     expect(panels(element)[0].hasAttribute('hidden')).to.be.false;
     expect(panels(element)[1].getAttribute('hidden')).to.equal('until-found');
+    expect(panels(element)[1].offsetHeight).to.equal(0);
     expect(panels(element)[1].getAttribute('aria-labelledby')).to.equal(second.id);
     expect(second.getAttribute('aria-controls')).to.equal(panels(element)[1].id);
     // Kept in the page, so search engines and find in page reach every section.
