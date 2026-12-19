@@ -6,7 +6,6 @@ import '../../public/I18n/index';
 
 import { InternalCheckboxGroupControl as Control } from './InternalCheckboxGroupControl';
 
-if (!customElements.get('foxy-internal-checkbox-group-control'))
-  customElements.define('foxy-internal-checkbox-group-control', Control);
+customElements.define('foxy-internal-checkbox-group-control', Control);
 
 export { Control as InternalCheckboxGroupControl };

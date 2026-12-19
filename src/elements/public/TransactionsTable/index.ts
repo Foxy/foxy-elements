@@ -5,7 +5,6 @@ import '../I18n/index';
 
 import { TransactionsTable } from './TransactionsTable';
 
-if (!customElements.get('foxy-transactions-table'))
-  customElements.define('foxy-transactions-table', TransactionsTable);
+customElements.define('foxy-transactions-table', TransactionsTable);
 
 export { TransactionsTable };

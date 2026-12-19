@@ -5,7 +5,6 @@ import './vaadinStyles';
 
 import { InternalPasswordControl as Control } from './InternalPasswordControl';
 
-if (!customElements.get('foxy-internal-password-control'))
-  customElements.define('foxy-internal-password-control', Control);
+customElements.define('foxy-internal-password-control', Control);
 
 export { Control as InternalPasswordControl };

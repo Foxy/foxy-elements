@@ -19,8 +19,7 @@ import './styles';
 import { InternalAsyncListControlFilterOverlay as Overlay } from './InternalAsyncListControlFilterOverlay';
 import { InternalAsyncListControl as Control } from './InternalAsyncListControl';
 
-if (!customElements.get('foxy-internal-async-list-control'))
-  customElements.define('foxy-internal-async-list-control', Control);
-if (!customElements.get(Overlay.is)) customElements.define(Overlay.is, Overlay);
+customElements.define('foxy-internal-async-list-control', Control);
+customElements.define(Overlay.is, Overlay);
 
 export { Control as InternalAsyncListControl };

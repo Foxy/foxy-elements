@@ -12,7 +12,6 @@ import '../I18n/index';
 
 import { SignInForm } from './SignInForm';
 
-if (!customElements.get('foxy-sign-in-form'))
-  customElements.define('foxy-sign-in-form', SignInForm);
+customElements.define('foxy-sign-in-form', SignInForm);
 
 export { SignInForm };

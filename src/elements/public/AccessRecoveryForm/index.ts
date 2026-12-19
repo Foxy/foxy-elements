@@ -8,7 +8,6 @@ import '../I18n/index';
 
 import { AccessRecoveryForm } from './AccessRecoveryForm';
 
-if (!customElements.get('foxy-access-recovery-form'))
-  customElements.define('foxy-access-recovery-form', AccessRecoveryForm);
+customElements.define('foxy-access-recovery-form', AccessRecoveryForm);
 
 export { AccessRecoveryForm };

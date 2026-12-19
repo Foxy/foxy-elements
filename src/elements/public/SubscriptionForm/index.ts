@@ -20,7 +20,6 @@ import '../I18n/index';
 
 import { SubscriptionForm } from './SubscriptionForm';
 
-if (!customElements.get('foxy-subscription-form'))
-  customElements.define('foxy-subscription-form', SubscriptionForm);
+customElements.define('foxy-subscription-form', SubscriptionForm);
 
 export { SubscriptionForm };

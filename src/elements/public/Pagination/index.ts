@@ -8,6 +8,6 @@ import '../I18n/index';
 
 import { Pagination } from './Pagination';
 
-if (!customElements.get('foxy-pagination')) customElements.define('foxy-pagination', Pagination);
+customElements.define('foxy-pagination', Pagination);
 
 export { Pagination };

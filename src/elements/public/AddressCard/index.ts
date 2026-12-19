@@ -8,7 +8,6 @@ import '../I18n/index';
 
 import { AddressCard } from './AddressCard';
 
-if (!customElements.get('foxy-address-card'))
-  customElements.define('foxy-address-card', AddressCard);
+customElements.define('foxy-address-card', AddressCard);
 
 export { AddressCard };

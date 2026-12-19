@@ -9,7 +9,6 @@ import './internal/InternalUpdatePaymentMethodFormCcTokenControl/index';
 
 import { UpdatePaymentMethodForm } from './UpdatePaymentMethodForm';
 
-if (!customElements.get('foxy-update-payment-method-form'))
-  customElements.define('foxy-update-payment-method-form', UpdatePaymentMethodForm);
+customElements.define('foxy-update-payment-method-form', UpdatePaymentMethodForm);
 
 export { UpdatePaymentMethodForm };

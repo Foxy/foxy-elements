@@ -5,7 +5,6 @@ import '../Spinner/index';
 
 import { AttributeCard } from './AttributeCard';
 
-if (!customElements.get('foxy-attribute-card'))
-  customElements.define('foxy-attribute-card', AttributeCard);
+customElements.define('foxy-attribute-card', AttributeCard);
 
 export { AttributeCard };

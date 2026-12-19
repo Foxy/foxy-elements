@@ -13,13 +13,11 @@ import '../../public/I18n/index';
 import { InternalResourcePickerControlForm } from './InternalResourcePickerControlForm';
 import { InternalResourcePickerControl } from './InternalResourcePickerControl';
 
-if (!customElements.get('foxy-internal-resource-picker-control-form'))
-  customElements.define(
-    'foxy-internal-resource-picker-control-form',
-    InternalResourcePickerControlForm
-  );
+customElements.define(
+  'foxy-internal-resource-picker-control-form',
+  InternalResourcePickerControlForm
+);
 
-if (!customElements.get('foxy-internal-resource-picker-control'))
-  customElements.define('foxy-internal-resource-picker-control', InternalResourcePickerControl);
+customElements.define('foxy-internal-resource-picker-control', InternalResourcePickerControl);
 
 export { InternalResourcePickerControl };

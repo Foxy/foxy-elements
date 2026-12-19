@@ -6,8 +6,7 @@ import '@vaadin/vaadin-lumo-styles/typography.js';
 
 import { InternalButton } from './InternalButton';
 
-if (!customElements.get('foxy-internal-button'))
-  customElements.define('foxy-internal-button', InternalButton);
+customElements.define('foxy-internal-button', InternalButton);
 
 declare global {
   interface HTMLElementTagNameMap {

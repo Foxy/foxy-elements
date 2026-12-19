@@ -7,7 +7,6 @@ import '../I18n/index';
 
 import { SubscriptionCard } from './SubscriptionCard';
 
-if (!customElements.get('foxy-subscription-card'))
-  customElements.define('foxy-subscription-card', SubscriptionCard);
+customElements.define('foxy-subscription-card', SubscriptionCard);
 
 export { SubscriptionCard };

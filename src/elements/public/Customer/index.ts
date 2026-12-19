@@ -20,6 +20,6 @@ import '../I18n/index';
 
 import { Customer } from './Customer';
 
-if (!customElements.get('foxy-customer')) customElements.define('foxy-customer', Customer);
+customElements.define('foxy-customer', Customer);
 
 export { Customer };
