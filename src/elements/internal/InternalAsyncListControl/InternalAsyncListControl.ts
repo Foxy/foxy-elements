@@ -479,6 +479,13 @@ export class InternalAsyncListControl extends InternalEditableControl {
   }
 
   private __renderActions() {
+    const canCreate =
+      !!(this.form || this.createPageHref || this.createHandler) &&
+      !this.readonly &&
+      !this.hideCreateButton &&
+      !this.__isSelecting;
+    const createsOnPage = !!this.createPageHref && !this.disabled;
+
     return [
       this.filters.length > 0 && !this.__isSelecting
         ? html`
@@ -567,12 +574,7 @@ export class InternalAsyncListControl extends InternalEditableControl {
           `
         : '',
 
-      (!this.form && !this.createPageHref && !this.createHandler) ||
-      this.readonly ||
-      this.hideCreateButton ||
-      this.__isSelecting
-        ? ''
-        : this.createPageHref && !this.disabled
+      canCreate && createsOnPage
         ? html`
             <a
               class="rounded-s text-primary group focus-outline-none focus-ring-2 focus-ring-primary-50"
@@ -586,7 +588,10 @@ export class InternalAsyncListControl extends InternalEditableControl {
               </foxy-i18n>
             </a>
           `
-        : html`
+        : '',
+
+      canCreate && !createsOnPage
+        ? html`
             <foxy-internal-button
               theme="tertiary-inline"
               class="ml-xs"
@@ -610,7 +615,8 @@ export class InternalAsyncListControl extends InternalEditableControl {
                 ? svg`<svg data-testid="create-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" style="display: inline-block; width: 1em; height: 1em; margin-left: 0.125em; vertical-align: -0.125em"><path d="M8 3v10M3 8h10"></path></svg>`
                 : ''}
             </foxy-internal-button>
-          `,
+          `
+        : '',
     ].filter(v => !!v);
   }
 
