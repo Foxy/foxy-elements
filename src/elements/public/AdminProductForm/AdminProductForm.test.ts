@@ -1410,11 +1410,38 @@ describe('AdminProductForm', () => {
       expect(brand.placeholder).to.equal('Foxy Roasting Co.');
 
       gtin.setValue(' 00850006493012 ');
+      gtin.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }));
       mpn.setValue('KOCH-340-W');
       expect(element.form.definition).to.include({ gtin: '00850006493012', mpn: 'KOCH-340-W' });
       mpn.setValue(' ');
       expect(element.form.definition).to.not.have.property('mpn');
       expect(element.form.definition).to.not.have.property('brand');
+    });
+
+    it('keeps the spaces typed between words, and trims the value once the field is left', async () => {
+      const { element, fields } = await mount({ name: 'Ethiopia Yirgacheffe Kochere' });
+      const mpn = fields()[2];
+      await mpn.updateComplete;
+      const input = () => mpn.renderRoot.querySelector('input')!;
+
+      for (const key of 'KOCH 340 W ') {
+        input().value += key;
+        input().dispatchEvent(new Event('input'));
+        await element.requestUpdate();
+        await mpn.updateComplete;
+      }
+      expect(input().value).to.equal('KOCH 340 W ');
+
+      input().dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }));
+      expect(element.form.definition).to.include({ mpn: 'KOCH 340 W' });
+
+      input().value += ' ';
+      input().dispatchEvent(new Event('input'));
+      // On the row itself: the input's own Enter would go on to save the product.
+      mpn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      expect(element.form.definition, 'trimmed before Enter saves').to.include({
+        mpn: 'KOCH 340 W',
+      });
     });
   });
 

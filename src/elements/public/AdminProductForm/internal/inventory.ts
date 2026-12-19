@@ -16,6 +16,19 @@ export function identifierRow(
   key: Identifier,
   inherited: ProductDefinition | undefined
 ): TemplateResult {
+  // Trimmed once the field is left, or before its Enter saves, not as it's typed: that would
+  // drop the space before the next word. Capture, so Enter trims before the input saves.
+  const trim = {
+    capture: true,
+    handleEvent: (evt: Event) => {
+      if (evt.type === 'keydown' && (evt as KeyboardEvent).key !== 'Enter') return;
+      const value = form.form.definition?.[key];
+      if (typeof value === 'string' && value !== value.trim()) {
+        editDefinition(form, key, value.trim());
+      }
+    },
+  };
+
   return html`
     <foxy-internal-text-control
       layout="summary-item"
@@ -23,7 +36,9 @@ export function identifierRow(
       helper-text-as-tooltip
       placeholder=${ifDefined(inherited?.[key] || undefined)}
       .getValue=${() => form.form.definition?.[key] ?? ''}
-      .setValue=${(value: string) => editDefinition(form, key, value.trim())}
+      .setValue=${(value: string) => editDefinition(form, key, value.trim() ? value : '')}
+      @focusout=${trim}
+      @keydown=${trim}
     >
     </foxy-internal-text-control>
   `;
