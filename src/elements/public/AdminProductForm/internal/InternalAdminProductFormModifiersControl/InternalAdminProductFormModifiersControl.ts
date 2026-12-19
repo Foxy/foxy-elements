@@ -805,7 +805,9 @@ export class InternalAdminProductFormModifiersControl extends InternalControl {
       const untouched = !typed.name && !typed.label && !(typed.values ?? []).length;
       if (!untouched) this.__setOwn([...own, modifier]);
     } else if (kind === 'inherited') {
-      if (base && canonical(modifier) !== canonical(base)) this.__setOwn([...own, modifier]);
+      // Both as Save keeps them: the API may send an amount as a number, which Save makes text.
+      const changed = base && canonical(modifier) !== canonical(asSaved(base, false));
+      if (changed) this.__setOwn([...own, modifier]);
     } else if (index !== null) {
       this.__setOwn(own.map((m, i) => (i === index ? modifier : m)));
     }

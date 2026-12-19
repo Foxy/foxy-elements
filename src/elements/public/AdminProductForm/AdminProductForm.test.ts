@@ -4111,6 +4111,53 @@ describe('AdminProductForm', () => {
       expect(own()).to.deep.equal([engraving, { name: 'gift_wrap', remove: true }]);
     });
 
+    it('keeps following an inherited modifier whose amounts are numbers, saved unchanged', async () => {
+      const router = createRouter();
+      const parent = await getTestData<Data>('https://demo.api/hapi/products/1', router);
+      // The API takes an amount as a number as well as a decimal string.
+      const note = {
+        name: 'gift_note',
+        label: 'Gift note',
+        type: 'text',
+        max_length: 120,
+        price_mod: 1.5,
+        price_mods: { EUR: 1.35 },
+      };
+      const definition = {
+        ...parent.definition,
+        modifiers: [...parent.definition.modifiers!, note],
+      };
+      const request = new Request('https://demo.api/hapi/products/1', {
+        method: 'PATCH',
+        body: JSON.stringify({ definition }),
+      });
+      await (router.handleRequest(request) as { handlerPromise: Promise<Response> }).handlerPromise;
+      const element = await fixture<AdminProductForm>(html`
+        <foxy-admin-product-form
+          href="https://demo.api/hapi/products/2"
+          parent="https://demo.api/hapi/stores/0/products"
+          @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
+        >
+        </foxy-admin-product-form>
+      `);
+      await waitUntil(() => element.in({ idle: 'snapshot' }), '', { timeout: 5000 });
+      await element.requestUpdate();
+      const modifiers = (await control(
+        element,
+        'foxy-internal-admin-product-form-modifiers-control'
+      ))!;
+      await settle(element, modifiers);
+
+      const row = byTestId(modifiers.renderRoot, 'modifier-inherited').find(
+        inherited => inherited.dataset.name === 'gift_note'
+      )!;
+      byTestId(row, 'modifier-open')[0].click();
+      await settle(element, modifiers);
+      await saveModifier(element, modifiers);
+      const own = element.form.definition?.modifiers ?? [];
+      expect(own.map(modifier => modifier.name)).to.deep.equal(['engraving']);
+    });
+
     it('adds a modifier of its own in a dialog, as a list or text, and reorders its own', async () => {
       const { element } = await load(0);
       const modifiers = (await control(
