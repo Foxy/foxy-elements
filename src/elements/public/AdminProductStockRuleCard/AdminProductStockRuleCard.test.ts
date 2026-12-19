@@ -61,6 +61,28 @@ describe('AdminProductStockRuleCard', () => {
     expect(units).to.have.deep.property('options', { count: 6 });
   });
 
+  it('names the target by the id in its link when the target does not load', async () => {
+    const router = createRouter();
+    const data = await getTestData<Data>('https://demo.api/hapi/product_stock_rules/0', router);
+    data._links['fx:target_product'].href = 'https://demo.api/hapi/products/48213';
+
+    const element = await fixture<AdminProductStockRuleCard>(html`
+      <foxy-admin-product-stock-rule-card
+        .data=${data}
+        @fetch=${(evt: FetchEvent) => {
+          if (!evt.request.url.endsWith('/products/48213')) return router.handleEvent(evt);
+          evt.preventDefault();
+          evt.respondWith(Promise.resolve(new Response('{}', { status: 404 })));
+        }}
+      >
+      </foxy-admin-product-stock-rule-card>
+    `);
+
+    await waitUntil(() => element.isBodyReady, '', { timeout: 5000 });
+    const title = element.renderRoot.querySelector('[data-testid="title"]');
+    expect(title).to.include.text('48213');
+  });
+
   it('says a multiplier of 0 takes no units', async () => {
     const router = createRouter();
     const data = await getTestData<Data>('https://demo.api/hapi/product_stock_rules/0', router);

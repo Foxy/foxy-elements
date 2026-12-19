@@ -6,6 +6,7 @@ import type { Data } from './types';
 import { TranslatableMixin } from '../../../mixins/translatable';
 import { TwoLineCard } from '../CustomFieldCard/TwoLineCard';
 import { productLabel } from '../AdminProductForm/listing';
+import { getResourceId } from '@foxy.io/sdk/core';
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { html } from 'lit-html';
 
@@ -34,7 +35,12 @@ export class AdminProductStockRuleCard extends Base<Data> {
       </foxy-nucleon>
 
       ${super.renderBody({
-        title: () => html`${productLabel(this.__target)}`,
+        title: data => {
+          // A target that doesn't load is still named, by its id.
+          const href = data._links['fx:target_product']?.href;
+          return html`${productLabel(this.__targetLoader?.data) ||
+          (href ? getResourceId(href) : '')}`;
+        },
         subtitle: data => html`
           <foxy-i18n
             infer=""
@@ -48,11 +54,12 @@ export class AdminProductStockRuleCard extends Base<Data> {
   }
 
   get isBodyReady(): boolean {
-    return super.isBodyReady && !!this.__target;
+    const target = this.__targetLoader;
+    return super.isBodyReady && (!!target?.data || !!target?.in('fail'));
   }
 
-  private get __target() {
+  private get __targetLoader() {
     type Loader = NucleonElement<ProductData>;
-    return this.renderRoot.querySelector<Loader>(`#${this.__targetLoaderId}`)?.data;
+    return this.renderRoot.querySelector<Loader>(`#${this.__targetLoaderId}`);
   }
 }
