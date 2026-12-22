@@ -1007,6 +1007,11 @@
       "daily": "Tous les jours",
       "daily_plural": "Chaque {{count}} jours",
       "end_subscription": "Mettre fin à l'abonnement",
+      "end-subscription-button": {
+        "label": "Mettre fin à l'abonnement",
+        "label_busy": "Ouverture…",
+        "label_fail": "Impossible d'ouvrir. Réessayer"
+      },
       "frequency": "$t(customer.subscription-form.{{units}}, { \"count\": {{count}}, \"ns\": \"customer-portal\" })",
       "frequency_label": "Fréquence",
       "item_plural": "Articles",
@@ -1018,7 +1023,17 @@
       "transaction_plural": "Transactions",
       "twice_a_month": "Deux fois par mois",
       "update_billing": "Mettre à jour la facturation",
+      "update-billing-button": {
+        "label": "Mettre à jour la facturation",
+        "label_busy": "Ouverture…",
+        "label_fail": "Impossible d'ouvrir. Réessayer"
+      },
       "update_items": "Modifier",
+      "update-items-button": {
+        "label": "Modifier",
+        "label_busy": "Ouverture…",
+        "label_fail": "Impossible d'ouvrir. Réessayer"
+      },
       "undo_cancel": "Revoir",
       "undo_confirm": "Jeter",
       "undo_header": "Modifications non enregistrées",

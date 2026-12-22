@@ -1007,6 +1007,11 @@
       "daily": "Dagelijks",
       "daily_plural": "Elk {{count}} dagen",
       "end_subscription": "Beëindig abonnement",
+      "end-subscription-button": {
+        "label": "Beëindig abonnement",
+        "label_busy": "Openen…",
+        "label_fail": "Openen mislukt. Opnieuw proberen"
+      },
       "frequency": "$t(customer.subscription-form.{{units}}, { \"count\": {{count}}, \"ns\": \"customer-portal\" })",
       "frequency_label": "Frequentie",
       "item_plural": "Artikelen",
@@ -1018,7 +1023,17 @@
       "transaction_plural": "Transacties",
       "twice_a_month": "Twee keer per maand",
       "update_billing": "Facturering bijwerken",
+      "update-billing-button": {
+        "label": "Facturering bijwerken",
+        "label_busy": "Openen…",
+        "label_fail": "Openen mislukt. Opnieuw proberen"
+      },
       "update_items": "Bewerking",
+      "update-items-button": {
+        "label": "Bewerking",
+        "label_busy": "Openen…",
+        "label_fail": "Openen mislukt. Opnieuw proberen"
+      },
       "undo_cancel": "Beoordeling",
       "undo_confirm": "Weggooien",
       "undo_header": "Niet-opgeslagen wijzigingen",
