@@ -24,10 +24,12 @@
     "helper_text_customers": "Exports customers to import somewhere else.",
     "helper_text_customers_ltv": "Customers with lifetime value info.",
     "helper_text_transactions": "Exports transaction data for reporting and analysis.",
+    "helper_text_subscription_metrics": "Daily MRR, subscription counts, payments and past dues, per currency.",
     "option_complete": "Complete",
     "option_customers": "Customers",
     "option_customers_ltv": "Lifetime value",
     "option_transactions": "Transactions",
+    "option_subscription_metrics": "Subscription metrics",
     "v8n_required": "Please select a report type."
   },
   "preset": {
