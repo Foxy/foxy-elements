@@ -1,6 +1,6 @@
 import type { CSSResultArray, PropertyDeclarations, TemplateResult } from 'lit-element';
 import type { Option } from '../../../../internal/InternalSelectControl/types';
-import type { Level, Selection } from '../../../../../utils/invitation-scope';
+import type { Level, Role, Selection } from '../../../../../utils/invitation-scope';
 
 import { InternalEditableControl } from '../../../../internal/InternalEditableControl/InternalEditableControl';
 import { COLLECTIONS, RESENDABLE } from '../../../../../utils/group-invitation-scopes';
@@ -11,14 +11,18 @@ import { html } from 'lit-html';
 import {
   canGrantLevel,
   canGrantReadPreset,
+  canGrantRole,
   canGrantResend,
   getGrantable,
+  getRole,
   parseScope,
   readPresetLevel,
+  ROLES,
   serializeScope,
 } from '../../../../../utils/invitation-scope';
 
 type Preset = 'store' | 'read' | 'custom';
+type PresetOption = Preset | Role;
 
 /**
  * Lets an admin choose which scopes an invitation grants, offering only what the granting
@@ -36,6 +40,8 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
       ...super.properties,
       granterScope: { attribute: 'granter-scope' },
       __customSelected: { attribute: false },
+      __isCustomPicked: { attribute: false },
+      __isErrorVisible: { attribute: false },
     };
   }
 
@@ -79,6 +85,11 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
           .matrix {
             grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
           }
+
+          /* Rows can be hidden, so an odd last row spans both columns instead of leaving a hole. */
+          .matrix > :last-child:nth-child(odd) {
+            grid-column: 1 / -1;
+          }
         }
 
         /*
@@ -110,6 +121,9 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
    */
   private __customSelected = false;
 
+  /** Set only when the admin picks `Custom` itself, so the select stops showing a matching role. */
+  private __isCustomPicked = false;
+
   /**
    * Cached outcome of `__hasUnreachableGrant` from the most recently completed `renderControl()`
    * pass. Read by `updated()` below -- see its doc comment for why the lock needs to land on
@@ -117,10 +131,28 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
    */
   private __isLocked = false;
 
+  /** Set by `reportValidity`. Only used while the preset select, which shows errors, is absent. */
+  private __isErrorVisible = false;
+
+  /**
+   * The granter scope of the last render that had Custom as its only option, so the matrix
+   * opened by itself; `null` otherwise. Kept as the scope rather than a flag because a render
+   * before the granter scope arrives offers nothing but Custom, and that render must not count.
+   */
+  private __singleOptionGranterScope: string | null = null;
+
+  reportValidity(): void {
+    this.__isErrorVisible = true;
+    super.reportValidity();
+  }
+
   renderControl(): TemplateResult {
-    const selection = parseScope(this.__scope);
+    // Seeded for display too, so the first render shows Stores as it will be saved.
+    const selection = this.__seedStores(parseScope(this.__scope));
     const grantable = getGrantable(this.granterScope ?? void 0);
     const currentPreset = this.__preset(selection);
+    // A role parses as `custom`, so the matrix stays open; only the select shows its name.
+    const currentRole = this.__isCustomPicked ? null : getRole(selection);
     const presets: Preset[] = [];
 
     if (grantable.storeFullAccess) presets.push('store');
@@ -162,29 +194,51 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
     const readonly = this.readonly || isLocked;
     const helperText = isLocked ? this.t('helper_text_locked') : this.helperText;
 
-    const presetOptions: Option[] = renderedPresets.map(preset => ({
+    // Roles sit before `custom`. A role is hidden unless fully grantable or already current.
+    const optionValues: PresetOption[] = [
+      ...renderedPresets.filter(preset => preset !== 'custom'),
+      ...(Object.keys(ROLES) as Role[]).filter(
+        role => role === currentRole || canGrantRole(grantable, role)
+      ),
+      'custom',
+    ];
+
+    const presetOptions: Option[] = optionValues.map(preset => ({
       label: `preset_${preset}`,
       value: preset,
     }));
 
+    // `custom` is always last, so a single option is always `custom`. Nothing to choose, so it
+    // applies without a pick and its select is not rendered.
+    const isSingleOption = optionValues.length === 1;
+    this.__singleOptionGranterScope = isSingleOption ? this.granterScope ?? null : null;
+
     return html`
       <div class="grid gap-m">
         <foxy-internal-summary-control infer="" label=${this.label} helper-text=${helperText}>
-          <foxy-internal-select-control
-            layout="summary-item"
-            infer=""
-            label=${this.t('preset_label')}
-            helper-text=""
-            data-preset=""
-            ?disabled=${this.disabled}
-            ?readonly=${readonly}
-            .options=${presetOptions}
-            .getValue=${() => currentPreset ?? undefined}
-            .setValue=${(newValue: unknown) => this.__selectPreset(newValue as Preset)}
-          >
-          </foxy-internal-select-control>
+          ${isSingleOption
+            ? ''
+            : html`<foxy-internal-select-control
+                layout="summary-item"
+                infer=""
+                label=${this.t('preset_label')}
+                helper-text=""
+                data-preset=""
+                ?disabled=${this.disabled}
+                ?readonly=${readonly}
+                .options=${presetOptions}
+                .getValue=${() => currentRole ?? currentPreset ?? undefined}
+                .setValue=${(newValue: unknown) => this.__selectPreset(newValue as PresetOption)}
+              >
+              </foxy-internal-select-control>`}
         </foxy-internal-summary-control>
-        ${currentPreset === 'custom'
+        ${isSingleOption && this.__isErrorVisible && this._errorMessage && !readonly
+          ? // The custom-empty message points at an option above, which is not shown here.
+            html`<p class="text-xs text-error" style="margin-top: -0.5rem">
+              ${this.t('v8n_required')}
+            </p>`
+          : ''}
+        ${isSingleOption || currentPreset === 'custom'
           ? html`
               <div class="matrix">
                 ${COLLECTIONS.map(collection =>
@@ -230,6 +284,13 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
   updated(changes: Map<keyof this, unknown>): void {
     super.updated(changes);
     if (this.__isLocked && !this.readonly) this.readonly = true;
+
+    // With Custom as the only option the matrix opens without a pick, so this is where its
+    // seeded Stores level is saved. See `__seedStores`.
+    // Only a render with the current, non-empty granter scope counts. See `__singleOptionGranterScope`.
+    const granterScope = this.__singleOptionGranterScope;
+    const isSingleOption = !!granterScope && granterScope === this.granterScope;
+    if (isSingleOption && this.__canSeedNow) this.__saveSeededStores();
   }
 
   // A resend switch at Full is inferred as `included-resend`, so it can be readonly on its own:
@@ -276,7 +337,7 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
     selection: Selection,
     grantable: ReturnType<typeof getGrantable>,
     readonly: boolean
-  ): TemplateResult {
+  ): TemplateResult | string {
     const allLevels: Level[] = ['none', 'read', 'full'];
     const currentLevel = selection.levels[collection] ?? 'none';
 
@@ -284,15 +345,20 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
     // without it a user cannot load the store page or the store picker, so "no store access"
     // is not a real choice for this row going forward: this row's own select can only ever be
     // set to `read` or `full` from here on. This narrows what a user can newly *choose*, not
-    // what a scope string already contains -- an invitation whose stores row has simply never
-    // been touched (imported via the API, or edited only through a different row) still
-    // parses `stores` as `none` and is written that way; see `mismatchedLevel` below for how
-    // that value stays displayable without being treated as an unreachable grant.
+    // what a scope string already contains -- an existing invitation without `stores_*` tokens
+    // (created through the API or before this row was narrowed, even if later edited through a
+    // different row) still parses `stores` as `none` and is written that way. A new invitation
+    // never gets here at `none` when the granter can grant Stores: `__seedStores` starts it at
+    // `read`. See `mismatchedLevel` below for how that value stays displayable without being
+    // treated as an unreachable grant.
     const offerable: Level[] = collection === 'stores' ? ['read', 'full'] : allLevels;
 
     // `canGrantLevel` never allows `read` on a `WRITE_ONLY` collection and `parseScope` never
     // reads one as `read`, so such a row only ever offers `none` and `full`.
     const available = offerable.filter(level => canGrantLevel(grantable, collection, level));
+
+    // A row the granter can't grant at all is noise. It still shows when the invitation holds it.
+    if (currentLevel === 'none' && available.every(level => level === 'none')) return '';
 
     // The option list must be the grantable levels for this row, PLUS the row's current level
     // if it is not grantable/offerable. `vaadin-combo-box` reconciles its displayed value
@@ -428,7 +494,7 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
     // matrix would vanish out from under the admin mid-edit.
     this.__customSelected = true;
 
-    const selection = parseScope(this.__scope);
+    const selection = this.__seedStores(parseScope(this.__scope));
     const crossesFull = level === 'full' || selection.levels[collection] === 'full';
     selection.levels[collection] = level;
 
@@ -444,7 +510,7 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
   private __setResend(collection: string, checked: boolean): void {
     this.__customSelected = true;
 
-    const selection = parseScope(this.__scope);
+    const selection = this.__seedStores(parseScope(this.__scope));
 
     const resend = checked
       ? [...selection.resend, collection]
@@ -464,13 +530,60 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
     return scope;
   }
 
+  /**
+   * Starts the Stores row of a new invitation at Read-only. Reading the store is what lets a
+   * user open it in the admin at all, so a custom grant that leaves Stores at None signs in to
+   * a store it can't show. Only an empty scope is seeded: an existing invitation, or one the
+   * admin has already edited, keeps whatever its Stores row holds. Returns the selection
+   * unchanged when there is nothing to seed, or when the granter can't grant Stores.
+   *
+   * The seeded level is saved as soon as the Custom matrix opens (see `__saveSeededStores`),
+   * so what the matrix shows is always what the form holds: picking Custom and saving straight
+   * away grants Stores at Read-only, and so does a row that is set and then cleared.
+   */
+  private __seedStores(selection: Selection): Selection {
+    if (this.__scope?.trim()) return selection;
+
+    const grantable = getGrantable(this.granterScope ?? void 0);
+    if (!canGrantLevel(grantable, 'stores', 'read')) return selection;
+
+    return { ...selection, levels: { ...selection.levels, stores: 'read' } };
+  }
+
+  /**
+   * `true` while the control may write a seeded scope: it's editable, nothing is in the form
+   * yet, and the form is for a new invitation. An existing one still loading has no data yet
+   * either, so its `href` is what tells the two apart.
+   */
+  private get __canSeedNow(): boolean {
+    if (this.readonly || this.disabled || this.__scope?.trim()) return false;
+    return !this.nucleon?.href;
+  }
+
+  /** Saves the seeded Stores level, if there is one to save. */
+  private __saveSeededStores(): void {
+    const selection = parseScope(this.__scope);
+    const seeded = this.__seedStores(selection);
+    if (seeded !== selection) this._value = serializeScope({ ...seeded, preset: 'custom' });
+  }
+
   private __preset(selection: Selection): Preset | null {
     if (this.__customSelected) return 'custom';
     return selection.preset;
   }
 
-  private __selectPreset(preset: Preset): void {
+  private __selectPreset(preset: PresetOption): void {
     this.__customSelected = preset === 'custom';
+    this.__isCustomPicked = preset === 'custom';
+
+    if (preset in ROLES) {
+      // Replaces the selection but keeps `extra` tokens, like the store preset does.
+      this.__customSelected = true;
+      const { extra } = parseScope(this.__scope);
+      const role = parseScope(ROLES[preset as Role]);
+      this._value = serializeScope({ ...role, preset: 'custom', extra });
+      return;
+    }
 
     // Choosing Custom keeps whatever is already in the form, so the matrix opens on the
     // current grant rather than wiping it. The wildcard has no per-row levels, so it is
@@ -478,7 +591,11 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
     // `store_full_access` behind rows that all read None would save a full-access invitation.
     if (preset === 'custom') {
       const selection = parseScope(this.__scope);
-      if (selection.preset !== 'store') return;
+
+      if (selection.preset !== 'store') {
+        if (this.__canSeedNow) this.__saveSeededStores();
+        return;
+      }
 
       COLLECTIONS.forEach(collection => (selection.levels[collection] = 'full'));
       this._value = serializeScope({ ...selection, preset: 'custom' });

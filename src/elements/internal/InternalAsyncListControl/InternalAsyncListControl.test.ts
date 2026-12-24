@@ -157,6 +157,13 @@ describe('InternalAsyncListControl', () => {
     expect(Control).to.have.deep.nested.property('properties.getPageHref', { attribute: false });
   });
 
+  it('has a reactive property "pageHrefTarget"', () => {
+    expect(new Control()).to.have.property('pageHrefTarget', null);
+    expect(Control).to.have.deep.nested.property('properties.pageHrefTarget', {
+      attribute: 'page-href-target',
+    });
+  });
+
   it('has a reactive property "related"', () => {
     expect(new Control()).to.have.deep.property('related', []);
     expect(Control).to.have.deep.nested.property('properties.related', { type: Array });
@@ -700,6 +707,52 @@ describe('InternalAsyncListControl', () => {
       );
     });
 
+    it(`sets target on collection page item links when .pageHrefTarget is set in ${layoutLabel} layout`, async () => {
+      const control = await fixture<Control>(html`
+        <foxy-internal-async-list-control layout=${ifDefined(layout)}>
+        </foxy-internal-async-list-control>
+      `);
+
+      control.getPageHref = href =>
+        `https://demo.api/virtual/stall?href=${encodeURIComponent(href)}`;
+      control.item = () => html`<div data-testclass="item"></div>`;
+      const pagination = await getByTag(control, 'foxy-pagination');
+      const page = pagination!.querySelector('foxy-collection-page') as CollectionPage<any>;
+      const renderItem = async () => {
+        const item = await fixture(
+          (page.item as ItemRenderer<any>)({
+            simplifyNsLoading: false,
+            readonlyControls: BooleanSelector.False,
+            disabledControls: BooleanSelector.False,
+            hiddenControls: BooleanSelector.False,
+            templates: {},
+            readonly: false,
+            disabled: false,
+            previous: null,
+            related: [],
+            hidden: false,
+            parent: 'https://demo.api/virtual/stall?parent',
+            spread: spread,
+            props: {},
+            group: '',
+            html: html,
+            lang: '',
+            href: 'https://demo.api/virtual/stall?href',
+            data: await getTestData('./hapi/customer_attributes/0'),
+            next: null,
+            ns: '',
+          })
+        );
+
+        return item.querySelector('a')!;
+      };
+
+      expect(await renderItem()).to.not.have.attribute('target');
+
+      control.pageHrefTarget = '_blank';
+      await control.requestUpdate();
+      expect(await renderItem()).to.have.attribute('target', '_blank');
+    });
     it(`can render collection page items as buttons opening a dialog using local name in ${layoutLabel} layout`, async () => {
       const control = await fixture<Control>(html`
         <foxy-internal-async-list-control layout=${ifDefined(layout)}>

@@ -3,6 +3,7 @@ import '@polymer/iron-icons/editor-icons';
 // still renders. Remove in the next major version.
 import '@vaadin/vaadin-button';
 import '../../internal/InternalButton/index';
+import '../../internal/InternalSubscriptionAccessButton/index';
 import '@polymer/iron-icons';
 import '@polymer/iron-icon';
 import '../../internal/InternalPasswordControl/index';

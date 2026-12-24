@@ -274,9 +274,7 @@ describe('EmailTemplateForm', () => {
     expect(control).to.have.deep.property('options', [
       { rawLabel: 'Nunjucks', value: 'nunjucks' },
       { rawLabel: 'Handlebars', value: 'handlebars' },
-      { rawLabel: 'Pug', value: 'pug' },
       { rawLabel: 'Twig', value: 'twig' },
-      { rawLabel: 'EJS', value: 'ejs' },
     ]);
   });
 

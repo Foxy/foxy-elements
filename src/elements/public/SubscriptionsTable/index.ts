@@ -1,4 +1,5 @@
 import '../Spinner/index';
+import '../../internal/InternalSubscriptionAccessButton/index';
 import '../I18n/index';
 
 import { SubscriptionsTable } from './SubscriptionsTable';

@@ -13,6 +13,18 @@ import { TranslatableMixin } from '../../../mixins/translatable';
 import { classMap } from '../../../utils/class-map';
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { InferrableMixin } from '../../../mixins/inferrable';
+import { hasSubscriptionAccessLink } from '../../../utils/open-subscription-link';
+
+/**
+ * Matches the layout and type of `foxy-internal-customer-portal-link`, which sets these inside its
+ * own shadow root. Utility classes on the button would have no effect where it's rendered.
+ */
+const ACTION_BUTTON_STYLE = [
+  'display: block',
+  'font-size: var(--lumo-font-size-m, 1rem)',
+  'line-height: var(--lumo-line-height-m, 1.625)',
+  'letter-spacing: 0.025em',
+].join('; ');
 
 const Base = TranslatableMixin(ConfigurableMixin(ThemeableMixin(InferrableMixin(LitElement))));
 
@@ -47,15 +59,29 @@ export class InternalCustomerPortalSubscriptions extends Base {
 
     return html`
       ${host.renderTemplateOrSlot('header:actions:update:before')}
-
-      <foxy-internal-customer-portal-link
-        data-testid="header:actions:update"
-        href=${billingLink}
-        ?disabled=${hasEnded || !host.in('idle')}
-      >
-        <foxy-i18n lang=${host.lang} key="update_billing" ns=${host.ns}></foxy-i18n>
-      </foxy-internal-customer-portal-link>
-
+      ${hasSubscriptionAccessLink(host.data, 'fx:sub_access_url')
+        ? html`
+            <foxy-internal-subscription-access-button
+              data-testid="header:actions:update"
+              style=${ACTION_BUTTON_STYLE}
+              search="cart=checkout&sub_restart=auto"
+              lang=${host.lang}
+              href=${host.data?._links.self.href ?? ''}
+              rel="fx:sub_access_url"
+              ns="${host.ns} update-billing-button"
+              ?disabled=${hasEnded || !host.in('idle')}
+            >
+            </foxy-internal-subscription-access-button>
+          `
+        : html`
+            <foxy-internal-customer-portal-link
+              data-testid="header:actions:update"
+              href=${billingLink}
+              ?disabled=${hasEnded || !host.in('idle')}
+            >
+              <foxy-i18n lang=${host.lang} key="update_billing" ns=${host.ns}></foxy-i18n>
+            </foxy-internal-customer-portal-link>
+          `}
       ${host.renderTemplateOrSlot('header:actions:update:after')}
     `;
   };
@@ -73,15 +99,29 @@ export class InternalCustomerPortalSubscriptions extends Base {
 
     return html`
       ${host.renderTemplateOrSlot('header:actions:end:before')}
-
-      <foxy-internal-customer-portal-link
-        data-testid="header:actions:end"
-        href=${cancelLink}
-        ?disabled=${hasEndDate || !host.in('idle')}
-      >
-        <foxy-i18n lang=${host.lang} key="end_subscription" ns=${host.ns}></foxy-i18n>
-      </foxy-internal-customer-portal-link>
-
+      ${hasSubscriptionAccessLink(host.data, 'fx:sub_access_url')
+        ? html`
+            <foxy-internal-subscription-access-button
+              data-testid="header:actions:end"
+              style=${ACTION_BUTTON_STYLE}
+              search="sub_cancel=true"
+              lang=${host.lang}
+              href=${host.data?._links.self.href ?? ''}
+              rel="fx:sub_access_url"
+              ns="${host.ns} end-subscription-button"
+              ?disabled=${hasEndDate || !host.in('idle')}
+            >
+            </foxy-internal-subscription-access-button>
+          `
+        : html`
+            <foxy-internal-customer-portal-link
+              data-testid="header:actions:end"
+              href=${cancelLink}
+              ?disabled=${hasEndDate || !host.in('idle')}
+            >
+              <foxy-i18n lang=${host.lang} key="end_subscription" ns=${host.ns}></foxy-i18n>
+            </foxy-internal-customer-portal-link>
+          `}
       ${host.renderTemplateOrSlot('header:actions:end:after')}
     `;
   };
@@ -116,16 +156,29 @@ export class InternalCustomerPortalSubscriptions extends Base {
 
     return html`
       ${host.renderTemplateOrSlot('items:actions:update:before')}
-
-      <foxy-internal-customer-portal-link
-        data-testid="items:actions:update"
-        class="text-primary"
-        href=${itemsLink}
-        ?disabled=${hasEnded || !host.in('idle')}
-      >
-        <foxy-i18n lang=${host.lang} key="update_items" ns=${host.ns}></foxy-i18n>
-      </foxy-internal-customer-portal-link>
-
+      ${hasSubscriptionAccessLink(host.data, 'fx:sub_access_modification_url')
+        ? html`
+            <foxy-internal-subscription-access-button
+              data-testid="items:actions:update"
+              style=${ACTION_BUTTON_STYLE}
+              lang=${host.lang}
+              href=${host.data?._links.self.href ?? ''}
+              rel="fx:sub_access_modification_url"
+              ns="${host.ns} update-items-button"
+              ?disabled=${hasEnded || !host.in('idle')}
+            >
+            </foxy-internal-subscription-access-button>
+          `
+        : html`
+            <foxy-internal-customer-portal-link
+              data-testid="items:actions:update"
+              class="text-primary"
+              href=${itemsLink}
+              ?disabled=${hasEnded || !host.in('idle')}
+            >
+              <foxy-i18n lang=${host.lang} key="update_items" ns=${host.ns}></foxy-i18n>
+            </foxy-internal-customer-portal-link>
+          `}
       ${host.renderTemplateOrSlot('items:actions:update:after')}
     `;
   };

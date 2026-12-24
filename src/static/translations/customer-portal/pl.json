@@ -1007,6 +1007,11 @@
       "daily": "Codziennie",
       "daily_plural": "Każdy {{count}} dni",
       "end_subscription": "Zakończ subskrypcję",
+      "end-subscription-button": {
+        "label": "Zakończ subskrypcję",
+        "label_busy": "Otwieranie…",
+        "label_fail": "Nie udało się otworzyć. Ponów"
+      },
       "frequency": "$t(customer.subscription-form.{{units}}, { \"count\": {{count}}, \"ns\": \"customer-portal\" })",
       "frequency_label": "Częstotliwość",
       "item_plural": "Rzeczy",
@@ -1018,7 +1023,17 @@
       "transaction_plural": "Transakcje",
       "twice_a_month": "Dwa razy w miesiącu",
       "update_billing": "Zaktualizuj rozliczenia",
+      "update-billing-button": {
+        "label": "Zaktualizuj rozliczenia",
+        "label_busy": "Otwieranie…",
+        "label_fail": "Nie udało się otworzyć. Ponów"
+      },
       "update_items": "Edytować",
+      "update-items-button": {
+        "label": "Edytować",
+        "label_busy": "Otwieranie…",
+        "label_fail": "Nie udało się otworzyć. Ponów"
+      },
       "undo_cancel": "Recenzja",
       "undo_confirm": "Wyrzucać",
       "undo_header": "Niezapisane zmiany",

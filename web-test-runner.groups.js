@@ -112,6 +112,10 @@ export const groups = [
     files: './src/elements/internal/InternalSubmitControl/**/*.test.ts',
   },
   {
+    name: 'foxy-internal-subscription-access-button',
+    files: './src/elements/internal/InternalSubscriptionAccessButton/**/*.test.ts',
+  },
+  {
     name: 'foxy-internal-summary-control',
     files: './src/elements/internal/InternalSummaryControl/**/*.test.ts',
   },

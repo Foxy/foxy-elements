@@ -27,6 +27,7 @@ export class InternalAsyncListControl extends InternalEditableControl {
       hideCreateButton: { type: Boolean, attribute: 'hide-create-button' },
       createPageHref: { attribute: 'create-page-href' },
       getPageHref: { attribute: false },
+      pageHrefTarget: { attribute: 'page-href-target' },
       related: { type: Array },
       layout: {},
       first: {},
@@ -117,6 +118,9 @@ export class InternalAsyncListControl extends InternalEditableControl {
   /** If set, renders list items as <a> tags. */
   getPageHref: ((itemHref: string, item: unknown) => string | null) | null = null;
 
+  /** Value of the `target` attribute on list item links rendered with `getPageHref`, e.g. `_blank`. */
+  pageHrefTarget: string | null = null;
+
   /** Filter applied to the dataset query. */
   filter: string | null = null;
 
@@ -193,7 +197,8 @@ export class InternalAsyncListControl extends InternalEditableControl {
         clickableItem = html`<div class=${wrapperClass}>${card}</div>`;
       } else {
         const href = this.getPageHref(ctx.href, ctx.data);
-        clickableItem = html`<a class=${wrapperClass} href=${href}>${card}</a>`;
+        const target = ifDefined(this.pageHrefTarget ?? void 0);
+        clickableItem = html`<a class=${wrapperClass} href=${href} target=${target}>${card}</a>`;
       }
     } else {
       const handleClick = (evt: Event) => {
