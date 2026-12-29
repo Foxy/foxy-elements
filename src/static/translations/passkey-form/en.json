@@ -38,7 +38,7 @@
   "delete": {
     "delete": "Delete",
     "cancel": "Cancel",
-    "delete_prompt": "Once deleted, this passkey will no longer be accepted on login but will remain in your password manager. Sessions created with this passkey will stay active."
+    "delete_prompt": "Once deleted, this passkey will no longer be accepted on login but will remain in your password manager. You'll be signed out everywhere, including this device."
   },
   "undo": {
     "caption": "Undo"
