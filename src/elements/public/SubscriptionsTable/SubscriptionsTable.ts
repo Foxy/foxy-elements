@@ -6,6 +6,7 @@ import { TranslatableMixin } from '../../../mixins/translatable';
 import { parseFrequency } from '../../../utils/parse-frequency';
 import { getSubscriptionStatus } from '../../../utils/get-subscription-status';
 import { classMap } from '../../../utils/class-map';
+import { hasSubscriptionAccessLink } from '../../../utils/open-subscription-link';
 
 export class SubscriptionsTable extends TranslatableMixin(Table, 'subscriptions-table')<Data> {
   static priceColumn: Column<Data> = {
@@ -82,6 +83,21 @@ export class SubscriptionsTable extends TranslatableMixin(Table, 'subscriptions-
 
   static subTokenURLColumn: Column<Data> = {
     cell: ctx => {
+      if (hasSubscriptionAccessLink(ctx.data, 'fx:sub_access_url')) {
+        return ctx.html`
+          <foxy-internal-subscription-access-button
+            data-testclass="links"
+            class="text-m"
+            target="_blank"
+            lang=${ctx.lang}
+            href=${ctx.data._links.self.href}
+            rel="fx:sub_access_url"
+            ns="${ctx.ns} update-button"
+          >
+          </foxy-internal-subscription-access-button>
+        `;
+      }
+
       return ctx.html`
         <a
           data-testclass="links"

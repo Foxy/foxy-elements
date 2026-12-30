@@ -18,6 +18,12 @@
   "transaction_summary_plural": "{{first_item.name}} and {{ count_minus_one }} more",
   "twice_a_month": "Twice a month",
   "update": "Update",
+  "update-button": {
+    "label": "Update",
+    "label_busy": "Opening…",
+    "label_fail": "Couldn't open. Retry",
+    "label_blocked": "Pop-up blocked. Retry"
+  },
   "weekly": "Weekly",
   "weekly_plural": "Every {{count}} weeks",
   "yearly": "Yearly",

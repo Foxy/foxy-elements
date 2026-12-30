@@ -69,6 +69,7 @@ export class ReportForm extends Base<Data> {
     { value: 'customers', label: 'option_customers' },
     { value: 'customers_ltv', label: 'option_customers_ltv' },
     { value: 'transactions', label: 'option_transactions' },
+    { value: 'subscription_metrics', label: 'option_subscription_metrics' },
   ]);
 
   private readonly __datetimePreciseGetValue = () => {

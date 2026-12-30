@@ -1007,6 +1007,11 @@
       "daily": "日常的",
       "daily_plural": "每一个 {{count}} 天",
       "end_subscription": "结束订阅",
+      "end-subscription-button": {
+        "label": "结束订阅",
+        "label_busy": "正在開啟…",
+        "label_fail": "無法開啟，請重試"
+      },
       "frequency": "$t(customer.subscription-form.{{units}}, { \"count\": {{count}}, \"ns\": \"customer-portal\" })",
       "frequency_label": "频率",
       "item_plural": "项目",
@@ -1018,7 +1023,17 @@
       "transaction_plural": "交易",
       "twice_a_month": "每月两次",
       "update_billing": "更新帐单",
+      "update-billing-button": {
+        "label": "更新帐单",
+        "label_busy": "正在開啟…",
+        "label_fail": "無法開啟，請重試"
+      },
       "update_items": "编辑",
+      "update-items-button": {
+        "label": "编辑",
+        "label_busy": "正在開啟…",
+        "label_fail": "無法開啟，請重試"
+      },
       "undo_cancel": "审查",
       "undo_confirm": "丢弃",
       "undo_header": "未保存的更改",

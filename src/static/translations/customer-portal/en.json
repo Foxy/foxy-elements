@@ -1018,6 +1018,11 @@
       "daily": "Daily",
       "daily_plural": "Every {{count}} days",
       "end_subscription": "End subscription",
+      "end-subscription-button": {
+        "label": "End subscription",
+        "label_busy": "Opening…",
+        "label_fail": "Couldn't open. Retry"
+      },
       "frequency": "$t(customer.subscription-form.{{units}}, { \"count\": {{count}}, \"ns\": \"customer-portal\" })",
       "frequency_label": "Frequency",
       "item_plural": "Items",
@@ -1029,7 +1034,17 @@
       "transaction_plural": "Transactions",
       "twice_a_month": "Twice a month",
       "update_billing": "Update billing",
+      "update-billing-button": {
+        "label": "Update billing",
+        "label_busy": "Opening…",
+        "label_fail": "Couldn't open. Retry"
+      },
       "update_items": "Edit",
+      "update-items-button": {
+        "label": "Edit",
+        "label_busy": "Opening…",
+        "label_fail": "Couldn't open. Retry"
+      },
       "undo_cancel": "Review",
       "undo_confirm": "Discard",
       "undo_header": "Unsaved changes",

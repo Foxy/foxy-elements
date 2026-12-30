@@ -16,6 +16,7 @@ import {
   getGrantable,
   getRole,
   parseScope,
+  readPresetLevel,
   ROLES,
   serializeScope,
 } from '../../../../../utils/invitation-scope';
@@ -351,6 +352,9 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
     // `read`. See `mismatchedLevel` below for how that value stays displayable without being
     // treated as an unreachable grant.
     const offerable: Level[] = collection === 'stores' ? ['read', 'full'] : allLevels;
+
+    // `canGrantLevel` never allows `read` on a `WRITE_ONLY` collection and `parseScope` never
+    // reads one as `read`, so such a row only ever offers `none` and `full`.
     const available = offerable.filter(level => canGrantLevel(grantable, collection, level));
 
     // A row the granter can't grant at all is noise. It still shows when the invitation holds it.
@@ -602,7 +606,9 @@ export class InternalUserInvitationFormScopeControl extends InternalEditableCont
       this._value = 'store_full_access';
     } else {
       const selection = parseScope('');
-      COLLECTIONS.forEach(collection => (selection.levels[collection] = 'read'));
+      COLLECTIONS.forEach(collection => {
+        selection.levels[collection] = readPresetLevel(collection);
+      });
       this._value = serializeScope(selection);
     }
   }

@@ -176,6 +176,12 @@
         "click_to_copy": "Copy URL",
         "copying": "Copying...",
         "done": "Copied to clipboard"
+      },
+      "open": {
+        "label": "Open",
+        "label_busy": "Opening…",
+        "label_fail": "Couldn't open. Retry",
+        "label_blocked": "Pop-up blocked. Retry"
       }
     },
     "load-on-checkout": {
@@ -186,6 +192,12 @@
         "click_to_copy": "Copy URL",
         "copying": "Copying...",
         "done": "Copied to clipboard"
+      },
+      "open": {
+        "label": "Open",
+        "label_busy": "Opening…",
+        "label_fail": "Couldn't open. Retry",
+        "label_blocked": "Pop-up blocked. Retry"
       }
     },
     "cancel-at-end-of-billing-period": {
@@ -196,6 +208,12 @@
         "click_to_copy": "Copy URL",
         "copying": "Copying...",
         "done": "Copied to clipboard"
+      },
+      "open": {
+        "label": "Open",
+        "label_busy": "Opening…",
+        "label_fail": "Couldn't open. Retry",
+        "label_blocked": "Pop-up blocked. Retry"
       }
     },
     "cancel-next-day": {
@@ -206,6 +224,12 @@
         "click_to_copy": "Copy URL",
         "copying": "Copying...",
         "done": "Copied to clipboard"
+      },
+      "open": {
+        "label": "Open",
+        "label_busy": "Opening…",
+        "label_fail": "Couldn't open. Retry",
+        "label_blocked": "Pop-up blocked. Retry"
       }
     },
     "uoe_hint_text": "If you're making changes on behalf of the customer, you can use the Unified Order Entry password to log in as the customer on the checkout.",
