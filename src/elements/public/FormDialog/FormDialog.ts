@@ -194,4 +194,12 @@ export class FormDialog extends Dialog {
   async save(): Promise<void> {
     (this.renderRoot.querySelector('#form') as NucleonElement<never>).submit();
   }
+
+  /**
+   * While there is no resource yet, `save_create` is used for the Save button if it's translated
+   * (e.g. "Send" for something that is emailed on creation), and `save` otherwise.
+   */
+  protected get _saveTextOptions(): Record<string, string> {
+    return this.href ? {} : { context: 'create' };
+  }
 }

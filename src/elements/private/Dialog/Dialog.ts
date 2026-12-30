@@ -246,7 +246,13 @@ export abstract class Dialog extends Base {
                       class="ml-auto h-auto min-h-0 min-w-0 m-xs px-m"
                       @click=${this.save}
                     >
-                      <foxy-i18n ns=${this.ns} lang=${this.lang} key=${this.saveKey}></foxy-i18n>
+                      <foxy-i18n
+                        ns=${this.ns}
+                        lang=${this.lang}
+                        key=${this.saveKey}
+                        .options=${this._saveTextOptions}
+                      >
+                      </foxy-i18n>
                     </foxy-internal-button>
                   `
                 : html`<div></div>`}
@@ -329,6 +335,11 @@ export abstract class Dialog extends Base {
   private __followStoreTheme() {
     const dialogWindow = Dialog.dialogWindows.get(this);
     if (dialogWindow) shareStoreTheme(this, dialogWindow);
+  }
+
+  /** Translation options for the text of the Save button. */
+  protected get _saveTextOptions(): Record<string, string> {
+    return {};
   }
 
   private async __setOpenDialogs(newValue: Dialog[]) {
