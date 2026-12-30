@@ -12,6 +12,7 @@ import { css, registerStyles } from '@vaadin/vaadin-themable-mixin/register-styl
 
 import { DropdownChangeEvent } from './DropdownChangeEvent';
 import { Themeable } from '../../../mixins/themeable';
+import { shareStoreTheme } from '../../../utils/share-store-theme';
 
 registerStyles(
   'vaadin-list-box',
@@ -84,6 +85,7 @@ export class Dropdown extends LitElement {
         .disabled=${this.disabled}
         .renderer=${this.__renderItems.bind(this)}
         @change=${this.__handleChange}
+        @opened-changed=${this.__handleOpenedChanged}
       >
       </vaadin-select>
     `;
@@ -149,6 +151,12 @@ export class Dropdown extends LitElement {
     item.textContent = this.getText(text);
 
     return item;
+  }
+
+  // The menu opens at the end of the page, outside this element, so it can't inherit the theme.
+  private __handleOpenedChanged(evt: CustomEvent<{ value: boolean }>) {
+    const select = evt.currentTarget as HTMLElement & { _overlayElement?: HTMLElement };
+    if (evt.detail.value && select._overlayElement) shareStoreTheme(this, select._overlayElement);
   }
 
   private __handleChange(evt: CustomEvent) {

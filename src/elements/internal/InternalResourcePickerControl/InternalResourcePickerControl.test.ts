@@ -123,6 +123,29 @@ describe('InternalResourcePickerControl', () => {
     expect(new Control()).to.have.deep.property('item', null);
   });
 
+  it('has a reactive property "itemProps"', () => {
+    expect(Control).to.have.deep.nested.property('properties.itemProps', { attribute: false });
+    expect(new Control()).to.have.deep.property('itemProps', {});
+  });
+
+  it('passes itemProps to the picked item and to the items in the dialog', async () => {
+    const control = await fixture<Control>(html`
+      <foxy-internal-resource-picker-control
+        infer=""
+        first="https://demo.api/hapi/customers"
+        item="foxy-customer-card"
+        .itemProps=${{ 'data-foo': 'bar' }}
+      >
+      </foxy-internal-resource-picker-control>
+    `);
+
+    const item = control.renderRoot.querySelector('button foxy-customer-card')!;
+    expect(item).to.have.attribute('data-foo', 'bar');
+    const dialog = control.renderRoot.querySelector('foxy-form-dialog')!;
+    const props = (dialog as unknown as { props: Record<string, Record<string, unknown>> }).props;
+    expect(props['.selectionProps']['.itemProps']).to.deep.equal({ 'data-foo': 'bar' });
+  });
+
   it('has a reactive property "form"', () => {
     expect(Control).to.have.deep.nested.property('properties.form', {});
     expect(new Control()).to.have.deep.property('form', null);
@@ -259,6 +282,7 @@ describe('InternalResourcePickerControl', () => {
         '.filters': control.filters,
         '.first': control.first,
         '.item': control.item,
+        '.itemProps': control.itemProps,
       },
     });
 
@@ -595,6 +619,115 @@ describe('InternalResourcePickerControl', () => {
         'https://demo.api/hapi/customers/0'
       );
     });
+  });
+
+  it('passes the fields to search to the dialog form, which shows a search box for them', async () => {
+    const control = await fixture<Control>(html`
+      <foxy-internal-resource-picker-control .searchFields=${['name', 'path']}>
+      </foxy-internal-resource-picker-control>
+    `);
+    const dialog = control.renderRoot.querySelector('foxy-form-dialog') as FormDialog;
+    expect(dialog.props['.searchFields']).to.deep.equal(['name', 'path']);
+  });
+
+  it('narrows the dialog list to what is typed, in any of the fields to search', async () => {
+    const form = await fixture<Form>(html`
+      <foxy-internal-resource-picker-control-form
+        .searchFields=${['name', 'path']}
+        .selectionProps=${{
+          '.extendFilter': (params: URLSearchParams) => params.set('order', 'path asc'),
+        }}
+      >
+      </foxy-internal-resource-picker-control-form>
+    `);
+    const list = form.renderRoot.querySelector(
+      'foxy-internal-async-list-control'
+    ) as HTMLElement & {
+      extendFilter: (params: URLSearchParams) => void;
+    };
+    const query = () => {
+      const params = new URLSearchParams();
+      list.extendFilter(params);
+      return params.toString();
+    };
+    const search = form.renderRoot.querySelector<HTMLInputElement>('[data-testid="search"]')!;
+
+    expect(search).to.have.attribute('aria-label', 'search');
+    expect(query()).to.equal('order=path+asc');
+
+    // Typing waits for a pause; Enter doesn't.
+    search.value = 'sin*gle|';
+    search.dispatchEvent(new Event('input'));
+    await form.requestUpdate();
+    expect(query()).to.equal('order=path+asc');
+
+    await waitUntil(() => query() !== 'order=path+asc');
+    expect(new URLSearchParams(query()).get('name')).to.equal('*single*|path=*single*');
+
+    search.value = 'decaf';
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await form.requestUpdate();
+    expect(new URLSearchParams(query()).get('name')).to.equal('*decaf*|path=*decaf*');
+
+    search.value = '';
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await form.requestUpdate();
+    expect(query()).to.equal('order=path+asc');
+  });
+
+  it('shows no search box in the dialog without fields to search', async () => {
+    const form = await fixture<Form>(html`
+      <foxy-internal-resource-picker-control-form></foxy-internal-resource-picker-control-form>
+    `);
+    expect(form.renderRoot.querySelector('[data-testid="search"]')).to.not.exist;
+  });
+
+  it('puts helper text behind a (?) icon in summary item layout with "helper-text-as-tooltip"', async () => {
+    const control = await fixture<Control>(html`
+      <foxy-internal-resource-picker-control layout="summary-item" helper-text-as-tooltip>
+      </foxy-internal-resource-picker-control>
+    `);
+
+    control.helperText = 'Test helper text';
+    await control.requestUpdate();
+
+    const tooltip = control.renderRoot.querySelector('vcf-tooltip');
+    // The innermost one: the row around it holds the same text.
+    const below = Array.from(control.renderRoot.querySelectorAll('div')).find(
+      div => div.textContent?.trim() === 'Test helper text' && !div.querySelector('div')
+    );
+
+    expect(control).to.have.property('helperTextAsTooltip', true);
+    expect(control.renderRoot.querySelector('#help')).to.exist;
+    expect(tooltip).to.have.attribute('for', 'help');
+    expect(tooltip).to.include.text('Test helper text');
+    expect(below).to.have.attribute('hidden');
+
+    control.helperText = '';
+    await control.requestUpdate();
+    expect(control.renderRoot.querySelector('#help')).to.not.exist;
+  });
+
+  it('does not open the picker when clicking the (?) icon in summary-item layout', async () => {
+    const control = await fixture<Control>(html`
+      <foxy-internal-resource-picker-control layout="summary-item" helper-text-as-tooltip>
+      </foxy-internal-resource-picker-control>
+    `);
+
+    control.helperText = 'Test helper text';
+    await control.requestUpdate();
+
+    const button = control.renderRoot.querySelector('button')!;
+    const help = control.renderRoot.querySelector('#help')!;
+    const clickStub = stub(button, 'click');
+    const mockEvent = new MouseEvent('click', { bubbles: true });
+    Object.defineProperty(mockEvent, 'composedPath', { value: () => [help, control] });
+
+    // @ts-expect-error accessing protected member for testing purposes
+    control._handleHostClick(mockEvent);
+
+    expect(clickStub).to.not.have.been.called;
+    clickStub.restore();
   });
 
   it('clicks button when clicking outside BUTTON in summary-item layout', async () => {

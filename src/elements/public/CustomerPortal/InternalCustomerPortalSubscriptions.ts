@@ -1,6 +1,12 @@
 import { ConfigurableMixin, Renderer } from '../../../mixins/configurable';
 import { Graph, Rels } from '@foxy.io/sdk/customer';
-import { LitElement, PropertyDeclarations, TemplateResult, html } from 'lit-element';
+import {
+  CSSResultArray,
+  LitElement,
+  PropertyDeclarations,
+  TemplateResult,
+  html,
+} from 'lit-element';
 
 import { FormDialog } from '../FormDialog/FormDialog';
 import { FormRendererContext } from '../FormDialog/types';
@@ -13,6 +19,7 @@ import { TranslatableMixin } from '../../../mixins/translatable';
 import { classMap } from '../../../utils/class-map';
 import { ifDefined } from 'lit-html/directives/if-defined';
 import { InferrableMixin } from '../../../mixins/inferrable';
+import { cardStyles } from '../../../utils/lumo-part-styles';
 import { hasSubscriptionAccessLink } from '../../../utils/open-subscription-link';
 
 /**
@@ -29,6 +36,10 @@ const ACTION_BUTTON_STYLE = [
 const Base = TranslatableMixin(ConfigurableMixin(ThemeableMixin(InferrableMixin(LitElement))));
 
 export class InternalCustomerPortalSubscriptions extends Base {
+  static get styles(): CSSResultArray {
+    return [super.styles, cardStyles];
+  }
+
   static get properties(): PropertyDeclarations {
     return {
       ...super.properties,
@@ -233,7 +244,7 @@ export class InternalCustomerPortalSubscriptions extends Base {
     return html`
       <button
         class=${classMap({
-          'block w-full border border-contrast-10 p-m rounded-t-l rounded-b-l': true,
+          'block w-full p-m lumo-card': true,
           'focus-outline-none focus-border-primary': true,
           'hover-border-contrast-30': ctx.data !== null,
         })}

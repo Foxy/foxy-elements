@@ -57,6 +57,14 @@ describe('InternalEditableControl', () => {
     });
   });
 
+  it('has a reactive property "helperTextAsTooltip" (Boolean)', () => {
+    expect(new InternalEditableControl()).to.have.property('helperTextAsTooltip', false);
+    expect(InternalEditableControl).to.have.deep.nested.property('properties.helperTextAsTooltip', {
+      type: Boolean,
+      attribute: 'helper-text-as-tooltip',
+    });
+  });
+
   it('has a reactive property "property" (String)', () => {
     expect(InternalEditableControl).to.have.nested.property('properties.property.type', String);
   });

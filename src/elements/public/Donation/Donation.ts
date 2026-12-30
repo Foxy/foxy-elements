@@ -1,14 +1,17 @@
 import { ScopedElementsMap } from '@open-wc/scoped-elements';
 import '../../internal/InternalButton/index';
 import '@vaadin/vaadin-text-field/vaadin-text-area';
-import { PropertyDeclarations } from 'lit-element';
+import { CSSResultArray, PropertyDeclarations, css } from 'lit-element';
 import { html, TemplateResult } from 'lit-html';
 import { Translatable } from '../../../mixins/translatable';
+import { backdropStyles } from '../../../utils/lumo-part-styles';
 import { parseDuration } from '../../../utils/parse-duration';
 import { CheckboxChangeEvent, ChoiceChangeEvent, DropdownChangeEvent } from '../../private/events';
-import { Checkbox, Choice, Dropdown, ErrorScreen, Group, I18N } from '../../private/index';
+import { Checkbox, Choice, Dropdown, ErrorScreen, I18N } from '../../private/index';
 import { DonationChangeEvent } from './DonationChangeEvent';
 import { DonationSubmitEvent } from './DonationSubmitEvent';
+import { storeHost } from '../../storefront/lib/catalog';
+import { StoreThemeFollower } from '../../storefront/lib/StoreThemeFollower';
 
 declare global {
   interface Window {
@@ -41,6 +44,26 @@ interface DonationEventsMap {
  */
 export class Donation extends Translatable {
   /** @readonly */
+  public static get styles(): CSSResultArray {
+    return [
+      super.styles,
+      backdropStyles,
+      // As a Lumo field labels itself, so the amounts' label matches the comment's and the cause's.
+      css`
+        .amount-label {
+          margin: 0;
+          padding-bottom: 0.5em;
+          color: var(--lumo-secondary-text-color);
+          font-family: var(--lumo-font-family);
+          font-size: var(--lumo-font-size-s);
+          font-weight: 500;
+          line-height: 1;
+        }
+      `,
+    ];
+  }
+
+  /** @readonly */
   public static get scopedElements(): ScopedElementsMap {
     return {
       'vaadin-text-area': customElements.get('vaadin-text-area'),
@@ -50,7 +73,6 @@ export class Donation extends Translatable {
       'x-dropdown': Dropdown,
       'x-checkbox': Checkbox,
       'x-choice': Choice,
-      'x-group': Group,
       'x-i18n': I18N,
     };
   }
@@ -72,6 +94,7 @@ export class Donation extends Translatable {
       anonymous: { reflect: true, type: Boolean },
       image: { type: String },
       store: { type: String },
+      storeTheme: { type: Boolean, attribute: 'store-theme', noAccessor: true },
       name: { type: String },
       code: { type: String },
       url: { type: String },
@@ -113,6 +136,18 @@ export class Donation extends Translatable {
    * **Example:** `"foxy-demo"`
    */
   public store: null | string = null;
+
+  /**
+   * When set, the form loads the store's theme and applies it to the page,
+   * the same theme the storefront elements apply with this attribute.
+   */
+  public get storeTheme(): boolean {
+    return this.hasAttribute('store-theme');
+  }
+
+  public set storeTheme(value: boolean) {
+    this.toggleAttribute('store-theme', !!value);
+  }
 
   /**
    * **Required** product name for this donation. This will show up in the cart when this form is submitted.
@@ -269,7 +304,7 @@ export class Donation extends Translatable {
       `;
     }
 
-    const domain = this.store.includes('.') ? this.store : `${this.store}.foxycart.com`;
+    const domain = storeHost(this.store);
 
     return html`
       <form
@@ -287,8 +322,14 @@ export class Donation extends Translatable {
       <section>
         ${this.amounts && this.amounts.length > 0
           ? html`
-              <x-group frame>
-                <x-i18n ns=${this.ns} lang=${this.lang} key="amount" slot="header"></x-i18n>
+              <h3 class="amount-label" id="amount-label" data-testid="amount-label">
+                <x-i18n ns=${this.ns} lang=${this.lang} key="amount"></x-i18n>
+              </h3>
+              <div
+                class="rounded bg-panel overflow-hidden"
+                role="group"
+                aria-labelledby="amount-label"
+              >
                 <x-choice
                   ?custom=${!!this.custom?.includes('amount')}
                   .getText=${(v: string) => this.__translateAmount(parseFloat(v))}
@@ -299,13 +340,14 @@ export class Donation extends Translatable {
                   min="1"
                   ns=${this.ns}
                   data-testid="amount"
+                  style="--x-choice-label-color: var(--lumo-price-text-color, var(--lumo-body-text-color, hsla(214, 40%, 16%, 0.94)))"
                   @change=${(evt: ChoiceChangeEvent) => {
                     const value = parseFloat(evt.detail as string);
                     this.amount = isNaN(value) ? /* istanbul ignore next */ 1 : value;
                   }}
                 >
                 </x-choice>
-              </x-group>
+              </div>
 
               <slot name="amount" class="block my-m"></slot>
             `
@@ -410,8 +452,16 @@ export class Donation extends Translatable {
     `;
   }
 
+  private __themeFollower = new StoreThemeFollower(this);
+
+  attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
+    super.attributeChangedCallback(name, oldValue, value);
+    if (name === 'store-theme') this.__themeFollower.update(this.store, this.storeTheme);
+  }
+
   connectedCallback(): void {
     super.connectedCallback();
+    this.__themeFollower.update(this.store, this.storeTheme);
     if (!window.FC?.settings?.session_id && this.__fcSessionPollInterval === null) {
       this.__fcSessionPollInterval = window.setInterval(() => {
         if (window.FC?.settings?.session_id) {
@@ -425,9 +475,11 @@ export class Donation extends Translatable {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     clearInterval(this.__fcSessionPollInterval ?? void 0);
+    this.__themeFollower.stop();
   }
 
-  public updated(): void {
+  public updated(changedProperties?: Map<PropertyKey, unknown>): void {
+    if (changedProperties?.has('store')) this.__themeFollower.update(this.store, this.storeTheme);
     this.dispatchEvent(new DonationChangeEvent(this.__data));
   }
 

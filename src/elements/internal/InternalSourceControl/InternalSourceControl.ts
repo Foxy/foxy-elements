@@ -7,6 +7,10 @@ import { repeat } from 'lit-html/directives/repeat';
 /**
  * Internal control displaying editable source code.
  *
+ * With `layout="summary-item"`, it is a row of a summary control: the label
+ * on its own line, the editor the full width of the row, and the helper text
+ * under it.
+ *
  * @since 1.23.0
  * @element foxy-internal-source-control
  */
@@ -14,6 +18,7 @@ export class InternalSourceControl extends InternalEditableControl {
   static get properties(): PropertyDeclarations {
     return {
       ...super.properties,
+      layout: {},
       __isErrorVisible: { attribute: false },
       __hovered: { attribute: false },
       __focused: { attribute: false },
@@ -43,6 +48,8 @@ export class InternalSourceControl extends InternalEditableControl {
     ];
   }
 
+  layout: 'summary-item' | null = null;
+
   private __isErrorVisible = false;
 
   private __hovered = false;
@@ -50,6 +57,7 @@ export class InternalSourceControl extends InternalEditableControl {
   private __focused = false;
 
   renderControl(): TemplateResult {
+    const isSummaryItem = this.layout === 'summary-item';
     let lineNumbersClass: string;
     let containerClass: string;
     let textAreaClass: string;
@@ -86,19 +94,25 @@ export class InternalSourceControl extends InternalEditableControl {
 
     return html`
       <label
-        class="block h-full"
+        class="block ${isSummaryItem ? '' : 'h-full'}"
         @mouseenter=${() => (this.__hovered = true)}
         @mouseleave=${() => (this.__hovered = false)}
       >
-        <div class="mb-s leading-s" ?hidden=${!this.label && !this.helperText}>
-          <div class="transition-colors text-l font-medium" part="label">${this.label}</div>
-          <div class="transition-colors text-s text-secondary" part="helper-text">
-            ${this.helperText}
-          </div>
-        </div>
+        ${isSummaryItem
+          ? html`<div class="mb-s leading-xs text-m text-body" part="label" ?hidden=${!this.label}>
+              ${this.label}
+            </div>`
+          : html`<div class="mb-s leading-s" ?hidden=${!this.label && !this.helperText}>
+              <div class="transition-colors text-l font-medium" part="label">${this.label}</div>
+              <div class="transition-colors text-s text-secondary" part="helper-text">
+                ${this.helperText}
+              </div>
+            </div>`}
 
         <div
-          class="max-h-16em h-full transition-colors flex-1 flex bg-base rounded overflow-auto border ${containerClass}"
+          class="max-h-16em ${isSummaryItem
+            ? ''
+            : 'h-full'} transition-colors flex-1 flex bg-base rounded overflow-auto border ${containerClass}"
           part="editor"
         >
           <div
@@ -136,8 +150,19 @@ export class InternalSourceControl extends InternalEditableControl {
           </textarea>
         </div>
 
+        ${isSummaryItem
+          ? html`<p
+              class="mt-xs text-xs leading-xs text-secondary"
+              part="helper-text"
+              style="max-width: 32rem"
+              ?hidden=${!this.helperText}
+            >
+              ${this.helperText}
+            </p>`
+          : ''}
+
         <div
-          class="mt-s text-s leading-xs text-error"
+          class="mt-s ${isSummaryItem ? 'text-xs' : 'text-s'} leading-xs text-error"
           ?hidden=${!this.__isErrorVisible || !this._errorMessage || this.disabled || this.readonly}
         >
           ${this._errorMessage}

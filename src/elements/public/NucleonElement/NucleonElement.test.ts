@@ -1,6 +1,7 @@
 import type { FetchEvent } from './FetchEvent';
 
 import { expect, fixture, waitUntil } from '@open-wc/testing';
+import { API } from './API';
 import { NucleonElement } from './NucleonElement';
 import { generateTests } from './generateTests';
 import { createRouter } from '../../../server/hapi';
@@ -8,6 +9,21 @@ import { html } from 'lit-html';
 import { spy } from 'sinon';
 
 customElements.define('foxy-nucleon-test', NucleonElement);
+
+const constructedClients: unknown[] = [];
+
+class RecordingAPI extends API {
+  constructor(target: EventTarget) {
+    super(target);
+    constructedClients.push(this);
+  }
+}
+
+class RecordingNucleonElement extends NucleonElement<any> {
+  static readonly API = RecordingAPI;
+}
+
+customElements.define('foxy-nucleon-recording-test', RecordingNucleonElement);
 
 describe('NucleonElement', () => {
   generateTests({
@@ -227,6 +243,64 @@ describe('NucleonElement', () => {
     expect(element).to.have.deep.nested.property('form.subscriptions.allowFrequencyModification', [
       { jsonataQuery: '*', values: ['1w'] },
     ]);
+  });
+
+  describe('API class', () => {
+    const answerOwnRequests = (element: HTMLElement) => {
+      element.addEventListener('fetch', (evt: Event) => {
+        const event = evt as FetchEvent;
+        if (event.composedPath()[0] !== element) return;
+        event.respondWith(
+          Promise.resolve(
+            new Response(JSON.stringify({ _links: { self: { href: event.request.url } } }))
+          )
+        );
+      });
+    };
+
+    beforeEach(() => {
+      constructedClients.length = 0;
+    });
+
+    it('uses the API class its constructor names for its own requests', async () => {
+      const element = await fixture<RecordingNucleonElement>(
+        html`<foxy-nucleon-recording-test></foxy-nucleon-recording-test>`
+      );
+
+      answerOwnRequests(element);
+      constructedClients.length = 0;
+      element.href = 'https://demo.api/hapi/customers/0';
+      await waitUntil(() => element.in({ idle: 'snapshot' }), undefined, { timeout: 5000 });
+
+      expect(constructedClients.length).to.be.at.least(1);
+    });
+
+    it('uses the API class its constructor names for requests it forwards for children', async () => {
+      const parent = await fixture<RecordingNucleonElement>(
+        html`
+          <foxy-nucleon-recording-test>
+            <foxy-nucleon-test></foxy-nucleon-test>
+          </foxy-nucleon-recording-test>
+        `
+      );
+
+      const child = parent.firstElementChild as NucleonElement<any>;
+      answerOwnRequests(parent);
+      constructedClients.length = 0;
+      child.href = 'https://demo.api/hapi/customers/0';
+      await waitUntil(() => child.in({ idle: 'snapshot' }), undefined, { timeout: 5000 });
+
+      expect(constructedClients.length).to.be.at.least(1);
+    });
+
+    it('uses the default API class on a plain NucleonElement', async () => {
+      const element = await fixture<NucleonElement<any>>(
+        html`<foxy-nucleon-test></foxy-nucleon-test>`
+      );
+
+      expect(NucleonElement.API).to.equal(API);
+      expect(element.constructor).to.have.property('API', API);
+    });
   });
 
   it('calls .reportValidity() on submit() by default', () => {

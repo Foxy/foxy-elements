@@ -1,0 +1,10 @@
+{
+  "units": "{{count}} unit",
+  "units_plural": "{{count}} units",
+  "units_none": "No units",
+  "spinner": {
+    "loading_busy": "Loading",
+    "loading_empty": "No data",
+    "loading_error": "Unknown error"
+  }
+}

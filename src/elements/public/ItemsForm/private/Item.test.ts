@@ -397,3 +397,54 @@ async function expectSelectorToExist(
     expect(elementWithOut.querySelector(selector)).not.to.exist;
   }
 }
+
+describe('Item part tokens', () => {
+  const core = [
+    '--lumo-body-text-color: rgb(40, 40, 40)',
+    '--lumo-secondary-text-color: rgb(90, 90, 90)',
+  ].join(';');
+
+  async function render(tokens = '') {
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div style="${core}; ${tokens}">
+        <test-item name="p1" quantity="2" price="10" currency="usd">
+          <test-item name="p2" quantity="1" price="10" data-bundled></test-item>
+        </test-item>
+      </div>
+    `);
+
+    const item = wrapper.querySelector('test-item') as Item;
+    const child = item.querySelector('test-item') as Item;
+    await Promise.all([item.updateComplete, child.updateComplete]);
+    return { item: item.shadowRoot!, child: child.shadowRoot! };
+  }
+
+  const color = (root: ParentNode, selector: string) =>
+    getComputedStyle(root.querySelector(selector)!).color;
+
+  const cases = [
+    {
+      token: '--lumo-description-text-color',
+      selector: '.item-description',
+      initial: 'rgb(90, 90, 90)',
+    },
+    {
+      token: '--lumo-description-text-color',
+      selector: '.child-description',
+      initial: 'rgb(90, 90, 90)',
+      child: true,
+    },
+    { token: '--lumo-price-text-color', selector: '.price', initial: 'rgb(40, 40, 40)' },
+    { token: '--lumo-price-text-color', selector: '.price-total', initial: 'rgb(90, 90, 90)' },
+  ];
+
+  for (const { token, selector, initial, child } of cases) {
+    it(`${token} colors ${selector}, ${initial} by default`, async () => {
+      const key = child ? 'child' : 'item';
+      expect(color((await render())[key], selector)).to.equal(initial);
+      expect(color((await render(`${token}: rgb(1, 2, 3)`))[key], selector)).to.equal(
+        'rgb(1, 2, 3)'
+      );
+    });
+  }
+});

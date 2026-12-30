@@ -420,4 +420,17 @@ describe('CustomerApi', () => {
     expect(resolveCallback).to.have.been.calledWith(new Response(null, { status: 500 }));
     apiFetchMethod.restore();
   });
+
+  it('waits for a usable base when given one that is not a URL', async () => {
+    const element = await fixture<CustomerApi>(html`
+      <foxy-customer-api base="null"></foxy-customer-api>
+    `);
+
+    expect(element).to.have.deep.nested.property('api.base', new URL('about:blank'));
+    element.base = 'https://foxy.io/s/customer/';
+    expect(element).to.have.deep.nested.property(
+      'api.base',
+      new URL('https://foxy.io/s/customer/')
+    );
+  });
 });

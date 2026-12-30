@@ -159,3 +159,66 @@ describe('InternalCustomerPortalTransactions', () => {
     });
   });
 });
+
+describe('InternalCustomerPortalTransactions part tokens', () => {
+  const cardCases = [
+    {
+      token: '--lumo-card-border',
+      value: '3px dashed rgb(1, 2, 3)',
+      prop: 'borderTopWidth',
+      initial: '1px',
+      expected: '3px',
+    },
+    {
+      token: '--lumo-card-border',
+      value: '3px dashed rgb(1, 2, 3)',
+      prop: 'borderTopStyle',
+      initial: 'solid',
+      expected: 'dashed',
+    },
+    {
+      token: '--lumo-card-border-radius',
+      value: '5px',
+      prop: 'borderTopLeftRadius',
+      initial: '12px',
+      expected: '5px',
+    },
+    {
+      token: '--lumo-card-background',
+      value: 'rgb(4, 5, 6)',
+      prop: 'backgroundColor',
+      initial: 'rgba(0, 0, 0, 0)',
+      expected: 'rgb(4, 5, 6)',
+    },
+    {
+      token: '--lumo-card-box-shadow',
+      value: 'rgb(7, 8, 9) 0px 2px 4px 0px',
+      prop: 'boxShadow',
+      initial: 'none',
+      expected: 'rgb(7, 8, 9) 0px 2px 4px 0px',
+    },
+  ] as const;
+
+  const cardCore = '--lumo-contrast-10pct: rgb(10, 10, 10); --lumo-border-radius-l: 12px';
+
+  async function renderBox(tokens = '') {
+    const customer = await getTestData('./hapi/customers/0');
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div style="${cardCore}; ${tokens}">
+        <foxy-internal-customer-portal-transactions .customer=${customer}>
+        </foxy-internal-customer-portal-transactions>
+      </div>
+    `);
+
+    const view = wrapper.firstElementChild!;
+    const transactions = (await getByTestId(view, 'transactions'))!;
+    return getComputedStyle((await getByTag(transactions, 'foxy-collection-pages'))!);
+  }
+
+  for (const { token, value, prop, initial, expected } of cardCases) {
+    it(`${token} sets ${prop} of the transactions box, ${initial} by default`, async () => {
+      expect((await renderBox())[prop]).to.equal(initial);
+      expect((await renderBox(`${token}: ${value}`))[prop]).to.equal(expected);
+    });
+  }
+});

@@ -4,7 +4,7 @@ import i18next, { StringMap, TOptions } from 'i18next';
 import { FetchEvent } from '../NucleonElement/FetchEvent';
 import { Gateways } from './types';
 import { TranslatableMixin } from '../../../mixins/translatable';
-import { backend } from './backend';
+import { backend, fallback } from './backend';
 import { format } from './format/index';
 import { InferrableMixin } from '../../../mixins/inferrable';
 
@@ -22,6 +22,21 @@ export class I18n extends TranslatableMixin(InferrableMixin(LitElement), '') {
 
   /** Shared [i18next](https://www.i18next.com) instance for all I18n elements. */
   static readonly i18next = i18next.createInstance().use(backend);
+
+  /**
+   * Folder URL a translation file is loaded from when no `fetch` handler (for example one
+   * set with `I18n.onResourceFetch`) answers its request: `${translationsBase}${ns}/${lang}.json`.
+   * The CDN build sets it to the `translations/` folder beside its scripts, for example
+   * `https://cdn.example.com/elements/translations/`, unless the page set it first.
+   * Unset by default in the npm build, and then such a request fails.
+   */
+  static get translationsBase(): string | null {
+    return fallback.base;
+  }
+
+  static set translationsBase(value: string | null) {
+    fallback.base = value;
+  }
 
   /**
    * Registers a joint event listener for all i18next events that indicate

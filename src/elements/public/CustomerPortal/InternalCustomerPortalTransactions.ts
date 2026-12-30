@@ -1,4 +1,10 @@
-import { LitElement, PropertyDeclarations, TemplateResult, html } from 'lit-element';
+import {
+  CSSResultArray,
+  LitElement,
+  PropertyDeclarations,
+  TemplateResult,
+  html,
+} from 'lit-element';
 
 import { ConfigurableMixin } from '../../../mixins/configurable';
 import { Graph } from '@foxy.io/sdk/customer';
@@ -7,11 +13,16 @@ import { ThemeableMixin } from '../../../mixins/themeable';
 import { TranslatableMixin } from '../../../mixins/translatable';
 import { InferrableMixin } from '../../../mixins/inferrable';
 import { TransactionsTable } from '../TransactionsTable/TransactionsTable';
+import { cardStyles } from '../../../utils/lumo-part-styles';
 
 const NS = 'customer-portal';
 const Base = ConfigurableMixin(ThemeableMixin(TranslatableMixin(InferrableMixin(LitElement), NS)));
 
 export class InternalCustomerPortalTransactions extends Base {
+  static get styles(): CSSResultArray {
+    return [super.styles, cardStyles];
+  }
+
   static get properties(): PropertyDeclarations {
     return {
       ...super.properties,
@@ -62,7 +73,7 @@ export class InternalCustomerPortalTransactions extends Base {
           spinner="foxy-spinner"
           group=${this.group}
           first=${first}
-          class="block divide-y divide-contrast-10 px-m border border-contrast-10 rounded-t-l rounded-b-l"
+          class="block divide-y divide-contrast-10 px-m lumo-card"
           page="foxy-transactions-table"
           lang=${this.lang}
           ns=${this.ns}

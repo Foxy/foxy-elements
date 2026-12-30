@@ -28,6 +28,7 @@ export const COLLECTIONS = [
   'integrations',
   'item_categories',
   'payment_settings',
+  'products',
   'reporting',
   'shipping_integrations',
   'shipping_settings',

@@ -17,6 +17,15 @@ window.customElements.whenDefined('foxy-i18n').then(() => {
 
 const router = createRouter();
 
+// Elements send a few requests with plain fetch, such as an image upload's form post to
+// storage. Those to the mock API go to the mock server too.
+const originalFetch = window.fetch.bind(window);
+window.fetch = (input, init) => {
+  const request = new Request(input, init);
+  if (!request.url.startsWith('https://demo.api/')) return originalFetch(input, init);
+  return router.handleRequest(request)?.handlerPromise ?? originalFetch(input, init);
+};
+
 addEventListener('fetch', async evt => {
   if (evt instanceof FetchEvent && !evt.defaultPrevented) {
     evt.preventDefault();

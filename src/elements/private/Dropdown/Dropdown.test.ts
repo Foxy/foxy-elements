@@ -244,3 +244,50 @@ describe('Dropdown', () => {
     it('yes', () => model.testCoverage());
   });
 });
+
+describe('Dropdown store theme', () => {
+  async function openMenu(markup: string) {
+    const holder = await fixture<HTMLDivElement>(markup);
+    const dropdown = holder.querySelector('x-dropdown') as Dropdown;
+    dropdown.items = ['once', '1m'];
+    await dropdown.updateComplete;
+    const select = getSelect(dropdown) as unknown as {
+      opened: boolean;
+      _overlayElement: HTMLElement;
+    };
+    select.opened = true;
+    await new Promise(resolve => setTimeout(resolve, 50));
+    const overlay = select._overlayElement;
+    select.opened = false;
+    return overlay;
+  }
+
+  it('gives its menu the store theme of the element that holds it', async () => {
+    const overlay = await openMenu(`
+      <div store-theme style="--lumo-base-color: rgb(18, 52, 86); color: rgb(1, 2, 3)">
+        <x-dropdown></x-dropdown>
+      </div>
+    `);
+
+    expect(overlay).to.have.attribute('store-theme');
+    expect(overlay.style.getPropertyValue('--lumo-base-color').trim()).to.equal('rgb(18, 52, 86)');
+    expect(overlay.style.getPropertyValue('color')).to.equal('');
+  });
+
+  it("keeps the menu's own variables", async () => {
+    const overlay = await openMenu(`
+      <div store-theme style="--lumo-base-color: rgb(18, 52, 86)"><x-dropdown></x-dropdown></div>
+    `);
+
+    expect(overlay.style.getPropertyValue('--vaadin-select-text-field-width')).not.to.equal('');
+  });
+
+  it('keeps its menu plain when nothing around it has the store theme', async () => {
+    const overlay = await openMenu(`
+      <div style="--lumo-base-color: rgb(18, 52, 86)"><x-dropdown></x-dropdown></div>
+    `);
+
+    expect(overlay).not.to.have.attribute('store-theme');
+    expect(overlay.style.getPropertyValue('--lumo-base-color')).to.equal('');
+  });
+});

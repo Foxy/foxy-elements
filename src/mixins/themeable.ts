@@ -11,6 +11,7 @@ import { registerStyles } from '@vaadin/vaadin-themable-mixin/register-styles';
 import '../utils/composed-vaadin-input';
 
 import '@vaadin/vaadin-lumo-styles/color.js';
+import './lumoPartStyles';
 
 type Base = Constructor<LitElement> & { styles?: CSSResult | CSSResultArray | CSSStyleSheet };
 
@@ -45,6 +46,26 @@ export const ThemeableMixin = <TBase extends Base>(
 
           details > summary {
             list-style: none;
+          }
+
+          /* The browser's clear button in search boxes, drawn as the text control's clear icon. */
+          input[type='search']::-webkit-search-cancel-button {
+            -webkit-appearance: none;
+            appearance: none;
+            flex-shrink: 0;
+            width: 1.25em;
+            height: 1.25em;
+            margin-left: var(--lumo-space-xs);
+            cursor: pointer;
+            background-color: var(--lumo-tertiary-text-color);
+            --_clear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z'/%3E%3C/svg%3E");
+            -webkit-mask: var(--_clear) center / contain no-repeat;
+            mask: var(--_clear) center / contain no-repeat;
+            transition: background-color 0.15s;
+          }
+
+          input[type='search']::-webkit-search-cancel-button:hover {
+            background-color: var(--lumo-body-text-color);
           }
 
           vaadin-select {

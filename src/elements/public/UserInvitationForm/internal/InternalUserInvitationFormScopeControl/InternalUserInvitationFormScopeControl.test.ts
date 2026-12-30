@@ -340,12 +340,12 @@ describe('custom matrix', () => {
     const element = await control('store_full_access', '');
     await selectCustom(element);
 
-    expect(rows(element)).to.have.lengthOf(21);
+    expect(rows(element)).to.have.lengthOf(22);
   });
 
   it('renders rows for a scope that is already custom', async () => {
     const element = await control('store_full_access', 'customers_read');
-    expect(rows(element)).to.have.lengthOf(21);
+    expect(rows(element)).to.have.lengthOf(22);
   });
 
   it('offers only grantable levels per row', async () => {
@@ -571,7 +571,7 @@ describe('custom matrix', () => {
       .join(' ');
 
     const element = await control('store_full_access', scopeMinusOne);
-    expect(rows(element)).to.have.lengthOf(21);
+    expect(rows(element)).to.have.lengthOf(22);
 
     let currentScope: unknown = scopeMinusOne;
     element.getValue = () => currentScope;
@@ -582,7 +582,7 @@ describe('custom matrix', () => {
     await element.requestUpdate();
 
     expect(currentScope).to.equal(allReads);
-    expect(rows(element)).to.have.lengthOf(21);
+    expect(rows(element)).to.have.lengthOf(22);
   });
 
   it('gives each row a real label naming its collection, associated with its select', async () => {

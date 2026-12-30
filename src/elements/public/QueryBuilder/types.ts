@@ -25,6 +25,8 @@ export type Option = {
   group?: { name: string; layout?: string };
   label: string;
   list?: ({ value: string } & ({ label: string } | { rawLabel: string }))[];
+  /** Whether a list option offers Not equal. On by default. */
+  negatable?: boolean;
   path: string;
   type: Type;
   min?: number | string;

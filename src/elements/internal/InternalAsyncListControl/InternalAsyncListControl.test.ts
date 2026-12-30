@@ -145,6 +145,21 @@ describe('InternalAsyncListControl', () => {
     });
   });
 
+  it('has a reactive property "createHandler"', () => {
+    expect(new Control()).to.have.property('createHandler', null);
+    expect(Control).to.have.deep.nested.property('properties.createHandler', {
+      attribute: false,
+    });
+  });
+
+  it('has a reactive property "createIcon"', () => {
+    expect(new Control()).to.have.property('createIcon', false);
+    expect(Control).to.have.deep.nested.property('properties.createIcon', {
+      type: Boolean,
+      attribute: 'create-icon',
+    });
+  });
+
   it('has a reactive property "createPageHref"', () => {
     expect(new Control()).to.have.property('createPageHref', null);
     expect(Control).to.have.deep.nested.property('properties.createPageHref', {
@@ -1024,6 +1039,33 @@ describe('InternalAsyncListControl', () => {
       expect(dialogShowMethod).to.have.been.called;
       expect(dialog).to.have.property('header', 'header_create');
       expect(dialog).to.have.property('href', '');
+
+      // A plus after the words only when asked for.
+      expect(button.querySelector('[data-testid="create-icon"]')).to.not.exist;
+      control.createIcon = true;
+      await control.requestUpdate();
+      const icon = button.querySelector('[data-testid="create-icon"]');
+      expect(icon).to.exist;
+      expect(button.lastElementChild, 'after the words').to.equal(icon);
+    });
+
+    it(`hands the Create button to .createHandler instead of opening the dialog in ${layoutLabel} layout`, async () => {
+      const control = await fixture<Control>(html`
+        <foxy-internal-async-list-control layout=${ifDefined(layout)}>
+        </foxy-internal-async-list-control>
+      `);
+
+      control.item = 'foxy-attribute-card';
+      const handler = stub();
+      control.createHandler = handler;
+
+      const label = (await getByKey(control, 'create_button_text'))!;
+      const button = label.closest('foxy-internal-button')!;
+
+      button.click();
+
+      expect(handler).to.have.been.calledOnceWithExactly(button);
+      expect(await getByTag(control, 'foxy-form-dialog')).to.not.exist;
     });
 
     it(`renders Create link when .createPageHref is defined in ${layoutLabel} layout`, async () => {
@@ -1107,6 +1149,37 @@ describe('InternalAsyncListControl', () => {
         html`<x-test-control-with-error-message></x-test-control-with-error-message>`
       );
       expect(control.renderRoot).to.include.text('Test error message');
+    });
+
+    it(`renders actions on rows that open nothing in ${layoutLabel} layout`, async () => {
+      const router = createRouter();
+      const control = await fixture<Control>(html`
+        <foxy-internal-async-list-control
+          layout=${ifDefined(layout)}
+          first="https://demo.api/hapi/transactions"
+          limit="1"
+          hide-delete-button
+          @fetch=${(evt: FetchEvent) => router.handleEvent(evt)}
+        >
+        </foxy-internal-async-list-control>
+      `);
+
+      await waitUntil(
+        () => !!control.renderRoot.querySelector<CollectionPage<any>>('foxy-collection-page')?.data
+      );
+
+      expect(await getByTestClass<InternalButton>(control, 'action')).to.be.empty;
+
+      control.actions = [{ text: 'action_1', theme: 'primary', state: 'idle', onClick: stub() }];
+      await control.requestUpdate();
+      const actions = await getByTestClass<InternalButton>(control, 'action');
+
+      expect(actions).to.have.length(1);
+      expect(actions[0].closest('foxy-swipe-actions')).to.exist;
+      expect(actions[0].closest('foxy-swipe-actions')!.querySelector('button')).to.not.exist;
+
+      actions[0].click();
+      expect(control.actions[0].onClick).to.have.been.calledOnce;
     });
 
     it(`renders actions if configured in ${layoutLabel} layout`, async () => {
@@ -1507,6 +1580,7 @@ describe('InternalAsyncListControl', () => {
       );
 
       expect(item).to.have.property('localName', 'vaadin-checkbox');
+      expect(item).to.have.class('bg-contrast-5');
       expect(item).to.not.have.attribute('checked');
 
       const card = item.querySelector('foxy-attribute-card')!;

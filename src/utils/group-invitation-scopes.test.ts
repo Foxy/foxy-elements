@@ -134,8 +134,8 @@ describe('groupInvitationScopes', () => {
 });
 
 describe('exported collection lists', () => {
-  it('exports the 21 collections an invitation may grant', () => {
-    expect(COLLECTIONS).to.have.lengthOf(21);
+  it('exports the 22 collections an invitation may grant', () => {
+    expect(COLLECTIONS).to.have.lengthOf(22);
     expect(COLLECTIONS).to.include('transactions');
     expect(COLLECTIONS).to.include('user_invitations');
     expect(COLLECTIONS).to.include('reporting');

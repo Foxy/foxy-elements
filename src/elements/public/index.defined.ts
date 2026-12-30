@@ -1,6 +1,15 @@
 export { AccessRecoveryForm } from './AccessRecoveryForm/index';
 export { AddressCard } from './AddressCard/index';
 export { AddressForm } from './AddressForm/index';
+export { AdminProductCard } from './AdminProductCard/index';
+export { AdminProductCollectionCard } from './AdminProductCollectionCard/index';
+export { AdminProductCollectionForm } from './AdminProductCollectionForm/index';
+export { AdminProductForm } from './AdminProductForm/index';
+export { AdminProductLogCard } from './AdminProductLogCard/index';
+export { AdminProductStockRuleCard } from './AdminProductStockRuleCard/index';
+export { AdminProductStockRuleForm } from './AdminProductStockRuleForm/index';
+export { AdminProductTagCard } from './AdminProductTagCard/index';
+export { AdminProductTagForm } from './AdminProductTagForm/index';
 export { AdminSubscriptionCard } from './AdminSubscriptionCard/index';
 export { AdminSubscriptionForm } from './AdminSubscriptionForm/index';
 export { AdminTransactionCard } from './AdminTransactionCard/index';
