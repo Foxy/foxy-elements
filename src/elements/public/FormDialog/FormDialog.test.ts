@@ -14,6 +14,7 @@ import { html } from 'lit-html';
 import isEqual from 'lodash-es/isEqual';
 import { stub } from 'sinon';
 import { createRouter } from '../../../server';
+import { I18n } from '../I18n/I18n';
 import { InternalConfirmDialog } from '../../internal/InternalConfirmDialog';
 
 describe('FormDialog', () => {
@@ -326,5 +327,51 @@ describe('FormDialog', () => {
     const updateEvent = oneEvent(dialog, 'update');
     formElement.dispatchEvent(new UpdateEvent());
     expect(await updateEvent).to.be.instanceOf(UpdateEvent);
+  });
+
+  describe('save button text', () => {
+    const ns = 'form-dialog-save-text-test';
+    const href = 'https://demo.api/hapi/attributes/0';
+
+    const getSaveText = async (dialog: FormDialog) => {
+      await dialog.requestUpdate();
+      const button = dialog.renderRoot.querySelector('[data-testid="save-button"]');
+      const label = button?.querySelector('foxy-i18n') as I18n;
+      await label.requestUpdate();
+      return label.renderRoot.textContent?.trim();
+    };
+
+    // An empty form keeps `editable` as set here: there are no update events to change it.
+    const openDialog = async (href: string) => {
+      const dialog = await fixture<FormDialog>(html`
+        <foxy-form-dialog lang="en" href=${href} ns=${ns} editable .form=${() => html``}>
+        </foxy-form-dialog>
+      `);
+
+      await dialog.show();
+      return dialog;
+    };
+
+    afterEach(() => I18n.i18next.removeResourceBundle('en', ns));
+
+    it('uses save_create only until the resource exists', async () => {
+      I18n.i18next.addResourceBundle('en', ns, { save: 'Save', save_create: 'Send' });
+
+      const dialog = await openDialog('');
+      expect(await getSaveText(dialog)).to.equal('Send');
+
+      dialog.href = href;
+      expect(await getSaveText(dialog)).to.equal('Save');
+    });
+
+    it('uses save for an existing resource', async () => {
+      I18n.i18next.addResourceBundle('en', ns, { save: 'Save', save_create: 'Send' });
+      expect(await getSaveText(await openDialog(href))).to.equal('Save');
+    });
+
+    it('falls back to save for a new resource when save_create is not translated', async () => {
+      I18n.i18next.addResourceBundle('en', ns, { save: 'Save' });
+      expect(await getSaveText(await openDialog(''))).to.equal('Save');
+    });
   });
 });
