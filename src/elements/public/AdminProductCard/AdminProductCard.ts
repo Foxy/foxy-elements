@@ -90,7 +90,9 @@ const THUMBNAIL_SIZE = `calc(
  * state is a dot on the right of the first line. With `wide`, the SKU and the
  * stock get columns of fixed widths, so cards in a list line up. A parent that
  * has no stock of its own shows how many of its variants are low, out of
- * stock or in stock, which the card loads from its variants.
+ * stock or in stock, which the card loads from its variants. A product whose
+ * stock isn't counted anywhere says so. The stock is left blank for templates,
+ * for a variant that sells from its parent's stock, and while it isn't known.
  *
  * @element foxy-admin-product-card
  * @since 1.62.0
@@ -154,6 +156,7 @@ export class AdminProductCard extends Base<Data> {
     const hasStock = !isTemplate && state !== 'untracked';
     const counts = isParent && !hasStock ? this.__variantStock : null;
     const worst = worstState(counts);
+    const isUntracked = this.__isUntracked;
 
     let kindOrPrice: TemplateResult | string = '';
     if (isParent) {
@@ -174,6 +177,7 @@ export class AdminProductCard extends Base<Data> {
     let stockColumn: TemplateResult | string = '';
     if (this.wide && hasStock) stockColumn = this.__renderStock(data, state);
     else if (this.wide && worst) stockColumn = this.__renderVariantStock(counts!, worst);
+    else if (this.wide && isUntracked) stockColumn = this.__renderStock(data, 'untracked');
 
     return html`
       <div class="flex items-center" style="gap: 0.75rem">
@@ -228,7 +232,7 @@ export class AdminProductCard extends Base<Data> {
                   </span>
                 `
               : ''}
-            ${!this.wide && (hasStock || worst)
+            ${!this.wide && (hasStock || worst || isUntracked)
               ? html`<span class="flex" style="margin-left: auto"
                   >${worst
                     ? this.__renderDot(worst, this.__variantStockLabel(counts!))
@@ -331,7 +335,7 @@ export class AdminProductCard extends Base<Data> {
     `;
   }
 
-  /** One line in the state's color: its dot, then how many are left, or "Out of stock" when none are. */
+  /** One line in the state's color: its dot, then how many are left, or the state's name when there is no count. */
   private __renderStock(data: Data, state: StockState): TemplateResult {
     const left = state === 'in_stock' || state === 'low_stock';
     return html`
@@ -382,6 +386,19 @@ export class AdminProductCard extends Base<Data> {
   private __hasInitial(data: Data): boolean {
     const initial = data.stock_level_initial;
     return typeof initial === 'number' && initial >= (data.stock_level ?? 0);
+  }
+
+  /**
+   * Whether nothing counts this product's stock: not the product, not one it inherits from,
+   * and, for a parent, none of its variants, once they load.
+   */
+  private get __isUntracked(): boolean {
+    const data = this.data;
+    if (!data || data.product_type === 'template') return false;
+    // Only `null` says so: a row for a variant that isn't made yet has no owner field.
+    if (data.stock_level !== null || data.stock_owner_id !== null) return false;
+    if (data.product_type !== 'parent' || data.variant_count === 0) return true;
+    return !!this.__variantStock && !worstState(this.__variantStock);
   }
 
   private get __stockState(): StockState {

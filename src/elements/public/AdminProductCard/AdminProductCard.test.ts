@@ -252,7 +252,11 @@ describe('AdminProductCard', () => {
 
   describe('stock when narrow', () => {
     async function getState(stock_level: number | null): Promise<string | null> {
-      const element = await renderWith({ product_type: 'standalone', stock_level });
+      const element = await renderWith({
+        product_type: 'standalone',
+        stock_level,
+        stock_owner_id: stock_level === null ? null : 0,
+      });
       return (await getByTestId(element, 'stock-dot'))?.getAttribute('data-state') ?? null;
     }
 
@@ -268,8 +272,8 @@ describe('AdminProductCard', () => {
       expect(await getState(0)).to.equal('out_of_stock');
     });
 
-    it('shows no dot in the state "untracked" when stock_level is null', async () => {
-      expect(await getState(null)).to.equal(null);
+    it('shows a dot in the state "untracked" when no stock is counted', async () => {
+      expect(await getState(null)).to.equal('untracked');
     });
 
     it('labels the dot with the state', async () => {
@@ -329,14 +333,44 @@ describe('AdminProductCard', () => {
       expect(label).to.have.attribute('key', 'state_out_of_stock');
     });
 
-    it('leaves the stock column empty when stock is not tracked', async () => {
-      const element = await renderWith(
-        { product_type: 'standalone', stock_level: null },
+    it('says that stock is not tracked for a product or a variant with none', async () => {
+      for (const product_type of ['standalone', 'variant'] as const) {
+        const element = await renderWith(
+          { product_type, stock_level: null, stock_owner_id: null },
+          { wide: true }
+        );
+        const column = (await getByTestId(element, 'stock-column'))!;
+        const label = column.querySelector('foxy-i18n');
+        expect(label, product_type).to.have.attribute('key', 'state_untracked');
+        expect(await getByTestId(element, 'stock-dot'), product_type).to.have.attribute(
+          'data-state',
+          'untracked'
+        );
+      }
+    });
+
+    it("leaves the stock blank for a variant that sells from its parent's stock", async () => {
+      for (const wide of [true, false]) {
+        const element = await renderWith(
+          { product_type: 'variant', stock_level: null, stock_owner_id: 1 },
+          { wide }
+        );
+        expect(await getByTestId(element, 'stock-dot'), `wide: ${wide}`).to.not.exist;
+      }
+    });
+
+    it('leaves the stock blank for a template and for a variant that is not made yet', async () => {
+      const template = await renderWith(
+        { product_type: 'template', stock_level: null, stock_owner_id: null },
         { wide: true }
       );
-      const column = (await getByTestId(element, 'stock-column'))!;
-      expect(column.querySelector('foxy-i18n')).to.not.exist;
-      expect(await getByTestId(element, 'stock-dot')).to.not.exist;
+      expect(await getByTestId(template, 'stock-dot')).to.not.exist;
+
+      const pending = await renderWith(
+        { product_type: 'variant', stock_level: null, stock_owner_id: undefined },
+        { wide: true }
+      );
+      expect(await getByTestId(pending, 'stock-dot')).to.not.exist;
     });
   });
 
@@ -364,6 +398,7 @@ describe('AdminProductCard', () => {
       return {
         product_type: 'parent',
         stock_level: null,
+        stock_owner_id: null,
         variant_count: 3,
         _links: { 'fx:product_variants': { href: url } },
         ...overrides,
@@ -415,6 +450,29 @@ describe('AdminProductCard', () => {
         'data-state',
         'in_stock'
       );
+    });
+
+    it('says that stock is not tracked when no variant has a count', async () => {
+      const stub = stubVariants({ low: 0, out: 0, in: 0 });
+      const url = nextUrl();
+      const wide = await renderWith(parent(url), { wide: true }, stub.onFetch);
+      await waitUntil(() => !!wide.renderRoot.querySelector('[data-testid="stock-dot"]'));
+      const label = (await getByTestId(wide, 'stock-column'))!.querySelector('foxy-i18n');
+      expect(label).to.have.attribute('key', 'state_untracked');
+      expect(await getByTestId(wide, 'variant-count')).to.exist;
+
+      const narrow = await renderWith(parent(url), {}, stub.onFetch);
+      await waitUntil(() => !!narrow.renderRoot.querySelector('[data-testid="stock-dot"]'));
+      expect(await getByTestId(narrow, 'stock-dot')).to.have.attribute('data-state', 'untracked');
+    });
+
+    it('says that stock is not tracked for a parent with no variants and no stock', async () => {
+      const stub = stubVariants({ low: 0, out: 0, in: 0 });
+      const overrides = parent(nextUrl(), { variant_count: 0 });
+      const element = await renderWith(overrides, { wide: true }, stub.onFetch);
+      const label = (await getByTestId(element, 'stock-column'))!.querySelector('foxy-i18n');
+      expect(label).to.have.attribute('key', 'state_untracked');
+      expect(stub.requests).to.have.length(0);
     });
 
     it('asks with the low-stock threshold and one item per page', async () => {
@@ -475,6 +533,7 @@ describe('AdminProductCard', () => {
       const element = await renderWith(parent(url), { wide: true }, failing);
       await new Promise(resolve => setTimeout(resolve, 50));
       expect(await getByTestId(element, 'variant-stock')).to.not.exist;
+      expect(await getByTestId(element, 'stock-dot'), 'not known').to.not.exist;
 
       const stub = stubVariants({ low: 1, out: 0, in: 0 });
       const retry = await renderWith(parent(url), { wide: true }, stub.onFetch);
