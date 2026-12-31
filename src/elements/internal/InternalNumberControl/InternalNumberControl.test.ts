@@ -73,6 +73,11 @@ describe('InternalNumberControl', () => {
     expect(new Control()).to.have.property('step', null);
   });
 
+  it('defines a reactive property for "clearable" (Boolean)', () => {
+    expect(Control).to.have.deep.nested.property('properties.clearable', { type: Boolean });
+    expect(new Control()).to.have.property('clearable', false);
+  });
+
   it('renders vaadin-number-field element', async () => {
     const layout = html`<test-internal-number-control></test-internal-number-control>`;
     const control = await fixture<TestControl>(layout);
@@ -397,6 +402,56 @@ describe('InternalNumberControl', () => {
     await control.requestUpdate();
 
     expect(input).to.have.property('value', '7');
+  });
+
+  it('keeps "_value" when input is cleared in summary item layout if not clearable', async () => {
+    const control = await fixture<TestControl>(html`
+      <test-internal-number-control layout="summary-item"></test-internal-number-control>
+    `);
+
+    control.testValue = 5;
+    await control.requestUpdate();
+
+    const input = control.renderRoot.querySelector('input')!;
+    input.value = '';
+    input.dispatchEvent(new CustomEvent('input'));
+    await control.requestUpdate();
+
+    expect(control).to.have.property('testValue', 5);
+  });
+
+  it('writes null to "_value" when input is cleared in summary item layout if clearable', async () => {
+    const control = await fixture<TestControl>(html`
+      <test-internal-number-control layout="summary-item" clearable> </test-internal-number-control>
+    `);
+
+    control.testValue = 5;
+    await control.requestUpdate();
+
+    const input = control.renderRoot.querySelector('input')!;
+    input.value = '';
+    input.dispatchEvent(new CustomEvent('input'));
+    await control.requestUpdate();
+
+    expect(control).to.have.property('testValue', null);
+    expect(input).to.have.property('value', '');
+  });
+
+  it('keeps "_value" while input holds a partial number in summary item layout', async () => {
+    const control = await fixture<TestControl>(html`
+      <test-internal-number-control layout="summary-item" clearable> </test-internal-number-control>
+    `);
+
+    control.testValue = 5;
+    await control.requestUpdate();
+
+    const input = control.renderRoot.querySelector('input')!;
+    // e.g. a lone "-": browsers report an empty value with validity.badInput set
+    Object.defineProperty(input, 'validity', { value: { badInput: true } });
+    input.value = '';
+    input.dispatchEvent(new CustomEvent('input'));
+
+    expect(control).to.have.property('testValue', 5);
   });
 
   it('submits the host nucleon form on Enter in summary item layout', async () => {
